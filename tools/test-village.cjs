@@ -87,4 +87,20 @@ async function online(url) {
     console.log('Live Go: two farms, four boards and skins, shared HP, lost response, reload and idempotent retry passed');
 }
 console.log('Village: tracks, trap failure, protected hen, saved requests and six coops passed');
+// 新手体验卡：默认到账 1 张，只放行电脑庄园，用掉不补。
+{
+    const {trialLeft,useTrial}=load('./Album');
+    const fresh=new Sim(),save=new FarmSave(fresh,'test'),c=new VillageClient(fresh,save);
+    const bot=c.neighbors[0];
+    assert.equal(trialLeft(fresh.album),1);
+    assert.equal(fresh.album.bag.steal,0);
+    assert.equal(c.why('steal',bot),'');
+    assert.equal(c.why('steal',{...bot,id:'live-1'}),'');
+    useTrial(fresh.album);
+    assert.equal(trialLeft(fresh.album),0);
+    assert.match(c.why('steal',bot),/缺少偷鸡卡/);
+    const kept=new Sim();kept.album.trial=undefined;
+    assert.equal(trialLeft(kept.album),1);
+    console.log('Village: free trial steal card gates computer yards only');
+}
 if(process.argv[3])online(process.argv[3]).catch(e=>{console.error(e);process.exitCode=1});

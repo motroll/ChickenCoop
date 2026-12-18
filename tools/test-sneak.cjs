@@ -1,0 +1,88 @@
+// node tools/test-sneak.cjs <Creator TypeScript path> [isolated empty test village URL]
+const {assert,Sim,FarmSave,load}=require('./test-workshop.cjs');
+const {VillageClient}=load('./VillageClient');
+const {Sneak,replay}=load('./Sneak');
+function player(key,reload=false){
+    const s=new Sim(),save=new FarmSave(s,key);
+    if(reload)assert.ok(save.load());else s.album.bag.steal=3;
+    return {s,c:new VillageClient(s,save)};
+}
+function route(y,out,back,span=300){
+    const r=new Sneak(y.id,y.revision,y.trap,y.watch);
+    for(const [x,h] of [[-span,out],[span,out],[455,0],[span,back],[-span,back],[-478,0]]){
+        while(!r.end&&Math.hypot(r.x-x,r.y-h)>6)r.toward(x,h);
+    }
+    assert.equal(replay(y.id,y.revision,y.trap,r.trail,y.watch),r.end);
+    return r;
+}
+function winning(y){
+    const lanes=[175,205,-175,-205,100,-100,0];
+    for(const span of [300,350,370])for(const out of lanes)for(const back of lanes){
+        const r=route(y,out,back,span);if(r.end==='escape')return r.trail;
+    }
+    assert.fail(`No viable path: ${JSON.stringify(y)}`);
+}
+for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++)for(const trap of [false,true]){
+    const y={id:'bot0',revision,trap,watch};winning(y);
+    if(trap&&!watch)assert.equal(route(y,0,0).end,'alarm');
+}
+async function practice(){
+    const trial=player('trial-only');trial.s.album.bag.steal=0;
+    const bot=trial.c.neighbors[0];assert.equal(trial.c.beginSneak(bot),'');
+    assert.match(await trial.c.finishSneak(winning(bot)),/得手/);
+    const resumed=player('trial-only',true);assert.equal(resumed.s.album.trial,0);
+    assert.equal(resumed.s.album.bag.steal,0);assert.match(resumed.c.why('steal',resumed.c.neighbors[1]),/缺少偷鸡卡/);
+    const {s,c}=player('practice');
+    const {plots}=load('./VillageAtlas'),{watchPlan}=load('./Manor');
+    for(const p of plots(s,c))assert.equal(p.yard.watch,watchPlan(p.preview.decor));
+    const y=c.neighbors[0];assert.equal(c.beginSneak(y),'');assert.ok(c.beginSneak(y));
+    assert.equal(await c.connect(),'潜入中');
+    const restored=player('practice',true);
+    assert.equal(restored.c.mine.rice,22);assert.equal(restored.s.album.bag.steal,2);
+    assert.equal(player('practice',true).c.mine.rice,22);
+    const guarded=restored.c.neighbors[1];assert.equal(restored.c.beginSneak(guarded),'');
+    assert.match(await restored.c.finishSneak('q'.repeat(300)),/潜入超时/);
+    assert.equal(restored.c.mine.rice,6);assert.equal(restored.s.album.bag.steal,1);
+    assert.ok(!restored.c.neighbors[1].trap);assert.ok(restored.c.beginSneak(restored.c.neighbors[2]));
+    assert.equal(s.album.bag.steal,3);
+    console.log('Sneak: routes in 1152 patrol setups, reload forfeiture, timeout, trap, rice gate passed.');
+}
+async function live(url){
+    let loseReply=false;
+    global.wx={request:async req=>{
+        try{
+            const res=await fetch(url,{method:'POST',body:JSON.stringify(req.data)});
+            const data=await res.json();
+            if(loseReply){loseReply=false;req.fail();return;}
+            req.success({statusCode:res.status,data});
+        }catch{req.fail();}
+    }};
+    const a=player('visitor'),b=player('owner'),d=player('defender');
+    await a.c.connect();await b.c.connect();await d.c.connect();await a.c.connect();
+    const target=(c,owner)=>c.atlas.find(y=>y.id===owner.c.mine.id);
+    b.s.manor.owned=[9,11];b.s.manor.decor[20]=9;b.s.manor.decor[11]=11;
+    await b.c.connect();await a.c.connect();const before=target(a.c,b);assert.equal(before.watch,5);
+    assert.equal(a.c.beginSneak(before),'');b.s.manor.decor[11]=0;b.s.manor.decor[2]=11;
+    await b.c.connect();assert.match(await a.c.finishSneak(winning(before)),/重新确认/);
+    assert.equal(a.s.album.bag.steal,3);assert.equal(target(a.c,b).watch,3);
+    const first=target(a.c,b);assert.equal(a.c.beginSneak(first),'');
+    b.s.album.bag.trap=1;await b.c.play('trap');
+    assert.match(await a.c.finishSneak(winning(first)),/重新确认/);assert.equal(a.s.album.bag.steal,3);
+    const y=target(a.c,b);assert.ok(y.trap);
+    assert.equal(a.c.beginSneak(y),'');assert.match(await a.c.finishSneak('aa'),/路线无效/);
+    assert.equal(a.s.album.bag.steal,3);assert.ok(target(a.c,b).trap);
+    assert.equal(a.c.beginSneak(y),'');loseReply=true;
+    assert.match(await a.c.finishSneak(winning(y)),/待确认/);
+    const retry=player('visitor',true);assert.match(await retry.c.connect(),/得手/);
+    await retry.c.connect();await b.c.connect();assert.equal(retry.s.album.bag.steal,2);
+    assert.equal(retry.c.mine.hens,4);assert.equal(b.c.mine.hens,2);
+    assert.deepEqual(b.c.mine.tracks,[retry.c.mine.id]);assert.match(b.c.mine.logs[0],/偷走/);
+    d.s.album.bag.trap=1;await d.c.play('trap');await retry.c.connect();
+    const victim=target(retry.c,d);assert.equal(retry.c.beginSneak(victim),'');
+    assert.match(await retry.c.finishSneak(route(victim,0,0).trail),/触发警报/);
+    await d.c.connect();assert.match(d.c.mine.logs[0],/触发警报/);assert.equal(d.c.mine.rice,46);
+    assert.equal(retry.c.mine.rice,14);assert.equal(retry.s.album.bag.steal,1);
+    assert.ok(retry.c.beginSneak(target(retry.c,b)));
+    console.log('Live sneak: stale yard, incomplete trail, lost reply, single spend, footprints and alarm logs passed.');
+}
+practice().then(()=>process.argv[3]&&live(process.argv[3])).catch(e=>{console.error(e);process.exitCode=1;});

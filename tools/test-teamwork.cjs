@@ -26,10 +26,10 @@ for (const freeze of [false,true]) {
     const e=enemy(s,'weasel',-370),near=enemy(s,'weasel',-350),far=enemy(s,'weasel',-250);
     s.fireTower(duck,e);const before=[e.hp,near.hp,far.hp];
     const r=reload(s),t=r.towers[1],d=r.damageFor(t),surge=Math.round(d*(freeze?1.1:.55));
-    r.fireTower(t,r.enemies[0]);assert.deepEqual(r.enemies.map((v,i)=>before[i]-v.hp),[d+surge,Math.round(d*.65)+surge,Math.round(d*.65)]);
+    r.fireTower(t,r.enemies[0]);assert.deepEqual(r.enemies.map((v,i)=>before[i]-v.hp),[d+surge,Math.round(d*.8)+surge,Math.round(d*.8)]);
     assert.equal(t.surgeWait,3);assert.ok(!r.enemies[0].rime);
     const saved=reload(r),v=saved.enemies[0];saved.fireTower(saved.towers[0],v);const hp=v.hp;
-    saved.fireTower(saved.towers[1],v);assert.equal(hp-v.hp,d);
+    saved.fireTower(saved.towers[1],v);assert.ok(v.shock>0);assert.equal(hp-v.hp,Math.round(d*1.12)); // second hit gets shock, not a second discharge
     e.slowTimer=8;s.updateEnemies(1.7);assert.ok(!e.rime);
     s.fireTower(duck,e);s.sellTower(duck.id);post(s,'frost',-450);s.fireTower(sheep,e);assert.ok(!sheep.surgeWait);
 }

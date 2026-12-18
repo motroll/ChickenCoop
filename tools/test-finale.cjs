@@ -5,7 +5,7 @@ const {mutate,resolveEvent,chapter,contract,circuitPrize}=load('./Adventure');
     const s=new Sim();
     // Neither an ordinary mutation nor an unfinished clutch resets the king track.
     withRoll(.5,()=>{for(let i=0;i<100;i++)mutate(s,s.chickens[0]);});
-    assert.equal(s.journey.kingMisses,100);assert.equal(s.journey.missed,0);
+    assert.equal(s.journey.kingMisses,100);assert.equal(s.journey.missed,48); // mutations at 2 and 52; king counter is independent
     for(let i=0;i<19;i++)withRoll(.5,()=>mutate(s,s.chickens[0]));
     const c=reload(s);c.init();assert.equal(c.journey.kingMisses,119);
     c.hatchAllEggs();c.updateEggs(1);assert.equal(c.journey.kingMisses,119);

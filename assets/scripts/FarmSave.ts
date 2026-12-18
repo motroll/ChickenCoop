@@ -1,3 +1,4 @@
+import { newManor, validManor } from './Manor';
 import { reports, validReports } from './BattleReport';
 import { CAPTAINS, HEROES, NAMES, newHistory, nextName, validLife } from './FarmLife';
 import { validEstate, validTraining, RECIPES } from './Estate';
@@ -13,7 +14,7 @@ import { flockBook, validBook } from './Orchard';
 import { consign, journal, refresh, validJournal } from './Journal';
 import { forkFor } from './Trails';
 import { chapter, KING_LIMIT, STORY_WAVES, journey, validJourney, MUTATION_KEYS, WINDUP } from './Adventure';
-import { catchUp, rookie, validRookie } from './Rookie';
+import { catchUp, firstRun, rookie, validRookie } from './Rookie';
 import { validAwake, RESIST_WAVE } from './Awakening';
 import { BONUSES, CORE_DESIGNS, DESIGNS, relicBook, emptyBag, GEAR, TALENTS, Talent } from './Workshop';
 import { album, validAlbum } from './Album';
@@ -21,6 +22,8 @@ import { sys } from 'cc';
 import { CONFIG } from './Config';
 import { BREED_KEYS, validLegacy, MAX_LEVEL, PERK_KEYS, xpFor } from './Growth';
 import { Sim } from './Sim';
+import { clearBook } from './Cockfight';
+import { clearKit } from './CockKit';
 
 type Snapshot = ReturnType<Sim['snapshot']>;
 const validRole = (e: {kind:string; role?:string}) => e.role === 'siege' ? e.kind === 'weasel'
@@ -79,7 +82,7 @@ function valid(s: Snapshot, defaults: Snapshot): boolean {
     if (s.eggs.some(e=>e.mother===undefined ? e.motherName!==undefined :
         !count(e.mother) || e.mother>=e.id || !count(e.motherName) || e.motherName>=NAMES)) return false;
     if (!validLegacy(profile.level,profile.bestWave,profile.legacyXP,profile.generation,profile.path)) return false;
-    if (!validPass(s.pass) || !validWatch(s.watch,s.wave)) return false;
+    if (!validPass(s.pass) || !validManor(s.manor,s.pass.houses) || !validWatch(s.watch,s.wave)) return false;
     const hunt=s.watch.hunt;
     if (!validOrders(s.field,s.wave,s.waveState==='prepare',hunt.active) || (hunt.active && s.journey?.settlement)
         || (hunt.last && !s.journey?.settlement) || (hunt.active && s.reports.current.from!==s.wave-(s.wave-1)%5)) return false;
@@ -222,6 +225,7 @@ export class FarmSave {
             if (run?.watch && run.watch.hunt===undefined) run.watch.hunt=huntBook();
             if (run?.watch && run.watch.evolution===undefined) run.watch.evolution='';
             if (run && run.pass===undefined) run.pass=makePass();
+            if (run && run.manor===undefined) run.manor=newManor();
             if (run && run.journal === undefined) run.journal = journal();
             if (run?.journal && run.journal.reunionDay===undefined && run.journal.reunions===undefined) {
                 run.journal.reunions=0;
@@ -341,10 +345,14 @@ export class FarmSave {
         try {
             sys.localStorage.removeItem(this.key);
             sys.localStorage.removeItem(this.key + '_damaged');
+            // 斗鸡的改装与战绩是独立存档，清档要一起清，否则新农场还挂着上周的装备。
+            clearBook();
+            clearKit();
         } catch { /* 读不到存储也要继续把内存里的这一局清掉 */ }
         const fresh = new Sim();
         this.sim.restore(fresh.snapshot());
         // 与"没有存档时首次进入"保持一致：跳过新手指引，但农场从 Lv.1 开始。
+        this.sim.rookie.first=firstRun();
         this.sim.rookie.guided = true;
         this.sim.rookie.accessFloor = 1;
         this.elapsed = 0;

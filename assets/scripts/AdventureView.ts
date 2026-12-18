@@ -12,7 +12,7 @@ import { claim, collect, orders, payable, PRICES, refresh, SCENES, unlocked } fr
 import { Sfx } from './Sfx';
 import { doubleRaid } from './Siege';
 import { isKing, withinMark } from './BeastKings';
-import { castArmor, KING_LIMIT, MUTATION_LIMIT, nextMutationRate, STORY_WAVES, circuitPrize, circuit, contract, bossSkill, cast, TROPHIES, CHAPTERS, COST, SKILL_COOLDOWN, eventOffer, MUTANTS, MUTATION_KEYS, resolveEvent, skillError, SKILLS } from './Adventure';
+import { castArmor, KING_LIMIT, mutationLimit, nextMutationRate, STORY_WAVES, circuitPrize, circuit, contract, bossSkill, cast, TROPHIES, CHAPTERS, COST, SKILL_COOLDOWN, eventOffer, MUTANTS, MUTATION_KEYS, resolveEvent, skillError, SKILLS } from './Adventure';
 import { insert, medallion, meter, ribbon, ticket } from './MarketArt';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
@@ -372,10 +372,10 @@ export class AdventureView {
         if (tab===2) {
             this.info.string=`已发现 ${a.seen.length}/6   ·   累计出壳 ${s.farm.hatched} 只`;
             this.progress.forEach(({label,meter:g},i)=>{
-                const value=i?a.kingMisses:a.missed, max=i?KING_LIMIT:MUTATION_LIMIT;
+                const max=i?KING_LIMIT:mutationLimit(a),value=i?a.kingMisses:Math.min(max-1,a.missed);
                 const remaining=!i && a.kingMisses===KING_LIMIT-1 ? 1 : max-value;
                 const tint=i?'#ffcf68':'#9fe8c9';
-                label.string=`${i?'七彩鸡王':'任意变异'}  ${value}/${max}   ·   ${remaining===1?'下枚必出':`保底还差 ${remaining} 枚`}`;
+                label.string=`${i?'七彩鸡王':a.seen.length?'任意变异':'首次变异'}  ${value}/${max}   ·   ${remaining===1?'下枚必出':`保底还差 ${remaining} 枚`}`;
                 label.color=hexColor(tint);
                 g.clear();g.fillColor=hexColor('#c89c54');g.roundRect(-176,-7,352,14,6);g.fill();
                 g.fillColor=hexColor('#162d26');g.roundRect(-175,-6,350,12,5);g.fill();
@@ -521,7 +521,7 @@ export class AdventureView {
         this.title.string=event.name;
         this.story.string=sale ? `${GRADES[sale.grade]} · ${sale.name}    ${sale.stat}\n${event.story}` : event.story;
         this.art.show(this.portrait,'yard/'+(sale?'gear_'+sale.icon:event.icon));
-        const egg=a.kingMisses===KING_LIMIT-1?'必出七彩鸡王':a.missed===MUTATION_LIMIT-1?'必出变异':'20% 变异';
+        const egg=a.kingMisses===KING_LIMIT-1?'必出七彩鸡王':a.missed>=mutationLimit(a)-1?'必出变异':'20% 变异';
         const art=encounterArt[a.event];
         this.portrait.node.setPosition(-202,art.y);
         this.portrait.color=hexColor(a.event===0?'#ffcf4b':'#ffffff');

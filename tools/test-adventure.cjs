@@ -1,6 +1,6 @@
 // Run together with tools/test-workshop.cjs; share the same in-memory engine adapter.
 const { assert, Sim, FarmSave, reload, storage, withRoll, enemy, load } = require('./test-workshop.cjs');
-const { cast, mutate, resolveEvent, tickAdventure, afterWave, MUTATION_KEYS, CHAPTERS, bossAction } = load('./Adventure');
+const { cast, mutate, nextMutationRate, resolveEvent, tickAdventure, afterWave, MUTATION_KEYS, CHAPTERS, bossAction } = load('./Adventure');
 {
     const s = new Sim();
     s.farm.bestWave=3;
@@ -38,7 +38,14 @@ for(let id=0;id<7;id++) {
 }
 {
     const s=new Sim();const c=s.chickens[0];
-    withRoll(.9999,()=>{for(let i=0;i<49;i++)mutate(s,c);});assert.ok(!c.mutation);
+    const chance=a=>MUTATION_KEYS.reduce((n,k)=>n+nextMutationRate(a,k),0);
+    assert.ok(Math.abs(chance(s.journey)-.016)<1e-8);
+    withRoll(.9999,()=>mutate(s,c));assert.ok(!c.mutation);
+    assert.ok(Math.abs(chance(s.journey)-1)<1e-8);
+    const veteran=new Sim();veteran.journey.seen=['fortune'];
+    withRoll(.9999,()=>{for(let i=0;i<49;i++)mutate(veteran,veteran.chickens[0]);});
+    assert.ok(!veteran.chickens[0].mutation);assert.ok(Math.abs(chance(veteran.journey)-1)<1e-8);
+    withRoll(.9999,()=>mutate(veteran,veteran.chickens[0]));assert.ok(veteran.chickens[0].mutation);
     const copy=reload(s);withRoll(.9999,()=>mutate(copy,copy.chickens[0]));
     assert.equal(copy.chickens[0].mutation,'king');assert.equal(copy.production,1.35);
     copy.selectBreeder(copy.chickens[0]);copy.init();assert.equal(copy.chickens[0].mutation,'king');

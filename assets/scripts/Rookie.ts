@@ -18,19 +18,50 @@ export const LESSONS = [
 // Keep the original six save bits stable, even though feeding is shown second.
 export const LESSON_ORDER=[0,6,1,2,3,4,5];
 export const ALL_LESSONS=(1<<LESSONS.length)-1;
-export function rookie() { return {done:0, claimed:0, muted:false, guided:undefined as boolean|undefined, accessFloor:undefined as number|undefined}; }
+// Local first-run milestones. No user identifiers, network requests or wall-clock timestamps.
+const STEPS=['首次布防','首次饲养或入孵','首次喂蛋','守住第 3 波','首只变异鸡','首次进村','首次打开演练','守住第 5 波'];
+export function firstRun(){return {seconds:0,at:STEPS.map(()=>-1),end:0};}
+function validFirst(v:ReturnType<typeof firstRun>){
+    return !!v && Number.isFinite(v.seconds) && v.seconds>=0 && Number.isInteger(v.end) && v.end>=0 && v.end<=31
+        && Array.isArray(v.at) && v.at.length===STEPS.length && v.at.every(t=>Number.isInteger(t)&&t>=-1&&t<=v.seconds);
+}
+export function recordFirst(s:Sim,dt:number,visit=false,drill=false){
+    const f=s.rookie.first;
+    if(!f||f.end)return;
+    f.seconds+=Math.max(0,Math.min(.5,dt));
+    const mark=(i:number)=>{if(f.at[i]<0)f.at[i]=Math.floor(f.seconds);};
+    if(s.towers.length>CONFIG.STARTER_TOWERS.length)mark(0);
+    if(s.rookie.done&1)mark(1);
+    if(s.rookie.done&64)mark(2);
+    if(s.wave>3)mark(3);
+    if(s.journey.seen.length)mark(4);
+    if(visit)mark(5);
+    if(drill)mark(6);
+    if(s.wave>5)mark(7);
+    if(s.waveState==='over'||s.wave>30)f.end=Math.min(31,s.wave);
+}
+export function firstReport(s:Sim){
+    const f=s.rookie.first;
+    if(!f)return '此存档从旧版本迁入，未记录首局时间';
+    const time=(v:number)=>v<0?'未达成':Math.floor(v/60)+':'+('0'+Math.floor(v%60)).slice(-2);
+    const rows=STEPS.map((k,i)=>k+'  '+time(f.at[i]));
+    const state=f.end===31?'主线通关':f.end?`第 ${f.end} 波失守`:'进行中';
+    return [`首局足迹 · ${state} · 前台 ${time(f.seconds)}`,...rows.slice(0,4).map((r,i)=>r+'      /      '+rows[i+4])].join('\n');
+}
+export function rookie() { return {first:undefined as ReturnType<typeof firstRun>|undefined,done:0, claimed:0, muted:false, guided:undefined as boolean|undefined, accessFloor:undefined as number|undefined}; }
 export type Rookie=ReturnType<typeof rookie>;
 export function validRookie(r:Rookie) {
-    return !!r && (r.accessFloor===undefined || [1,2,5].includes(r.accessFloor)) && (r.guided===undefined || typeof r.guided==='boolean') && typeof r.muted==='boolean' && [r.done,r.claimed].every(n=>Number.isInteger(n) && n>=0 && n<=ALL_LESSONS)
+    return !!r && (r.first===undefined || validFirst(r.first)) && (r.accessFloor===undefined || [1,2,5].includes(r.accessFloor)) && (r.guided===undefined || typeof r.guided==='boolean') && typeof r.muted==='boolean' && [r.done,r.claimed].every(n=>Number.isInteger(n) && n>=0 && n<=ALL_LESSONS)
         && (r.claimed & r.done)===r.claimed;
 }
 // Farm progression persists across runs. Skipping combat lessons never grants farm levels.
-export const UNLOCK = { workshop:2, talents:3, village:4, season:5 } as const;
+export const UNLOCK = { workshop:2, talents:3, village:4, season:5, cock:6 } as const;
 const milestones = [
-    {level:UNLOCK.workshop, name:'装备工坊、孵化升级与蛋餐'},
+    {level:UNLOCK.workshop, name:'工坊、庄园布置、孵化升级与蛋餐'},
     {level:UNLOCK.talents, name:'鸡群陪伴、天赋、套装与流派手册'},
     {level:UNLOCK.village, name:'血统繁育、变异图鉴与村庄委托'},
     {level:UNLOCK.season, name:'赛季手册与农场繁荣度'},
+    {level:UNLOCK.cock, name:'斗鸡擂台 · 装备改装与周期折算'},
     {level:PROJECTS.nursery.levels[0], name:'庄园建设 · 育雏房'},
     {level:7, name:'赤尾狐'},
     {level:8, name:'护卫队长与终阶升级'},

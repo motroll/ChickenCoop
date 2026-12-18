@@ -42,6 +42,26 @@ function group(wave) {
     assert.ok(l.spawnQueue.filter(p=>p.lane==='right'&&!p.role&&!p.affix&&!p.maneuver&&!p.escort).length>=5);
     l.waveState='spawning';assert.deepEqual(reload(l).spawnQueue,JSON.parse(JSON.stringify(l.spawnQueue)));
 }
+for(const wave of [13,18]) {
+    const s=group(wave);assert.ok(s.placeTower(-500,76,'laser'));callFront(s);assert.equal(s.field.front,null);
+    assert.ok(s.placeTower(100,199,'popcorn'));assert.ok(s.placeTower(254,191,'popcorn'));
+    s.waveState='spawning';s.setupWave(wave);s.timeScale=10;
+    const i=s.spawnQueue.findIndex(p=>p.rush);assert.ok(i>0);
+    s.spawnTimer=s.spawnQueue[i-1].delay;s.spawnQueue=s.spawnQueue.slice(i);
+    for(let j=0;j<12&&!s.field.front;j++)s.update(.1);
+    assert.equal(s.field.front?.x,-500,`target wave ${wave}`);
+    for(const fed of [0,3])for(const love of [49,50]){
+        const c=reload(s),t=c.towers[7],hen=c.chickens.find(h=>h.type==='adult');
+        const effect=FRONT[c.field.front.key],prev=c.reports.current.assists;
+        t.fed=fed;c.farm.bestLove=hen.love=love;hen.locked=hen.breeder=true;hen.history.waves=5;
+        const saves=hen.history.saves;tickField(c,4);
+        const blocked=fed===3&&love===50;
+        assert.equal(t.wear||0,blocked?0:Math.round(effect.damage*.75*(fed?.6:1)));
+        assert.equal(hen.history.saves-saves,+blocked);assert.equal(c.reports.current.assists-prev,+blocked);
+        assert.equal(!!t.dazed,!blocked);
+    }
+    const n=reload(s);assert.ok(n.moveGuard(n.towers[7],-320,140));tickField(n,4);assert.ok(!n.towers[7].wear);
+}
 // Trigger from real queue timings, including the two shortened high-flight gaps and trial variants.
 for(const wave of [23,25,28,30])for(const trial of (wave%5?[0]:[0,1,2])){
     const s=group(wave);s.watch.trial=trial;s.waveState='spawning';s.setupWave(wave);s.timeScale=10;
@@ -52,6 +72,23 @@ for(const wave of [23,25,28,30])for(const trial of (wave%5?[0]:[0,1,2])){
     assert.ok(!c.moveGuard(t,-190,-65));assert.ok(!c.moveGuard(t,-100,30));assert.ok(!c.field.front.moved);
     assert.ok(c.moveGuard(t,-470,135));const r=reload(c);assert.ok(!r.moveGuard(r.towers[1],-320,100));
     tickField(r,5);assert.ok(!r.field.front && !r.towers[0].wear && r.towers[1].wear);assert.ok(!r.moveGuard(r.towers[0],-380,120));
+}
+for(const counter of ['none','move','star','lamp']) {
+    const s=group(23);s.waveState='fighting';s.journey.sky=0;s.journey.skyTime=20;
+    assert.ok(s.placeTower(-150,-105,'popcorn'));assert.ok(s.placeTower(-230,-105,'popcorn'));
+    callFront(s);const t=s.towers[0];
+    if(counter==='move')assert.ok(s.moveGuard(t,-470,135));
+    if(counter==='star'){
+        t.fed=3;const hen=s.chickens.find(c=>c.type==='adult');s.farm.bestLove=hen.love=50;hen.locked=hen.breeder=true;hen.history.waves=5;
+    }
+    if(counter==='lamp')assert.ok(lightLamp(s));
+    tickField(s,4);const c=reload(s),owl={range:280};
+    assert.equal(c.rangeFor(owl),counter==='none'?115:counter==='lamp'?280:230);
+    if(counter==='none'){
+        assert.equal(c.field.haze,4);assert.ok(lightLamp(c));assert.equal(c.rangeFor(owl),280);
+        tickField(c,.1);assert.ok(!c.field.dense);
+    }
+    tickField(s,4);assert.equal(s.rangeFor(owl),280);assert.ok(!s.field.dense);
 }
 for(const [i,{key}] of WEATHER.entries())for(const lit of [true,false]) {
     const s=group(25);s.waveState='fighting';s.journey.sky=i;s.journey.skyTime=15;

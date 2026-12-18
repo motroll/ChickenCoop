@@ -37,17 +37,19 @@ type request struct {
 	Page     int       `json:"page"`
 }
 type response struct {
-	Pursuit   []Neighbor `json:"pursuit"`
-	Weekly    Weekly     `json:"weekly"`
-	Ranking   []Standing `json:"ranking,omitempty"`
-	Progress  *Progress  `json:"progress,omitempty"`
-	Token     string     `json:"token"`
-	Seq       int        `json:"seq"`
-	Mine      Yard       `json:"mine"`
-	Neighbors []Neighbor `json:"neighbors"`
-	Page      int        `json:"page"`
-	Pages     int        `json:"pages"`
-	Result    *Result    `json:"result"`
+	SneakVersion int        `json:"sneakVersion"`
+	Atlas        []Neighbor `json:"atlas"`
+	Pursuit      []Neighbor `json:"pursuit"`
+	Weekly       Weekly     `json:"weekly"`
+	Ranking      []Standing `json:"ranking,omitempty"`
+	Progress     *Progress  `json:"progress,omitempty"`
+	Token        string     `json:"token"`
+	Seq          int        `json:"seq"`
+	Mine         Yard       `json:"mine"`
+	Neighbors    []Neighbor `json:"neighbors"`
+	Page         int        `json:"page"`
+	Pages        int        `json:"pages"`
+	Result       *Result    `json:"result"`
 }
 
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
@@ -164,6 +166,12 @@ func (s *server) handle(req request) (any, error) {
 		tmp := *p
 		tmp.Farm.Tracks = append([]string(nil), p.Farm.Tracks...)
 		tmp.Farm.Visited = append([]string{}, p.Farm.Visited...)
+		// Upgrade stored layouts too. A changed route invalidates outstanding attempts.
+		if plan := p.Postcard.watchPlan(); tmp.Farm.Watch != plan {
+			tmp.Farm.Watch = plan
+			tmp.Farm.Revision++
+			dirty = true
+		}
 		if tmp.grantRaidPrizes() != "" {
 			dirty = true
 		}
@@ -200,12 +208,19 @@ func (s *server) handle(req request) (any, error) {
 		dirty = true
 	}
 	if req.Postcard != nil && !sameCard(user.Postcard, req.Postcard) {
+		if plan := req.Postcard.watchPlan(); user.Farm.Watch != plan {
+			user.Farm.Watch = plan
+			user.Farm.Revision++
+		}
 		user.Postcard = req.Postcard
 		dirty = true
 	}
 	var result *Result
 	if m := req.Move; m != nil {
 		stamp := fmt.Sprintf("%d:%s:%s:%d", m.Seq, m.Action, *m.Target, *m.Revision)
+		if m.Action == "sneak" {
+			stamp += ":" + digest(m.Trail)
+		}
 		if user.Last == nil || user.Last.Stamp != stamp {
 			if m.Seq != user.Seq+1 {
 				return fail("鸡栏已更新，请刷新后重试")
@@ -237,7 +252,7 @@ func (s *server) handle(req request) (any, error) {
 	sort.Slice(others, func(i, j int) bool { return others[i].ID < others[j].ID })
 	pages := max(1, (len(others)+2)/3)
 	page := max(0, req.Page) % pages
-	reply := response{Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
+	reply := response{SneakVersion: 2, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
 	if req.Postcard != nil {
 		reply.Ranking = standings(data, day)
 	}

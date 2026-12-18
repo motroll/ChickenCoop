@@ -1,9 +1,12 @@
+import { ManorArt } from './ManorArt';
+import type { Layout } from './Manor';
 import { isKing, kingHint, LAND_RADIUS, POUNCE_TIME, ROAR_RADIUS, withinMark, wolfSpots } from './BeastKings';
 import { onPad, HEIGHT_BONUS, PAD_RADIUS } from './Trails';
 import { openingMove, openingSpot } from './Rookie';
 import { Landscapes } from './Landscapes';
 import { flagStrength, flagUp, FLAG_RADIUS, hasVeil } from './NightWatch';
-import { FRONT, HAZE_RANGE, scoutHint, STRIKE_TIME } from './FieldTactics';
+import { starHen } from './FarmLife';
+import { flankingStorm, rangedGuard, FRONT, hazeRange, inFront, scoutHint, STRIKE_TIME } from './FieldTactics';
 import { approach, briefing, tactic } from './Maneuvers';
 import { forecastPack, highFlight, packPlan } from './WildPacks';
 import { paintSign } from './FarmBoard';
@@ -90,6 +93,9 @@ export class WorldView {
     public pendingGuard:TowerType|null=null;
     public movingGuard:Tower|null=null;
     public placementPoint:{x:number;y:number}|null=null;
+    public preview:Layout|null=null;
+    public previewNight=false;
+    private manorArt:ManorArt;
     private insideLabel:Label;
     private ghost: Sprite;
     private previewText: Label;
@@ -123,10 +129,12 @@ export class WorldView {
         }
         this.trailGfx=uiNode('Trails',this.root,1280,720).addComponent(Graphics);
         this.garden=new Landscapes(this.root);
+        this.manorArt=new ManorArt(this.root);
         this.twilight=this.art.sprite(this.root,'Moonshade',1280);
         this.twilight.node.getComponent(UITransform)!.setContentSize(1280,720);
         this.art.show(this.twilight,'yard/moonshade');
         this.garden.installLights(this.root);
+        this.manorArt.installLights(this.root);
         this.routeGfx = uiNode('Routes', this.root, 1280, 720).addComponent(Graphics);
         this.air = new FarmAir(this.root);
         this.houseGroup=uiNode('HousePivot',this.root,200,200);
@@ -434,9 +442,12 @@ export class WorldView {
         const target=sim.waveState==='prepare'?clamp(1-sim.waveTimer/5,0,1):1;
         this.clock+=dt;
         this.darkness+=clamp(target-this.darkness,-dt*1.3,dt*2.5);
-        const night=this.darkness, lamp=sim.book.lamp>0;
+        this.textContainer.active=!this.preview;
+        const night=this.preview ? (this.previewNight?1:0) : this.darkness, lamp=sim.book.lamp>0;
         Sfx.ambience(weather, sim.season, night, dt, Math.min(1, sim.enemies.length / 12));
-        this.garden.draw(sim.farm,this.clock,night,snow>.12 || sim.season===3,sim.season===2,sim.journal.scene,sim.region.index);
+        const decor=(this.preview || sim.manor).decor;
+        this.garden.draw(sim.farm,this.clock,night,snow>.12 || sim.season===3,sim.season===2,sim.journal.scene,sim.region.index,decor);
+        this.manorArt.draw(decor,this.clock,night,snow>.12 || sim.season===3);
         this.air.draw(this.clock,sim.weather.key,sim.region.index,night,sim.season);
         this.twilight.node.active=this.windows.node.active=night>0;
         this.twilight.color=rgba('#ffffff',night*(lamp?.66:1));
@@ -472,16 +483,17 @@ export class WorldView {
         const plan=packPlan(sim.wave), report=plan && (plan!=='escort' || sim.journey.scout);
         const trails=sim.region.trails;
         const field=sim.field, front=field.front, hint=sim.arranging ? scoutHint(field) : '';
-        const counter=sim.arranging ? kingHint(sim.wave) : '';
+        const counter=sim.arranging ? (flankingStorm(sim.wave) && sim.towers.length>=10 && sim.towers.some(rangedGuard)?'风暴锁定远程主力 · 移防或喂 3 枚蛋减伤':kingHint(sim.wave)) : '';
         const alerting=front && !sim.regrouping && sim.waveState!=='over';
         const haze=field.haze>0 && sim.book.lamp<=0 && !sim.regrouping && sim.waveState!=='over';
-        this.packText.node.parent.active=!!alerting || haze || (sim.arranging && !this.pendingGuard && !!(report || trails.hint || hint || counter));
+        this.packText.node.parent.active=!this.preview && (!!alerting || haze || (sim.arranging && !this.pendingGuard && !!(report || trails.hint || hint || counter)));
         if (alerting) {
             const f=FRONT[front.key];
+            const packed=sim.wave>=23 && !front.moved && sim.towers.filter(t=>inFront(field,t)).length>=5;
             this.packText.lineHeight=21;
-            this.packText.string=`${f.name}  ·  ${(Math.ceil(front.left*10)/10).toFixed(1)} 秒后落下  ·  受损并眩晕\n`+
+            this.packText.string=`${flankingStorm(sim.wave)?'主力遇袭':f.name}  ·  ${(Math.ceil(front.left*10)/10).toFixed(1)} 秒后落下  ·  受损并眩晕\n`+
                 (front.moved?'已紧急移防':this.movingGuard?'点圈外空地换位':'点圈内护卫 → 紧急移防')+
-                (sim.book.lamp>0?'  ·  提灯压制冲锋':sim.book.lamp<0?'  ·  3 座受击起雾，提灯可防':'  ·  灯油已尽，留意落点');
+                (sim.book.lamp>0?'  ·  提灯压制冲锋':packed?(sim.book.lamp<0?'  ·  5 座受击起浓雾，移防或提灯':'  ·  5 座受击起浓雾，快移防'):sim.book.lamp<0?'  ·  3 座受击起雾，提灯可防':'  ·  灯油已尽，留意落点');
         } else if (haze) {
             this.packText.lineHeight=21;
             // Low mist stays below the actors and never covers the alarm or the shop.
@@ -490,7 +502,7 @@ export class WorldView {
                 g.fillColor=rgba('#d5e4ed',.18*Math.min(1,field.haze*2));
                 g.ellipse(x,y,116,22);g.ellipse(x+19,y+15,63,18);g.fill();
             }
-            this.packText.string=`兽群趁雾冲锋  ·  射程上限 ${HAZE_RANGE}  ·  ${field.haze.toFixed(1)} 秒\n`+
+            this.packText.string=`${field.dense?'浓雾围场':'兽群趁雾冲锋'}  ·  射程上限 ${hazeRange(field)}  ·  ${field.haze.toFixed(1)} 秒\n`+
                 (sim.book.lamp<0?'点左侧提灯驱雾，立即恢复射程':'灯油已尽  ·  等待浓雾散去');
         } else if (this.packText.node.parent.active) {
             const news=report ? forecastPack(sim) : trails.hint;
@@ -693,11 +705,11 @@ export class WorldView {
                 fx.fillColor=hexColor('#ffe467');fx.ellipse(x,y+2,4,6);fx.fill();
             }
         }
-        if (this.art.show(this.house, skinKey(sim.pass.skin,sim.farm.tier))) {
+        if (this.art.show(this.house, skinKey(this.preview?.skin ?? sim.pass.skin,sim.farm.tier))) {
             if (sim.coopHp<sim.coopMaxHp) drawCoopHealth(g, CONFIG.COOP_POS.x, CONFIG.COOP_POS.y, sim.coopHp, sim.coopMaxHp);
         } else drawCoop(g, CONFIG.COOP_POS.x, CONFIG.COOP_POS.y, sim.coopHp, sim.coopMaxHp, sim.farm.tier);
 
-        this.roofSnow(sim.farm.tier,sim.pass.skin,snow);
+        this.roofSnow(sim.farm.tier,this.preview?.skin ?? sim.pass.skin,snow);
         this.building.draw(sim,this.houseGroup,snow);
 
         // 3. 绘制库存未入孵的散落鸡蛋
@@ -743,7 +755,17 @@ export class WorldView {
                 drawChicken(g, c.x, c.y, adult ? 1.0 : .7, adult, isPecking, c.facingLeft, c.breed);
             }
 
-            if (c.love && (c.breeder || sim.chickens.length<=8) && sim.arranging) {
+            if (starHen(c)) {
+                const sy=y+34+bob+hop+Math.sin(this.clock*4)*2;
+                for(const k of [1.3,1]){
+                    g.fillColor=hexColor(k>1?'#733a17':'#ffda52');
+                    for(let j=0;j<10;j++){
+                        const angle=j*Math.PI/5,r=(j%2?4:9)*k;
+                        if(!j)g.moveTo(x,sy+r);else g.lineTo(x+r*Math.sin(angle),sy+r*Math.cos(angle));
+                    }
+                    g.close();g.fill();
+                }
+            } else if (c.love && (c.breeder || sim.chickens.length<=8) && sim.arranging) {
                 const hx=x+16,hy=y+28+Math.sin(this.clock*3+c.id)*2;
                 g.fillColor=hexColor(c.love>=50?'#ed4862':'#ff9770');
                 g.circle(hx-2.5,hy,3.5);g.circle(hx+2.5,hy,3.5);g.fill();
@@ -1053,16 +1075,8 @@ export class WorldView {
 
         sim.highlights.forEach((hit,i)=>{
             const {x,y,life,type}=hit;
-            if (type==='loot') {
-                const fade=Math.min(1,life*3);
-                for(let k=0;k<3;k++) {
-                    const half=20-k*7;
-                    fx.fillColor=rgba('#ffdf58',fade*(.15+k*.12));
-                    fx.rect(x-half,y,half*2,95+k*11);fx.fill();
-                }
-                fx.strokeColor=rgba('#fff09b',fade);fx.lineWidth=3;fx.ellipse(x,y,28,8);fx.stroke();
-                this.animal(-100-i,this.intruderLayer,hit.icon,x,y+52+Math.sin(life*6)*6,44*fade,false);
-            } else if (type==='boss') {
+            if (type==='loot') return; // GearFlight draws above the coin spray.
+            if (type==='boss') {
                 this.animal(-100-i,this.intruderLayer,hit.icon,x+32*(1-life),y+52*Math.sin(life*Math.PI),88*life,false);
                 fx.strokeColor=rgba('#ffda5d',life);fx.lineWidth=4;fx.circle(x,y,9+(1-life)*66);fx.stroke();
             } else {

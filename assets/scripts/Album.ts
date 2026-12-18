@@ -1,8 +1,8 @@
 import { dayKey, Move, newDay, resolveMove, yard, Yard } from './Village';
 
 export const CARDS = {
-    steal: { name: '偷鸡卡', tag: '邻里', weight: 21, color: '#974735', tip: '偷一只鸡 · 失手赔米' },
-    trap: { name: '逮贼卡', tag: '设防', weight: 18, color: '#315f83', tip: '下次拦截率升至 80%' },
+    steal: { name: '偷鸡卡', tag: '邻里', weight: 21, color: '#974735', tip: '15 秒潜入 · 失手赔米' },
+    trap: { name: '逮贼卡', tag: '设防', weight: 18, color: '#315f83', tip: '扩大警戒区 · 赔米翻倍' },
     gift: { name: '拜访卡', tag: '互助', weight: 12, color: '#805337', tip: '送邻居 12 米 · 回礼 8 米' },
     purse: { name: '丰收卡', tag: '经营', weight: 13, color: '#80612b', tip: '本局立即获得 45 金币' },
     mend: { name: '巧匠卡', tag: '救急', weight: 14, color: '#226751', tip: '恢复 180 点鸡舍耐久' },
@@ -18,16 +18,25 @@ export function album(now: number) {
     const day = dayKey(now);
     const bots = ['麦穗家', '阿栗家', '风车家'].map((name, i) => yard('bot' + i, name, day));
     bots[1].trap = true;
-    return { day, seconds: 0, next: 600, drops: 0, misses: 0, days: 0, fame: 0, used: 0,
+    return { day, seconds: 0, next: 600, drops: 0, misses: 0, days: 0, fame: 0, used: 0, trial: 1,
         bag: { steal: 0, trap: 0, gift: 0, purse: 0, mend: 0, frost: 0, rally: 0, golden: 0 },
         found: [] as Card[], mine: yard('home', '我家', day), bots, visits: 0,
-        raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
+        drillWon:false, raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
 }
 export type Album = ReturnType<typeof album>;
 export function rank(a: Album): number { return Math.min(20, 1 + Math.floor(a.fame / 100)); }
 export function title(a: Album): string { return TITLES[Math.floor(rank(a) / 5)]; }
 export function spend(a: Album, key: Card) {
     a.bag[key]--; a.used++; a.fame += 4;
+}
+// 新手体验卡：首次开放村庄时自动到账 1 张，只能用在电脑庄园，用完不补、不随每日刷新恢复。
+export function trialLeft(a: Album): number {
+    const n = a.trial;
+    if (n === undefined || n === null) return 1;
+    return Number.isSafeInteger(n) && n > 0 ? 1 : 0;
+}
+export function useTrial(a: Album) {
+    a.trial = Math.max(0, trialLeft(a) - 1); a.used++; a.fame += 4;
 }
 function draw(a: Album, random: () => number, social = false): Card {
     const pool: Card[] = social ? ['steal', 'trap'] : KEYS;
@@ -71,11 +80,14 @@ function validYard(y: Yard) {
         && [y.logs, y.visited].every(rows => Array.isArray(rows) && rows.every(k => typeof k === 'string'));
 }
 export function validAlbum(a: Album): boolean {
-    return !!a && Array.isArray(a.friends) && a.friends.every(id => typeof id === 'string') && [a.raidOre, a.raidCards, a.day, a.next, a.drops, a.misses, a.days, a.fame, a.used, a.visits, a.unread].every(count)
+    return !!a && (a.drillWon===undefined || typeof a.drillWon==='boolean') && Array.isArray(a.friends) && a.friends.every(id => typeof id === 'string') && [a.raidOre, a.raidCards, a.day, a.next, a.drops, a.misses, a.days, a.fame, a.used, a.visits, a.unread].every(count)
         && a.next >= 600 && a.next <= 2880 && a.drops <= LIMIT && a.misses <= 2 && a.visits <= 3
         && Number.isFinite(a.seconds) && a.seconds >= 0 && a.bag && KEYS.every(k => count(a.bag[k]))
+        && (a.trial === undefined || (Number.isSafeInteger(a.trial) && a.trial >= 0 && a.trial <= 1))
         && Array.isArray(a.found) && a.found.every(k => KEYS.includes(k)) && validYard(a.mine)
         && Array.isArray(a.bots) && a.bots.length === 3 && a.bots.every(validYard) && typeof a.token === 'string'
         && (a.pending === null || (!!a.pending && count(a.pending.seq) && count(a.pending.revision)
+            && (a.pending.trail===undefined || (a.pending.action==='steal' && typeof a.pending.trail==='string'
+                && /^(?:!|[a-q]{1,300})$/.test(a.pending.trail)))
             && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid'].includes(a.pending.action) && typeof a.pending.target === 'string'));
 }

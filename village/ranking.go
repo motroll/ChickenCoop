@@ -8,9 +8,10 @@ import (
 
 // Only this small, bounded preview is shared. A row is [guard kind, x, y, level].
 type Postcard struct {
-	Season int `json:"season,omitempty"`
-	Points int `json:"points,omitempty"`
-	Skin   int `json:"skin,omitempty"`
+	Decor  []int `json:"decor,omitempty"`
+	Season int   `json:"season,omitempty"`
+	Points int   `json:"points,omitempty"`
+	Skin   int   `json:"skin,omitempty"`
 	// Adult then chick counts in common/gold/rainbow/diamond order. Nil for legacy farms.
 	Flock   []int    `json:"flock,omitempty"`
 	Rare    int      `json:"rare,omitempty"`
@@ -33,6 +34,15 @@ type Standing struct {
 }
 
 func (c *Postcard) valid() bool {
+	// Nine plots with ground, building and ornament in that order. No inventory is shared.
+	if c.Decor != nil && len(c.Decor) != 27 {
+		return false
+	}
+	for i, id := range c.Decor {
+		if id < 0 || id > 60 || (id != 0 && (id-1)%12/4 != i%3) {
+			return false
+		}
+	}
 	if c.Season < 0 || c.Season > 4000000 || c.Points < 0 || c.Points > 1580 || c.Skin < 0 || c.Skin > 3 {
 		return false
 	}
@@ -64,7 +74,7 @@ func (c *Postcard) valid() bool {
 	return true
 }
 func sameCard(a, b *Postcard) bool {
-	return a != nil && a.Skin == b.Skin && a.Season == b.Season && a.Points == b.Points && slices.Equal(a.Flock, b.Flock) && a.Rare == b.Rare && a.Scene == b.Scene && a.Birds == b.Birds && a.Chapter == b.Chapter && slices.Equal(a.Guards, b.Guards)
+	return a != nil && slices.Equal(a.Decor, b.Decor) && a.Skin == b.Skin && a.Season == b.Season && a.Points == b.Points && slices.Equal(a.Flock, b.Flock) && a.Rare == b.Rare && a.Scene == b.Scene && a.Birds == b.Birds && a.Chapter == b.Chapter && slices.Equal(a.Guards, b.Guards)
 }
 func seasonNumber(day int) int {
 	start := int(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC).Unix() / 86400)

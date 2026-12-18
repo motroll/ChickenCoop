@@ -10,7 +10,7 @@ import { MUTANTS } from './Adventure';
 import { THEMES } from './HarvestPass';
 import { Sfx } from './Sfx';
 import { flockLeader } from './Teamwork';
-import { responseText, nameAt, FRIENDS, VILLAGE, CAPTAINS, CARE, WISHES, companion, promiseText, nickname, nextName, affection, care, captain, service, appoint, ORDERS, RANKS, rankOf, LANDMARKS, district, prosperity } from './FarmLife';
+import { starHen, responseText, nameAt, FRIENDS, VILLAGE, CAPTAINS, CARE, WISHES, companion, promiseText, nickname, nextName, affection, care, captain, service, appoint, ORDERS, RANKS, rankOf, LANDMARKS, district, prosperity } from './FarmLife';
 import { paintLandmark } from './Landscapes';
 import type { FarmSave } from './FarmSave';
 import type { Sim } from './Sim';
@@ -161,7 +161,7 @@ export class LifeView {
             this.art.show(this.portraits[i],'yard/'+plumage(c));
             const adult=c.type==='adult';ratio=c.love/100;
             this.names[i].string=`${nickname(c)}   ·   ${breed}   ${s.chickens.indexOf(c)+1}/${count}`;
-            this.lines[i].string=`${TRAITS[c.trait]}  ·  ${adult?'成年':c.raising?'成长中':'待饲养'}${c.breeder?'  ·  种鸡':''}     亲密 ${c.love}/100\n${WISHES[c.trait]}\n${adult?'产蛋':'成长'}速度 +${affection(c)}%    ·    亲密 20 / 50 / 100 提升`;
+            this.lines[i].string=`${TRAITS[c.trait]}  ·  ${adult?'成年':c.raising?'成长中':'待饲养'}${starHen(c)?'  ·  明星种鸡':c.breeder?'  ·  种鸡':''}     亲密 ${c.love}/100\n${WISHES[c.trait]}\n${adult?'产蛋':'成长'}速度 +${affection(c)}%    ·    亲密 20 / 50 / 100 提升`;
             this.story.string=c.love===100?'它已经把你当作家人了':!s.arranging?'备战时可以陪伴':s.book.cared?'这波已经陪伴过了，守到天亮再来':'每波陪伴一只 · 选它喜欢的方式 +10，其他 +4 · 陪伴后自动锁定';
             this.careBtns.forEach((b,j)=>b.updateBg(!s.arranging || s.book.cared || c.love===100?gray:j===c.trait?amber:green));
             this.keeper.node.active=adult;
@@ -174,13 +174,13 @@ export class LifeView {
                 const origin=h.parent===undefined?'':`  ·  出壳时，妈妈叫${nameAt(h.parent)}`;
                 const title=h.waves>=100?'百战老将':h.counters?'反击队长':h.saves?'护院能手':h.bosses?'守夜小将':h.chicks?'新手妈妈':'农场新星';
                 this.lines[i].string=`${title}  ·  相伴第 ${days} 天${origin}\n一起守住 ${h.waves} 波  ·  首领战 ${h.bosses} 次  ·  最高第 ${h.best} 波\n产蛋 ${h.eggs} 枚  ·  出壳 ${h.chicks} 只  ·  援护 ${h.saves} 次`;
-                const ready=c.breeder && c.love>=50 && h.waves>=5;
+                const ready=starHen(c);
                 const tale=h.counters ? `它带着伙伴冲出鸡窝，已经打退了 ${h.counters} 次围攻。` : h.saves ? ['它还是怕黑，却总是第一个跑来报信。','听见屋顶响，它就张开翅膀护住了窝。','它从草垛里翻出了攒了好久的私房钱。'][c.trait]
                     : h.chicks?'第一只小鸡钻出蛋壳，它轻轻敲了敲旁边的空壳。':h.bosses?'打退首领的那个清晨，它追着你走到了院门口。':h.parent!==undefined?'刚出壳那天，它把你的鞋尖当成了妈妈。':'它歪着脑袋，等你一起守过下一个夜晚。';
                 const lead=flockLeader(s);
                 const rescue=s.book.countered?'本局已反击，重建后恢复':lead?`${nickname(lead)}领队 · 鸡舍受击后耐久 ≤ 25% 时反击，每局一次`:'成年鸡亲密达到 20，最亲近的伙伴会带队反击';
                 this.memories.string=`绝地反击  ·  ${rescue}\n${tale}\n${responseText(c)}  ·  鸡舍遇袭时每波一次`;
-                this.note.string=ready?`已学会援护  ·  ${s.book.answered?'本波已出手':'本波待命'}  ·  ${c.love===100?'亲密已满，援护已增强':'亲密满 100，援护效果增强'}`
+                this.note.string=ready?`明星种鸡 · ${s.book.answered?'本波已援护':'援护待命'} · 风暴中保护一座喂满 3 枚蛋的护卫免受打击`
                     :`援护条件  ·  ${c.breeder?'已留种':'成年后留种'}    亲密 ${Math.min(50,c.love)}/50    一起守住 ${Math.min(5,h.waves)}/5 波`;
             }
         } else if (i===1) {

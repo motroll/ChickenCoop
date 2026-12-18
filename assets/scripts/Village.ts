@@ -1,13 +1,14 @@
+import { END, replay } from './Sneak';
 // 同一份结算规则供本机练习场和邻里服务使用，只依赖标准 JS。
 export const dayKey = (now: number) => Math.floor((now + 8 * 3600000) / 86400000);
 export type Action = 'steal' | 'trap' | 'gift' | 'take' | 'revenge' | 'raid';
 export type Social = Exclude<Action, 'raid'>;
 export interface Yard {
-    id: string; name: string; hens: number; rice: number; trap: boolean;
+    id: string; name: string; hens: number; watch?: number; rice: number; trap: boolean;
     day: number; losses: number; tracks?: string[]; visited: string[]; logs: string[]; revision: number;
 }
-export type Neighbor = Pick<Yard, 'id' | 'name' | 'hens' | 'trap' | 'losses' | 'revision'>;
-export interface Move { action: Action; target: string; revision: number; seq: number; }
+export type Neighbor = Pick<Yard, 'id' | 'name' | 'hens' | 'trap' | 'losses' | 'revision' | 'watch'>;
+export interface Move { action: Action; target: string; revision: number; seq: number; trail?: string; }
 export interface Result { ok: boolean; text: string; }
 export function yard(id: string, name: string, day: number): Yard {
     return { id, name, hens: 3, rice: 30, trap: false, day, losses: 0, visited: [], logs: [], revision: 0 };
@@ -24,7 +25,7 @@ export function newDay(y: Yard, day: number): void {
 }
 export function neighbor(y: Yard): Neighbor {
     const { id, name, hens, trap, losses, revision } = y;
-    return { id, name, hens, trap, losses, revision };
+    return { id, name, hens, trap, losses, revision, ...(y.watch?{watch:y.watch}:{}) };
 }
 export function odds(guarded: boolean, revenge = false) {
     return { chance: (guarded ? 20 : 60) + (revenge ? 15 : 0), cost: guarded ? 16 : 8 };
@@ -67,19 +68,21 @@ export function resolveMove(me: Yard, other: Yard | undefined, move: Move, rando
         } else {
             const revenge = action === 'revenge';
             const { chance, cost } = odds(other.trap, revenge);
+            const outcome = move.trail === undefined ? undefined : replay(target,revision,other.trap,move.trail,other.watch);
+            if (move.trail !== undefined && (!outcome || revenge)) return {ok:false,text:'潜入路线无效，未消耗卡片'};
             if (revenge) me.tracks = me.tracks!.filter(id => id !== target);
             else me.visited.push(target);
             const caught = other.trap;
             other.trap = false;
-            if (random() * 100 < chance) {
+            if (outcome ? outcome==='escape' : random() * 100 < chance) {
                 me.hens++; other.hens--; other.losses++;
                 if (!revenge) (other.tracks || (other.tracks = [])).push(me.id);
                 log(other, `${me.name} ${revenge ? '追踪脚印，夺回' : '偷走'} 1 只鸡${caught ? '，逮贼卡未拦住' : ''}`);
                 text = revenge ? `反击成功！从${other.name}夺回 1 只鸡` : `得手！从${other.name}偷到 1 只鸡`;
             } else {
                 me.rice -= cost; other.rice += cost;
-                log(other, `${caught ? '逮贼卡生效' : '抓到了'} · ${me.name} 留下 ${cost} 米`);
-                text = `${revenge ? "反击失手" : "偷鸡不成蚀把米"}！赔给${other.name} ${cost} 米`;
+                log(other, `${outcome ? END[outcome] : caught ? '逮贼卡生效' : '抓到了'} · ${me.name} 留下 ${cost} 米`);
+                text = `${outcome ? END[outcome] : revenge ? "反击失手" : "偷鸡不成蚀把米"}！赔给${other.name} ${cost} 米`;
             }
         }
     }

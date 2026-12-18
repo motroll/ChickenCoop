@@ -1,7 +1,8 @@
 import { HEROES, validLife } from './FarmLife';
 import { validProject } from './Estate';
 import { period, refreshPass } from './HarvestPass';
-import { CARDS, spend } from './Album';
+import { CARDS, spend, trialLeft, useTrial } from './Album';
+import { practiceLayout, watchPlan } from './Manor';
 import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
@@ -16,7 +17,7 @@ export const VILLAGE_URL = location?.protocol === 'https:' ? location.origin + '
 export const GUARD_KEYS = HEROES;
 export interface Standing {
     id:string; name:string; best:number; level:number; nest:number; value?:number; power?:number; score?:number; prosperity?:number;
-    preview:{chapter:number;birds:number;skin?:number;season?:number;scene?:number;guards:number[][]};
+    preview:{decor?:number[];chapter:number;birds:number;skin?:number;season?:number;scene?:number;guards:number[][]};
 }
 export interface Weekly {
     base?:number[]; boosts?:number[]; ore?:number; cards?:number;
@@ -25,6 +26,8 @@ export interface Weekly {
     leaders:{id:string; name:string; damage:number}[];
 }
 interface VillageReply {
+    sneakVersion?:number;
+    atlas?:Neighbor[];
     weekly?:Weekly;
     pursuit?:Neighbor[];
     ranking?: Standing[];
@@ -56,24 +59,67 @@ export class VillageClient {
     public online: VillageReply | null = null;
     public busy = false;
     public get mine() { return this.online?.mine || this.sim.album.mine; }
-    public get neighbors() { return this.online?.neighbors || this.sim.album.bots.map(neighbor); }
+    private practiceWatch(y:Yard) {
+        return /^bot[0-2]$/.test(y.id) ? watchPlan(practiceLayout(this.sim,Number(y.id.slice(3))+1).decor) : 0;
+    }
+    public get neighbors() { return this.online?.neighbors || this.sim.album.bots.map(y=>({...neighbor(y),watch:this.practiceWatch(y)})); }
+    // Older servers only know the current three neighbors. Never invent actionable remote yards.
+    public get atlas():Neighbor[] { return this.online?.atlas ?? this.neighbors; }
     public get pursuit(): Neighbor[] {
         if (this.online) return this.online.pursuit || [];
         return this.neighbors.filter(y => this.mine.tracks?.includes(y.id));
     }
-    constructor(private sim: Sim, private save: FarmSave) {}
+    private running?:Move;
+    constructor(private sim: Sim, private save: FarmSave) {
+        const pending=sim.album.pending;
+        if (pending?.seq===0 && pending.trail==='!') this.settlePractice(pending);
+    }
+    // Persist a forfeiture first. A reload cannot turn a bad run into a free retry.
+    public beginSneak(other: Neighbor):string {
+        const why=this.why('steal',other);
+        if(why)return why;
+        if(this.online && this.online.sneakVersion!==2)return '请更新村庄服务并重新连接，再开始潜入';
+        const move:Move={action:'steal',target:other.id,revision:other.revision,seq:this.online?this.online.seq+1:0,trail:'!'};
+        this.sim.album.pending=move;
+        if(!this.save.flush()){this.sim.album.pending=null;return '存档失败，未开始潜入';}
+        this.running=move;
+        return '';
+    }
+    private settlePractice(move:Move):string {
+        const a=this.sim.album;
+        const target=a.bots.find(y=>y.id===move.target);
+        if(target)target.watch=this.practiceWatch(target);
+        const result=resolveMove(a.mine,target,move,Math.random);
+        this.finish(move,result);a.pending=null;
+        return this.save.flush()?result.text:result.text+' · 本机存档失败';
+    }
+    public async finishSneak(trail:string):Promise<string> {
+        const move=this.running;
+        if(!move || this.sim.album.pending!==move)return '潜入已结束';
+        this.running=undefined;
+        move.trail=trail;
+        if(!move.seq)return this.settlePractice(move);
+        if(!this.save.flush())return '路线尚未保存，请立即重连确认结果';
+        return this.connect(this.online!.page);
+    }
     public why(action: Social, other?: Neighbor): string {
         if (this.busy) return '正在结算';
         if (this.sim.album.pending) return '请先连接真人鸡栏，确认上次结果';
         if (action === 'take' && this.sim.waveState === 'over') return '请先重建鸡舍';
         if (action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint;
-        if (action !== 'take' && action !== 'revenge' && !this.sim.album.bag[action]) return '缺少' + CARDS[action].name;
+        if (action !== 'take' && action !== 'revenge' && !this.sim.album.bag[action]) {
+            if (action !== 'steal' || this.online || !trialLeft(this.sim.album))
+                return '缺少' + CARDS[action].name + (action === 'steal' ? '（体验卡只能用在电脑庄园）' : '');
+        }
         return blocked(this.mine, action, other);
     }
     private finish(move: Move, result: Result) {
         if (!result.ok) return;
         if (move.action === 'take') this.sim.addChicken('adult');
-        else if (move.action !== 'revenge' && move.action !== 'raid') spend(this.sim.album, move.action);
+        else if (move.action !== 'revenge' && move.action !== 'raid') {
+            if (this.sim.album.bag[move.action] > 0) spend(this.sim.album, move.action);
+            else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
+        }
     }
     public async play(action: Social, other?: Neighbor): Promise<string> {
         const why = this.why(action, other);
@@ -141,22 +187,26 @@ export class VillageClient {
         return [dust && `星砂 +${dust}`,gold && `金羽卡 +${gold}`].filter(Boolean).join(' · ');
     }
     private preview() {
+        refreshPass(this.sim);
+        return {progress:this.sim.farm,postcard:this.postcard()};
+    }
+    public postcard() {
         const flock = Array(8).fill(0);
         for (const c of this.sim.chickens) flock[BREED_KEYS.indexOf(c.breed) + (c.type === 'adult' ? 0 : 4)]++;
-        refreshPass(this.sim);
         const pass=this.sim.pass;
-        const postcard = {skin:pass.skin,season:period(pass.day)+1,points:pass.points,flock, rare:this.sim.chickens.filter(c => c.mutation).length, chapter:this.sim.region.index, scene:this.sim.journal.scene, birds:this.sim.chickens.length,
+        const postcard = {decor:this.sim.manor.decor.slice(),skin:pass.skin,season:period(pass.day)+1,points:pass.points,flock, rare:this.sim.chickens.filter(c => c.mutation).length, chapter:this.sim.region.index, scene:this.sim.journal.scene, birds:this.sim.chickens.length,
             guards:this.sim.towers.slice(0,24).map(t => [GUARD_KEYS.indexOf(t.type),Math.round(t.x),Math.round(t.y),t.level])};
-        return {progress:this.sim.farm,postcard};
+        return postcard;
     }
     public async connect(page = 0): Promise<string> {
+        if (this.running) return '潜入中';
         if (this.busy) return '正在连接';
         const a = this.sim.album, move = a.pending;
         // A lost response may be retried long after the farm resumed hatching.
         if (move?.action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint + '，有空位后重连';
         this.busy = true;
         try {
-            const reply = await post({token:a.token,page,move,...(move?{}:this.preview())});
+            const reply = await post({token:a.token,page,move:move?.trail?{...move,action:'sneak'}:move,...(move?{}:this.preview())});
             if (reply.error) return reply.error;
             if (!reply.mine || !reply.token || !Array.isArray(reply.neighbors) || (move && !reply.result)) throw Error();
             a.token = reply.token;

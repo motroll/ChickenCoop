@@ -47,7 +47,7 @@ export function validPass(p:Pass) {
 export function prizes(theme:number,p:Pass) {
     const t=THEMES[theme];
     const bird=p.claimed<2 && (p.birds & (1<<theme)) ? '已藏鸡种 · 金羽卡 ×1' : t.bird+' · 永久培育';
-    const house=p.claimed<4 && (p.houses & (1<<theme)) ? '已藏外观 · 传说'+GEAR[t.gear-1].name : t.house+' · 永久外观';
+    const house=p.claimed<4 && (p.houses & (1<<theme)) ? '已藏外观 · 传说'+GEAR[t.gear-1].name : t.house+' · 附同主题布置';
     return ['村庄印章 ×2',bird,'传说'+GEAR[t.gear-1].name,house,'神话'+GEAR[t.gear].name+' · 冠军纪念'];
 }
 function pay(s:Sim) {

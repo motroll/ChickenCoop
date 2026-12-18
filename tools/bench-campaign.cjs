@@ -1,8 +1,9 @@
-// node tools/bench-campaign.cjs [Creator TypeScript path] [seeds] [strategy] [runs per farm]
+// node tools/bench-campaign.cjs [Creator TypeScript path] [seeds] [strategy] [runs per farm] [--lamp]
 // Play from a new save. Purchases only during preparation, no cards, retries or paid trial.
 const {Sim,assert,load}=require('./test-workshop.cjs');
 const {cast,resolveEvent}=load('./Adventure');
 const {CONFIG}=load('./Config');
+const {lightLamp}=load('./Orchard');
 const {GEAR}=load('./Workshop');
 const slots=[[157,90,'popcorn'],[-185,132,'slingshot'],[-284,-35,'tesla'],[73,-66,'tesla'],
     [-9,124,'laser'],[-191,65,'laser'],[18,78,'frost'],[-210,-95,'frost'],[111,5,'bull'],[-310,28,'bull'],
@@ -47,7 +48,7 @@ function prepare(s,mode,ledger){
     });
     assert.ok(s.gold>=0);s.startNextWave();
 }
-function play(s,mode,seed){
+function play(s,mode,seed,lamp=false){
     const ledger={guards:0,farm:0,repairs:0,eggs:0,fed:0};
     const initial=s.farm.level,hatched=s.farm.hatched,checkpoints=[],loss=[];let prepared=0,damage=0;
     for(let tick=0;tick<45000 && s.wave<=30 && s.coopHp>0;tick++){
@@ -61,6 +62,7 @@ function play(s,mode,seed){
             assert.ok(s.arranging);prepared=s.wave;prepare(s,mode,ledger);
             if(prepared%5===0)checkpoints.push([prepared,s.farm.level,s.towers.length,s.gold,s.coopHp]);
         }
+        if(lamp && s.field.front && s.field.front.left<=1 && s.book.lamp<0)assert.ok(lightLamp(s));
         if(s.wave>=4 && s.enemies.some(e=>e.windup))cast(s,0);
         if(s.threatened || s.enemies.some(e=>e.prepared && e.kind.endsWith('_boss')))s.rally();
         const hp=s.coopHp;s.update(.1);const change=Math.max(0,hp-s.coopHp);damage+=change;
@@ -72,7 +74,8 @@ function play(s,mode,seed){
 // Also allow bench-defense to audit this exact purchasing policy against passive placements.
 module.exports={play};
 if (require.main===module) {
-    const samples=Number(process.argv[3]||4),mode=process.argv[4],runs=Number(process.argv[5]||1);
+    const lamp=process.argv.includes('--lamp'), args=process.argv.filter(a=>a!=='--lamp');
+    const samples=Number(args[3]||4),mode=args[4],runs=Number(args[5]||1);
     assert.ok([samples,runs].every(x=>Number.isSafeInteger(x)&&x>0) && (!mode || modes.includes(mode)));
     const random=Math.random;
     try {
@@ -84,12 +87,12 @@ if (require.main===module) {
                 const s=new Sim();s.rookie.guided=true;
                 for(const row of rows){
                     if(row!==rows[0])s.init();
-                    row.push(play(s,strategy,start));
+                    row.push(play(s,strategy,start,lamp));
                 }
             }
             rows.forEach((row,i)=>{
                 const avg=k=>Math.round(row.reduce((n,r)=>n+r[k],0)/samples*10)/10;
-                console.log(JSON.stringify({strategy,run:i+1,samples,cleared:row.filter(r=>r.held===30).length,
+                console.log(JSON.stringify({strategy,lamp,run:i+1,samples,perfect:row.filter(r=>r.held===30 && !r.damage).length,cleared:row.filter(r=>r.held===30).length,
                     held:row.map(r=>r.held),means:Object.fromEntries(['initial','held','hp','damage','level','towers','gold','guards','farm','repairs','eggs','fed','hatches'].map(k=>[k,avg(k)])),damagingWaves:Array.from({length:30},(_,j)=>[j+1,row.filter(r=>r.loss[j+1]).length]).filter(v=>v[1]),firstCheckpoints:row[0].checkpoints}));
             });
         }

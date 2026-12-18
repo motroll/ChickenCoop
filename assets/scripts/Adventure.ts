@@ -108,8 +108,11 @@ export function forecast(s: Sim, seconds: number) {
     const a = s.journey;
     return WEATHER[a.skyTime > 0 && a.sky >= 0 ? a.sky : s.region.sky[Math.floor(seconds / 45) % 4]];
 }
+export function mutationLimit(a: Journey): number {
+    return a.seen.length ? MUTATION_LIMIT : 2;
+}
 function mutationChance(a: Journey, golden: boolean): number {
-    return a.missed >= MUTATION_LIMIT - 1 ? 1 : golden ? .2 : TOTAL_RATE;
+    return a.missed >= mutationLimit(a) - 1 ? 1 : golden ? .2 : TOTAL_RATE;
 }
 /** 图鉴按下一枚普通蛋预告，鸡王保底优先于通用变异保底。 */
 export function nextMutationRate(a: Journey, key: Mutation): number {
@@ -121,7 +124,7 @@ export function mutate(s: Sim, c: Chicken, golden=false) {
     let key: Mutation = 'king';
     if (++a.kingMisses < KING_LIMIT) {
         // 头两窝必须出一次变异：纯塔防的观感要靠这一下打破，不能等保底。
-        const chance = (!a.seen.length && a.missed >= 1) ? 1 : mutationChance(a, golden);
+        const chance = mutationChance(a, golden);
         if (chance < 1 && Math.random() >= chance) { a.missed++; return; }
         let roll = Math.random()*TOTAL_RATE;
         const i = MUTATION_RATE.findIndex(v => (roll -= v) < 0);
@@ -264,7 +267,10 @@ export function bossSkill(e: Enemy) {
 // Each species has its own permanent collection. Every third drop goes straight to the bag.
 export function bossDrop(s: Sim, e: Enemy) {
     const count = e.isAir ? ++s.journey.quills : ++s.journey.fangs;
-    if (count%3===0) s.bag[TROPHIES[e.isAir?1:0].item.id]++;
+    if (count%3!==0) return 0;
+    const id=TROPHIES[e.isAir?1:0].item.id;
+    s.bag[id]++;
+    return id;
 }
 
 export function bossAction(s: Sim, e: Enemy, dt: number) {

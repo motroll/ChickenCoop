@@ -38,7 +38,8 @@ for(const [k,breed] of ['gold','rainbow','diamond'].entries()) {
     withRoll(.99,()=>next.updateEggs(61));
     const rare=next.chickens.find(c=>c.line===k);
     assert.ok(rare.locked);assert.equal(next.book.seen,1<<k);assert.equal(next.farm.hatched,5);
-    assert.equal(next.sellAllChicks(),72);assert.ok(next.chickens.includes(rare));
+    const mutant=next.chickens.find(c=>c.mutation);assert.ok(mutant?.locked && mutant!==rare);
+    assert.equal(next.sellAllChicks(),60);assert.ok(next.chickens.includes(rare)&&next.chickens.includes(mutant));
     next.startRaisingAllChicks();next.updateChickens(121);assert.equal(rare.type,'adult');
     assert.match(plumage(rare),/^hen_(ink|reed|pearl)$/);next.selectBreeder(rare);next.init();
     assert.equal(next.chickens[0].line,k);assert.equal(next.book.seen,1<<k);

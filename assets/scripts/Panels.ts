@@ -1,3 +1,5 @@
+import { access as manorAccess } from './Manor';
+import { GearFlight } from './GearFlight';
 import { AWAKEN, castAwake, RECOVERY, RESIST_WAVE } from './Awakening';
 import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketArt';
 import { skinKey } from './HarvestPass';
@@ -19,6 +21,7 @@ import { Tower, TowerType } from './Types';
 import { onReveal, reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 import { board, paintSign } from './FarmBoard';
+import { countdown, isOpenDay, opensIn } from './Cockfight';
 
 export type PanelTab = 'poultry' | 'defense' | 'tech' | 'farm';
 interface Offer {
@@ -109,6 +112,7 @@ export class Panels {
     private access=0;
     private shelves:Node[];
     private stockArt=new Map<string,Node>();
+    private gearFlight:GearFlight;
     private receipt:Node;
     private receiptValue:Label;
     private receiptCoin:Node;
@@ -127,6 +131,7 @@ export class Panels {
     public openGear?: (id: number) => void;
     /** 农场抽屉：一个入口收拢图鉴/工坊/跑腿/冒险/手记/赛季，按等级逐项开放。 */
     public openMenu?: (key: MenuKey) => void;
+    public openManor?:()=>void;
     /** 清空存档（含农场等级与全部元进度），由 Game 提供实现。 */
     public onWipe?: () => void;
     private wipeButton?: UIButton;
@@ -225,6 +230,7 @@ export class Panels {
         this.receiptCoin=marketImage(this.receipt,art,'coin',-39,0,24,24).node;
         this.receiptValue=text(this.receipt,'',10,0,16,'#ffdf85',true);
         this.receipt.active=false;
+        this.gearFlight=new GearFlight(parent,art);
         this.createDialog(dialogs);
         this.switchTab('poultry');
         this.update();
@@ -265,7 +271,10 @@ export class Panels {
         this.tipBody.string = detail;
         // 行数多的时候自动收一档字号，别顶到下面的取消按钮
         this.tipBody.fontSize = detail.length > 34 ? 13 : 14;
-        this.tipBody.node.setPosition(0, this.placing ? 6 : -12);
+        const farm=this.activeTab==='farm';
+        this.tipTitle.node.setPosition(0,farm?-1:39);
+        this.tipBody.lineHeight=farm?18:20;
+        this.tipBody.node.setPosition(0, farm?-33:this.placing ? 6 : -12);
         this.cancelBuild.node.active = this.placing;
     }
 
@@ -886,15 +895,16 @@ export class Panels {
     /** 农场抽屉：把六个外围系统收成一张清单，未开放的直接写出解锁等级。 */
     private createDrawer(view: Node): void {
         const stops: [MenuKey,string][] = [['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
-            ['adventure','冒险与契约'],['life','农场手记'],['season','赛季手册']];
+            ['adventure','冒险与契约'],['life','农场手记'],['season','赛季手册'],['cock','斗鸡擂台'],
+            ['atlas','村庄地图']];
         const trail=uiNode('Trail',view).addComponent(Graphics);
         stops.forEach(([key,name],i)=>{
-            const y=188-i*63,side=i%2?1:-1;
+            const y=196-i*47,side=i%2?1:-1;
             if(i) for(let j=1;j<11;j++) {
                 const t=j/11;
-                trail.fillColor=rgba('#efc878',.63);trail.circle(side*76*(t*2-1),y+63*(1-t),1.45);trail.fill();
+                trail.fillColor=rgba('#efc878',.63);trail.circle(side*76*(t*2-1),y+47*(1-t),1.45);trail.fill();
             }
-            const b=uiButton(view,`Menu_${key}`,218,61,'',PAPER,()=>{
+            const b=uiButton(view,`Menu_${key}`,218,46,'',PAPER,()=>{
                 if (this.modalOpen || this.placing) return;
                 const gate=this.menuGate.get(key)!();
                 if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
@@ -909,8 +919,9 @@ export class Panels {
                 g.lineTo(x,offset);g.lineTo(x+side*9,-21+offset);g.lineTo(-x,-21+offset);g.close();g.fill();
             }
             const badge=uiNode('Stop',b.node);badge.setPosition(side*76,1);
-            medallion(badge,0,0,29,'#794322');
-            const icon=this.art.sprite(badge,'Destination',54);this.art.show(icon,'yard/board_route_'+key);
+            medallion(badge,0,0,24,'#794322');
+            const icon=this.art.sprite(badge,'Destination',45);
+            this.art.show(icon,key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
             onReveal(badge,.78,.023*i);
             this.destinations.set(key,icon);
             // 未开放的路牌挂一把锁，开放瞬间换成金色 NEW，让玩家看得见"按等级在长"。
@@ -949,20 +960,33 @@ export class Panels {
             const a = farmAccess(this.sim);
             return { open: a >= UNLOCK.season, state: a >= UNLOCK.season ? '赛季与奖励' : this.lockedNote(UNLOCK.season) };
         });
+        this.menuGate.set('cock', () => {
+            const a = farmAccess(this.sim);
+            const state = isOpenDay() ? '今日开锣' : countdown(opensIn());
+            return { open: a >= UNLOCK.cock, state: a >= UNLOCK.cock ? state : this.lockedNote(UNLOCK.cock) };
+        });
+        this.menuGate.set('atlas', () => ({ open: true, state: this.sim.album.drillWon?'参观 · 偷鸡 · 擂台榜':'免费潜入 · 首胜得印章' }));
 
         // 清档：抽屉最下面一行，两段确认。不做成常驻大按钮，避免战斗中误点。
-        const wipe=uiButton(view,'Menu_wipe',218,46,'清空存档','#6d3a2c',()=>{
+        const manor=sign(view,'Menu_manor',137,41,'布置庄园','#23765a',()=>{
+            if (this.modalOpen || this.placing) return;
+            const reason=manorAccess(this.sim);
+            if(reason) this.show('布置庄园',reason,true);
+            else this.openManor?.();
+        });
+        manor.node.setPosition(-40,-188);manor.label.fontSize=16;
+        const wipe=uiButton(view,'Menu_wipe',72,39,'清空存档','#6d3a2c',()=>{
             if (this.modalOpen || this.placing) return;
             if (Date.now() < this.wipeArmed) {
                 this.wipeArmed=0;wipe.updateText('清空存档');wipe.updateBg('#6d3a2c');
                 this.onWipe?.();
             } else {
                 this.wipeArmed=Date.now()+4000;
-                wipe.updateText('再点一次确认');
+                wipe.updateText('确认清档');
                 wipe.updateBg('#b23a1f');
             }
         },paintSign);
-        wipe.node.setPosition(0,-199);
+        wipe.node.setPosition(76,-188);
         wipe.label.fontSize=13;
         this.wipeButton=wipe;
     }
@@ -1060,6 +1084,7 @@ export class Panels {
     }
 
     public update(): void {
+        this.gearFlight.update(this.sim.highlights);
         this.animateReceipt();
         this.guide();
         this.resetWipe();

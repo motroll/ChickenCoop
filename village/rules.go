@@ -7,6 +7,7 @@ import (
 
 // Keep the wire format compatible with assets/scripts/Village.ts and village-data.json.
 type Neighbor struct {
+	Watch    int    `json:"watch,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Hens     int    `json:"hens"`
@@ -23,6 +24,7 @@ type Yard struct {
 	Logs    []string `json:"logs"`
 }
 type Move struct {
+	Trail    string  `json:"trail,omitempty"`
 	Action   string  `json:"action"`
 	Target   *string `json:"target"`
 	Revision *int    `json:"revision"`
@@ -80,6 +82,12 @@ func (m Move) valid() bool {
 	if m.Target == nil || m.Revision == nil || *m.Revision < 0 || m.Seq < 1 || len(*m.Target) > 12 {
 		return false
 	}
+	if m.Action == "sneak" {
+		return len(m.Trail) > 0 && len(m.Trail) <= 300
+	}
+	if m.Trail != "" {
+		return false
+	}
 	switch m.Action {
 	case "raid":
 		return *m.Target == "0" || *m.Target == "1" || *m.Target == "2"
@@ -109,7 +117,7 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 		}
 		me.Hens--
 		text = "接回一只田园鸡，已加入主农场"
-	case "gift", "steal", "revenge":
+	case "gift", "steal", "sneak", "revenge":
 		if other == nil || other.ID == me.ID {
 			return reject("请选择其他鸡舍")
 		}
@@ -145,6 +153,14 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 			if me.Rice < cost {
 				return reject("米不够承担失手损失，换一家试试")
 			}
+			outcome := ""
+			if m.Action == "sneak" {
+				outcome = replaySneak(other, m.Trail)
+				if outcome == "" {
+					return reject("潜入路线无效，未消耗卡片")
+				}
+				caught = outcome
+			}
 			if revenge {
 				chance += 15
 				me.Tracks = slices.Delete(me.Tracks, track, track+1)
@@ -152,7 +168,7 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 				me.Visited = append(me.Visited, other.ID)
 			}
 			other.Trap = false
-			if roll() < chance {
+			if outcome == "成功撤离" || (outcome == "" && roll() < chance) {
 				me.Hens++
 				other.Hens--
 				other.Losses++
@@ -169,6 +185,9 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 				other.Rice += cost
 				other.record(fmt.Sprintf("%s · %s 留下 %d 米", caught, me.Name, cost))
 				text = fmt.Sprintf("偷鸡不成蚀把米！赔给%s %d 米", other.Name, cost)
+				if outcome != "" {
+					text = fmt.Sprintf("%s！赔给%s %d 米", outcome, other.Name, cost)
+				}
 				if revenge {
 					text = fmt.Sprintf("反击失手！赔给%s %d 米", other.Name, cost)
 				}

@@ -21,6 +21,9 @@ export function newHistory(day:number):Chicken['history'] {
     return {since:day,waves:0,bosses:0,best:0,eggs:0,chicks:0,saves:0};
 }
 export const RESPONSES=['报信','护窝','藏粮'];
+export function starHen(c:Chicken){
+    return c.type==='adult' && !!c.breeder && c.love>=50 && c.history.waves>=5;
+}
 export function responseText(c:Chicken) {
     const close=c.love===100;
     return [`报信 · 补 ${close?12:8} 能量`,`护窝 · 挡 ${close?36:24} 伤害`,`藏粮 · 找回 ${close?15:10} 金币`][c.trait];
@@ -28,7 +31,7 @@ export function responseText(c:Chicken) {
 // One shared trigger per wave, including across saves and breeder changes.
 export function answer(s:Sim,amount:number) {
     if (s.book.answered || !amount) return amount;
-    const c=s.chickens.find(h=>h.breeder && h.type==='adult' && h.love>=50 && h.history?.waves>=5);
+    const c=s.chickens.find(starHen);
     if (!c) return amount;
     const close=c.love===100;
     s.book.answered=true;

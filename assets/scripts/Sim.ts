@@ -1,3 +1,4 @@
+import { newManor } from './Manor';
 import { charge, CHARGE_TIME, tickAwake, SpellFlash } from './Awakening';
 import { CoinRain } from './CoinRain';
 import { kingFor, POUNCE_TIME, threatenedByTiger, withinMark, wolfSpots } from './BeastKings';
@@ -7,7 +8,7 @@ import { answer, newHistory, affection, command, homecoming, nextName } from './
 import { forkFor, splitBatch, onPad, HEIGHT_BONUS } from './Trails';
 import { endAssault, highTarget, maneuverStep, planManeuver } from './Maneuvers';
 import { Arrival, organize } from './WildPacks';
-import { callFront, directRaid, earlyBounty, fieldOrders, HAZE_RANGE, inFront, RESCUE_TIME, scoutField, stormNight, tickField } from './FieldTactics';
+import { callFront, directRaid, earlyBounty, fieldOrders, hazeRange, inFront, RESCUE_TIME, scoutField, stormNight, tickField } from './FieldTactics';
 import { doubleRaid, hasRaid, guardHP, repairPrice, salvage, startRaid, swipe, tunnel } from './Siege';
 import { finishHunt, flagCover, flagUp, hasVeil, VEIL_RANGE, FLAG_RADIUS, orderHunt } from './NightWatch';
 import { assaultInterval, assaultHealth, ELITE_BONUS, BOSS_BONUS, surgeBonus, addEscorts, canChoose, finishWatch, formation, gearPercent, watchBook } from './NightWatch';
@@ -19,8 +20,9 @@ import { shadowPoint, castArmor, WINDUP, STORY_WAVES, CLEAR_GOLD, CLEAR_XP, circ
 import type { Motion } from './HenMotion';
 import { highFlight, highFlightWave, evolve, evolveQueue } from './WildPacks';
 import { armor, power } from './Estate';
-import { farmAccess, newUnlocks, rookie, UNLOCK } from './Rookie';
-import { relicDrop, bonus, Bonus, elite, emptyBag, GEAR, GRADES, loot, rollTalent, Talent, TALENTS, TINTS, worn } from './Workshop';
+import { dropFromWave } from './CockKit';
+import { farmAccess, newUnlocks, recordFirst, rookie, UNLOCK } from './Rookie';
+import { CORE_SETS, relicDrop, bonus, Bonus, elite, emptyBag, GEAR, GRADES, loot, rollTalent, Talent, TALENTS, TINTS, worn } from './Workshop';
 /**
  * 鸡舍塔防游戏 - 核心模拟仿真系统
  * 驱动鸡蛋生产、孵化、小鸡成长、敌人波次、防御塔AI、经济结算
@@ -67,6 +69,10 @@ export interface CrystalShot {
 export const CRYSTAL_BURST=.115;
 export interface RelicCue {
     kind:'fang'|'rend'|'ward'; x:number; y:number; age:number; strong:boolean; guard?:Tower;
+}
+export interface GearCue {
+    type:'loot'; id:number; icon:string; x:number; y:number; life:number; duration:number;
+    spotX:number; spotY:number; copies:number; priority:number;
 }
 export const RELIC_DURATION=.44;
 export const CHEST_GOLD=45, CHEST_XP=20;
@@ -174,10 +180,11 @@ export class Sim {
     public rookie = rookie();
     public journal = journal();
     public pass = makePass();
+    public manor = newManor();
     public revealQueue: {key: Mutation; life:number}[] = [];
     public combo=0;
     public comboTime=0;
-    public highlights: {x:number;y:number;life:number;type:'loot'|'boss'|'clutch';icon:string}[]=[];
+    public highlights: (GearCue | {x:number;y:number;life:number;type:'boss'|'clutch';icon:string})[]=[];
     public field = fieldOrders();
     public watch = watchBook();
     public journey = journey();
@@ -311,7 +318,7 @@ export class Sim {
         const spot=at || (t.x!==undefined && t.y!==undefined ? {x:t.x,y:t.y} : null);
         const terrain=spot && onPad(this.region.trails,spot) ? 1+HEIGHT_BONUS/100 : 1;
         const reach=Math.round(t.range * terrain * (1 + (this.perks.range || 0) * .1 + gearPercent(this.watch, t.gear?.[1]) / 100));
-        return this.field.haze && this.book.lamp<=0 ? Math.min(HAZE_RANGE,reach) : reach;
+        return this.field.haze && this.book.lamp<=0 ? Math.min(hazeRange(this.field),reach) : reach;
     }
     public intervalFor(t: Pick<Tower, 'gear' | 'fireRate'> & Partial<Pick<Tower,'x'|'y'>>): number {
         const kit=bonus(t);
@@ -563,7 +570,7 @@ export class Sim {
     // Store only data needed to resume a run. Rendering caches and audio are transient.
     public snapshot() {
         return {
-            reports:this.reports, field:this.field, watch:this.watch, pass:this.pass, book:this.book, rookie: this.rookie, journal: this.journal, journey: this.journey, bag: this.bag, foundGear: this.foundGear, phoenixUsed: this.phoenixUsed,
+            reports:this.reports, field:this.field, watch:this.watch, pass:this.pass, manor:this.manor, book:this.book, rookie: this.rookie, journal: this.journal, journey: this.journey, bag: this.bag, foundGear: this.foundGear, phoenixUsed: this.phoenixUsed,
             album: this.album, farm: this.farm, perks: this.perks, choices: this.choices, chests: this.chests,
             errandWave: this.errandWave, regrouping: this.regrouping,
             gold: this.gold, coopHp: this.coopHp, coopMaxHp: this.coopMaxHp,
@@ -1650,7 +1657,10 @@ export class Sim {
                 this.coopHp = Math.min(this.coopMaxHp, this.coopHp + 100 * (this.perks.repair || 0) + (this.farm.path===3 ? this.farm.benefit : 0));
                 this.rallySeconds = -1;
                 afterWave(this, completed);
+                // 斗鸡材料只在守住的波次掉，最高波的玩家也照样受周上限约束。
+                dropFromWave(this, completed);
                 this.wave++;
+                recordFirst(this,0);
                 this.journey.meal=false;
                 this.journey.scout=scout(this.wave);
                 this.field.haze=0;
@@ -2126,6 +2136,30 @@ export class Sim {
         if (e.burn && e.burn.damage > damage) return;
         e.burn = { damage, roar, ticks: 3, timer: e.burn?.timer ?? 1 };
     }
+    // The bag is already credited. Coalesce only the visual cues, never the items.
+    private showDrop(enemy:Enemy,id:number) {
+        const item=GEAR[id-1];
+        if (!item) return;
+        const x=clamp(enemy.x,-598,331), y=clamp(enemy.y,-154,164);
+        const live=this.highlights.filter((h):h is GearCue=>h.type==='loot');
+        const same=live.find(h=>h.id===id && h.duration-h.life<.34 && distSq(h,{x,y})<110*110);
+        if (same) { same.copies++;return; }
+        const priority=item.set>=CORE_SETS ? Math.max(3.5,item.grade+.25) : item.grade;
+        if (live.length>=3) {
+            const low=live.reduce((a,b)=>a.priority<=b.priority?a:b);
+            if (low.priority>priority) return;
+            this.highlights.splice(this.highlights.indexOf(low),1);
+            live.splice(live.indexOf(low),1);
+        }
+        // Leave the sky for attack warnings and the space over the corpse for the coin spray.
+        const spotY=Math.min(42,y), side=x<-100?1:-1;
+        const options=[92,-92,258,-258,424,-424].map(d=>clamp(x+d*side,-551,293));
+        const clear=options.filter(u=>live.every(h=>Math.abs(h.spotX-u)>158 || Math.abs(h.spotY-spotY)>128));
+        const spotX=clear.find(u=>!this.towers.some(t=>Math.abs(u-t.x)<67 && Math.abs(spotY+56-t.y)<64)) ?? clear[0] ?? options[0];
+        const delay=.13*live.filter(h=>h.duration-h.life<.26).length;
+        const duration=item.grade===5?1.78:item.grade===4?1.64:1.46;
+        this.highlights.push({type:'loot',id,icon:'gear_'+item.icon,x,y,spotX,spotY,duration,life:duration+delay,copies:1,priority});
+    }
     private onDefeat(enemy: Enemy, roar: boolean) {
         endAssault(this,enemy);
         for (const leader of this.enemies) if (leader.assault) {
@@ -2138,7 +2172,7 @@ export class Sim {
         this.combo++; this.comboTime=1.65;
         if (this.combo===3 || this.combo===5 || this.combo%10===0) Sfx.playCombo(this.combo);
         if (enemy.role==='leader') {
-            if (hunt(this)) this.highlights.push({type:'loot',x:enemy.x-28,y:enemy.y,life:1.4,icon:'gear_feather'});
+            if (hunt(this)) this.showDrop(enemy,10);
         }
         if (enemy.role==='leader' || enemy.kind.endsWith('_boss')) {
             this.highlights.push({type:'boss',x:enemy.x,y:enemy.y,life:1,icon:enemy.kind});
@@ -2158,20 +2192,14 @@ export class Sim {
         const drop=relicDrop(this,enemy,lucky);
         if (drop) {
             this.relicNotice={...drop,life:3.6};
-            if (drop.id) {
-                this.highlights.push({type:'loot',x:clamp(enemy.x,-570,300),y:enemy.y,life:1.8,icon:'gear_'+GEAR[drop.id-1].icon});
-                Sfx.playTreasure();
-            }
+            if (drop.id) this.showDrop(enemy,drop.id);
         }
         if (!id) return;
         this.foundGear = true;
         this.bag[id]++;
         const item = GEAR[id - 1];
-        if (item.grade>=3 && !drop?.id) {
-            this.highlights.push({type:'loot',x:enemy.x,y:enemy.y,life:1.4,icon:'gear_'+item.icon});
-            Sfx.playTreasure();
-        }
-        this.addFloatText(`${GRADES[item.grade]} · ${item.name} 入袋`, -100, 195, TINTS[item.grade], 18);
+        if (item.grade>=3) this.showDrop(enemy,id);
+        else this.addFloatText(`${GRADES[item.grade]} · ${item.name} 入袋`, -100, 195, TINTS[item.grade], 18);
     }
 
     /** 对敌人结算伤害 (带随机微散开防重叠) */
@@ -2229,7 +2257,8 @@ export class Sim {
                 this.hitStopTimer = .055;
                 this.farm.bosses++;
                 this.chests++;
-                bossDrop(this, enemy);
+                const trophy=bossDrop(this,enemy);
+                if (trophy) this.showDrop(enemy,trophy);
             }
             const reward = bounty + enemy.goldReward + 2 * (this.perks.bounty || 0) + (!boss && this.contract?.key==='bounty' ? 3 : 0);
             this.gold += reward;
@@ -2296,6 +2325,7 @@ export class Sim {
             }
             this.coopHp = 0;
             this.waveState = 'over';
+            recordFirst(this,0);
             if (!this.coopBrokenNotified) {
                 this.coopBrokenNotified = true;
                 this.addFloatText(this.canRunErrand?'鸡舍失守 · 可接配货自救':'鸡舍失守 · 可重建再战', CONFIG.COOP_POS.x, 85, '#ef4444', 21);

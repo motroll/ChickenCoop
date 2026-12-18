@@ -575,6 +575,14 @@ class SoundManager {
         this.playTone(note,.085,'sine',.055,note*1.05);
         if (tier>1) this.playTone(note*1.5,.13,'sine',.035);
     }
+    public playGearDrop(grade:number) {
+        if (!this.ready('GearDrop',390)) return;
+        const notes=grade===5?[523,784,988,1319,1568]:grade===4?[523,784,1047,1319]:[523,784,1047];
+        notes.forEach((hz,i)=>setTimeout(()=>this.playTone(hz,.19,'triangle',.066),i*64));
+    }
+    public playStow() {
+        if (this.ready('GearStow',240)) this.thump(330,.52,.10,.08,'triangle');
+    }
     public playTreasure() {
         this.grainHit(3000, 2, 0.18, 0.07, 'highpass');
         [784, 988, 1175, 1568].forEach((hz, i) => setTimeout(() => this.playTone(hz, 0.32, 'sine', 0.1), i * 82));

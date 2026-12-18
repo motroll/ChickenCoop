@@ -1,3 +1,4 @@
+import { PLOTS } from './Manor';
 import { Graphics,Node } from 'cc';
 import { district, LANDMARKS } from './FarmLife';
 import type { Farm } from './Growth';
@@ -155,11 +156,15 @@ export class Landscapes {
         spots.forEach((_,i)=>this.art.push(uiNode('Garden_'+i,parent,1280,720).addComponent(Graphics)));
     }
     installLights(parent:Node) {this.lights=uiNode('LanternGlow',parent,1280,720).addComponent(Graphics);}
-    draw(f:Farm,clock:number,night:number,snow:boolean,autumn:boolean,scene:number,region:number) {
-        const stage=district(f),frame=Math.floor(clock*12),key=[stage,snow,autumn,Math.round(night*8),scene,region].join(':');
+    draw(f:Farm,clock:number,night:number,snow:boolean,autumn:boolean,scene:number,region:number,decor:number[]=[]) {
+        // A player placement replaces only the nearby automatic landmark.
+        const hidden=spots.map(([x,y])=>PLOTS.some(([u,v],j)=>Math.abs(x-u)<95 && Math.abs(y-v)<80 &&
+            !!(decor[j*3] || decor[j*3+1] || decor[j*3+2])));
+        const stage=district(f),frame=Math.floor(clock*12),key=[stage,snow,autumn,Math.round(night*8),scene,region,hidden.join('')].join(':');
         if (key===this.last && this.frame===frame)return;
         const light=this.lights;light.clear();
         if (night>.02 && stage>=5) for(const [x,y,s] of spots.slice(4)) for(const side of [-1,1]) {
+            if (hidden[x<0?4:5]) continue;
             const u=x+24*s*side,v=y+4*s;
             for(let j=1;j<=4;j++) {
                 light.fillColor=rgba('#ffad32',night*(.17+.03*Math.sin(clock*4+j)));
@@ -169,7 +174,7 @@ export class Landscapes {
         }
         this.art.forEach((g,i)=>{
             if (key===this.last && (i===0 || (i===2 && !night) || (i>=4 && !night)))return;
-            g.node.active=stage>Math.min(i,4);
+            g.node.active=!hidden[i] && stage>Math.min(i,4);
             if(!g.node.active)return;
             g.clear();feature(g,i,region,scene,clock,night,snow,autumn);
         });

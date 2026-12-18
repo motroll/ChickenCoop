@@ -1,11 +1,16 @@
+import { validLayout } from './Manor';
+import { paintDecorLayer } from './ManorArt';
+import { SneakView } from './SneakView';
+import { plots } from './VillageAtlas';
+import { VillageMap } from './VillageMap';
 import { visitGarden } from './Landscapes';
 import { LANDMARKS, VILLAGE } from './FarmLife';
-import { lessonStage } from './Rookie';
+import { firstReport, recordFirst, lessonStage } from './Rookie';
 import { NAV } from './Nav';
 import { SCENES } from './Journal';
 import { CHAPTERS } from './Adventure';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { Card, CARDS, KEYS, LIMIT, rank, title } from './Album';
+import { Card, CARDS, KEYS, LIMIT, rank, title, trialLeft } from './Album';
 import { FarmSave } from './FarmSave';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sim } from './Sim';
@@ -39,6 +44,7 @@ export class AlbumView {
     private counts: Label[] = [];
     private cards: UIButton[] = [];
     private neighbors: Node[] = [];
+    private steals: UIButton[] = [];
     private names: Label[] = [];
     private actions: UIButton[];
     private bells: Node[] = [];
@@ -46,8 +52,20 @@ export class AlbumView {
     private connection: UIButton;
     private nextPage: UIButton;
     private report: Label;
+    private timeline=false;
+    private timelineButton:UIButton;
     private milestones: Label;
     private client: VillageClient;
+    private map: VillageMap;
+    private sneak?:SneakView;
+    private boardNode: Node;
+    public openArenaMap?:()=>void;
+    public openMap() {
+        if(this.client.busy || (!this.open && this.blocked()))return;
+        recordFirst(this.s,0,true);
+        this.action=null;this.confirm.node.active=false;
+        this.overlay.active=true;this.boardNode.active=false;this.map.show(true);
+    }
     private last = '';
     private alive = true;
     private action: (() => void) | null = null;
@@ -72,9 +90,9 @@ export class AlbumView {
         mask.addComponent(BlockInputEvents);
         const shade = mask.addComponent(Graphics);
         shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
-        const panel = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
-        ['技能卡册', '邻里鸡栏', '成长足迹', '农场榜', '世界首领'].forEach((name, i) => {
-            this.tabs.push(button(panel, 'AlbumTab_' + i, name, -374 + i * 110, 253, 106, () => this.show(i)));
+        const panel = this.boardNode = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
+        ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领'].forEach((name, i) => {
+            this.tabs.push(button(panel, 'AlbumTab_' + i, name, -374 + i * 110, 253, 106, () => i===1?this.openMap():this.show(i)));
             this.pages.push(uiNode('AlbumPage_' + i, panel));
         });
         this.header = text(panel, '', 213, 253, 14, gold, true);
@@ -97,6 +115,9 @@ export class AlbumView {
         this.buildRaid(this.pages[4]);
         const book = board(this.pages[2], art, 'FarmBook', 'ledger', 0, 21, 848, 292);
         this.milestones = text(book, '', -210, 0, 16, '#522d21');
+        this.timelineButton=button(book,'FirstReport','首局足迹',-210,-93,153,()=>{
+            this.timeline=!this.timeline;this.historyText();
+        },'#34627a');
         this.report = text(book, '', 210, 0, 15, '#522d21');
         for (let i = 0; i < 2; i++) this.tracks.push(button(book, 'Revenge_'+i, '', 115+i*190, -93, 184,
             () => this.quote('revenge', this.client.pursuit[i]), '#973f24'));
@@ -106,6 +127,10 @@ export class AlbumView {
             const go = this.action; this.action = null; this.confirm.node.active = false;
             if (go && !this.client.busy) go();
         }, '#b36125');
+        this.map=new VillageMap(mask,s,this.client,art,(action,other)=>this.quote(action,other),
+            ()=>void this.sync(),()=>this.show(1),()=>this.close(),()=>{
+                this.close();this.openArenaMap?.();
+            },()=>this.practice());
         mask.active = false;
         this.update();
     }
@@ -195,7 +220,10 @@ export class AlbumView {
         const p=row.preview;
         const scene=Number.isInteger(p.scene) && SCENES[p.scene!] ? p.scene! : 0;
         if (scene) for (const pic of this.visiting) {pic.node.active=true;this.art.show(pic,'yard/scenery_'+scene);}
-        visitGarden(this.visitingGarden,row.prosperity || 0,p.chapter,scene);
+        if(p.decor && validLayout(p.decor) && p.decor.some(Boolean)) {
+            this.visitingGarden.clear();
+            for(let l=0;l<3;l++)paintDecorLayer(this.visitingGarden,p.decor,l,0,0,false,.365);
+        } else visitGarden(this.visitingGarden,row.prosperity || 0,p.chapter,scene);
         const tier=coopTier(row.level), skin=p.skin||0;
         this.caption.string=`${row.name} · ${CHAPTERS[p.chapter].name} · ${THEMES[skin-1]?.house || COOPS[tier].name} Lv.${row.level}`;
         this.follow.updateText(this.s.album.friends.includes(row.id)?'取消好友':'加为好友');
@@ -320,7 +348,7 @@ export class AlbumView {
             art.show(bell, 'yard/card_trap');
             this.bells.push(bell.node);
             this.details.push(text(p, '', 0, -22, 15, '#543021'));
-            button(p, 'Steal_' + i, '偷鸡', -58, -71, 108, () => this.quote('steal', this.client.neighbors[i]), '#a34429');
+            this.steals.push(button(p, 'Steal_' + i, '偷鸡', -58, -71, 108, () => this.quote('steal', this.client.neighbors[i]), '#a34429'));
             button(p, 'Gift_' + i, '拜访', 58, -71, 108, () => this.quote('gift', this.client.neighbors[i]));
         }
         this.connection = button(n, 'ConnectVillage', '', 0, -94, 174, () => void this.sync(), '#356b86');
@@ -338,6 +366,7 @@ export class AlbumView {
         this.actions.forEach((b, i) => b.node.setPosition((i - (paged ? 2 : 1.5)) * step, -94));
     }
     private message(value: string, buttonText = '', fn?: () => void) {
+        if(this.map.open)return this.map.message(value,buttonText,fn);
         this.status.string = value;
         this.status.node.setPosition(0, fn ? 24 : 0);
         this.confirm.node.active = !!fn;
@@ -349,11 +378,34 @@ export class AlbumView {
         this.cards.forEach((b, i) => b.updateBg(KEYS[i] === key ? '#ad6624' : CARDS[KEYS[i]].color));
         const social = key === 'steal' || key === 'trap' || key === 'gift';
         const info = def.name + ' · ' + def.tip + '    常规掉落 ' + def.weight + '%    持有 ' + a.bag[key] + ' 张';
-        if (social) return this.message(info, '前往邻里鸡栏', () => this.show(1));
+        if (social) return this.message(info, '前往村庄地图', () => this.openMap());
         if (!a.bag[key]) return this.message(info + '\n每天玩满 10 分钟后有机会获得');
         this.message(info, '使用 1 张' + def.name, () => {
             const error = this.s.playCard(key);
             if (error) this.message(error); else this.close();
+        });
+    }
+    private get night(){
+        if(!this.sneak)this.sneak=new SneakView(this.overlay,this.client,this.art,result=>{
+            if(!this.alive)return;
+            if(this.map.open)this.map.show();else this.show(1);
+            if(result)this.message(result);
+        });
+        return this.sneak;
+    }
+    private practice(){
+        if(this.client.busy||this.sneak?.open)return;
+        const a=this.s.album;
+        recordFirst(this.s,0,true,true);
+        this.night.show({x:0,y:0,level:1,yard:{id:'bot0',name:'教练小院',hens:3,losses:0,revision:0,trap:false},
+            preview:{chapter:0,guards:[[1,0,0,1]],birds:3}},won=>{
+            if(!won)return '练习未通过 · 试着沿上方绕过护卫，抱鸡后再绕回来';
+            if(a.drillWon)return '演练成功 · 现在可以用偷鸡卡挑战邻居了';
+            a.drillWon=true;this.s.journal.stamps++;
+            if(!this.save.flush()){
+                a.drillWon=false;this.s.journal.stamps--;return '本机存档失败，首胜奖励保留，请重新挑战';
+            }
+            return '演练首胜！村庄印章 +1 · 可用于解锁小院景观';
         });
     }
     private quote(action: Social, other?: Neighbor) {
@@ -361,11 +413,21 @@ export class AlbumView {
         const why = this.client.why(action, other);
         if (why) return this.message(why);
         const risk = odds(!!other?.trap, action === 'revenge');
-        const info = action === 'trap' ? '下次被偷时自动生效，拦截率 80%，抓住对方得 16 米。'
+        const trial = action === 'steal' && !!other && !this.s.album.bag.steal && !this.client.online && trialLeft(this.s.album) > 0;
+        const info = action === 'trap' ? '下次被偷时扩大警戒区，更快触发警报。对方失手可得 16 米。'
             : action === 'take' ? '将鸡栏中的一只田园鸡接到本局产蛋。重建只保留选定的种鸡。'
             : action === 'gift' ? `给${other!.name}送 12 米，你获得 8 米回礼。`
             : action === 'revenge' ? `追到${other!.name} · ${risk.chance}% 夺回 1 只鸡，失手赔 ${risk.cost} 米。不耗卡，仅此一次。`
-            : `去${other!.name}偷鸡 · ${risk.chance}% 得 1 只鸡，失手赔 ${risk.cost} 米。无论成败都消耗卡片。`;
+            : trial ? `潜入${other!.name} · 15 秒内抱鸡返回。出发耗唯一的体验卡，失手赔 ${risk.cost} 米。`
+            : `潜入${other!.name} · 15 秒内抱鸡返回。出发耗 1 张卡，失手赔 ${risk.cost} 米。`;
+        if(action==='steal'&&other){
+            this.message(info,trial?'查看体验路线':'查看潜入路线',()=>{
+                const plot=plots(this.s,this.client).find(p=>p.yard.id===other.id);
+                if(!plot||plot.yard.revision!==other.revision)return this.message('邻居状态有变化，请重新确认');
+                this.night.show(plot);
+            });
+            return;
+        }
         this.message(info, action === 'take' ? '确认接回' : action === 'revenge' ? '确认反击' : '使用 1 张' + CARDS[action].name,
             () => void this.sync(0, action, other));
     }
@@ -373,10 +435,21 @@ export class AlbumView {
         if (this.client.busy) return;
         this.message('正在同步鸡栏…');
         const result = await (action ? this.client.play(action, other) : this.client.connect(page));
+        if(this.alive && this.map.open) {
+            this.map.show();this.map.message(result);return;
+        }
         if (this.alive) { this.show(action === 'revenge' ? 2 : 1); this.message(this.client.online ? result + '\n真人鸡栏 · ' + this.client.mine.name + '    刷新可查看最新来访' : result); }
+    }
+    private historyText(){
+        const a=this.s.album;
+        this.timelineButton.updateText(this.timeline?'查看声望':'首局足迹');
+        this.milestones.node.setPosition(-210,24);
+        this.milestones.fontSize=this.timeline?14:16;
+        this.milestones.string=this.timeline?firstReport(this.s):`声望 Lv.${rank(a)}  ·  ${title(a)}\n\n${rank(a) === 20 ? '已达最高等级' : '距升级还差 ' + (100 - a.fame % 100) + ' 声望'}\n重建加成：${rank(a)-1} 金币 · ${(rank(a)-1)*5} 耐久\n每日满 10 分钟 +10   ·   获卡 +5\n首次收集额外 +10   ·   用卡 +4\n每级永久增加 1 开局金币和 5 耐久`;
     }
     private show(page: number) {
         if (this.client.busy) return;
+        this.map.hide();this.boardNode.active=true;
         this.pages.forEach((n, i) => { n.active = i === page; this.tabs[i].updateBg(i === page ? '#227a59' : '#6b3926'); });
         const a = this.s.album, me = this.client.mine, live = this.client.online;
         this.header.string = `${title(a)}  ·  声望 Lv.${rank(a)}`;
@@ -394,25 +467,28 @@ export class AlbumView {
             this.message('每天玩满 10 分钟抽 2 张，至少 1 张偷鸡卡或逮贼卡。点卡片查看用法。\n之后每 2 分钟有 45% 概率得卡，连续 2 次落空后必得。北京时间零点刷新，卡片保留。');
         } else if (page === 1) {
             const rows = this.client.neighbors;
-            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : '未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}`;
+            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : '未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}` + (!live && trialLeft(a) ? '   体验 ×1' : '');
             this.neighbors.forEach((panel, i) => {
                 const y = rows[i]; panel.active = !!y;
                 if (!y) return;
+                const btn = this.steals[i];
+                if (btn) btn.updateText(a.bag.steal || live || !trialLeft(a) ? '偷鸡' : '体验偷鸡');
                 const risk = odds(y.trap);
                 this.names[i].string = y.name;
                 this.bells[i].active = y.trap;
-                const state = y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `成功 ${risk.chance}% · 失手赔 ${risk.cost} 米`;
+                const state = y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `潜入 15 秒 · 失手赔 ${risk.cost} 米`;
                 this.details[i].color = hexColor(y.trap ? '#942e1d' : '#543021');
                 this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : '未设防'}\n${state}`;
             });
             this.connection.updateText(a.pending ? '重连并确认结果' : live ? '刷新真人鸡栏' : '连接真人鸡栏');
             this.layoutActions(!!live && live.pages > 1);
             this.message(a.pending ? '上一次操作尚未确认，请重连真人鸡栏。' :
+                ((!live && !a.bag.steal && trialLeft(a)) ? '体验卡限电脑庄园一次，失手赔米。想先练习，可到村庄地图点「免费潜入」。\n' : '') +
                 (live ? '刷新同步农场等级、鸡窝、图鉴和守关记录，查看最新来访。' : '电脑邻居在第 12、20、28 分钟来访。连接同步成长与布阵，加入村庄榜。') +
                 '\n每家每天限偷 1 次，每天最多被偷 2 只，最后 1 只受保护。主农场的鸡不会被偷。');
         } else {
             this.note.string = `累计活跃 ${a.days} 天    ·    已用 ${a.used} 张卡    ·    图鉴 ${a.found.length}/8    ·    总声望 ${a.fame}`;
-            this.milestones.string = `声望 Lv.${rank(a)}  ·  ${title(a)}\n\n${rank(a) === 20 ? '已达最高等级' : '距升级还差 ' + (100 - a.fame % 100) + ' 声望'}\n重建加成：${rank(a)-1} 金币 · ${(rank(a)-1)*5} 耐久\n\n每日满 10 分钟 +10   ·   获卡 +5\n首次收集额外 +10   ·   用卡 +4\n每级永久增加 1 开局金币和 5 耐久`;
+            this.historyText();
             const targets=this.client.pursuit;
             this.tracks.forEach((b,i)=>{
                 b.node.active=!!targets[i];
@@ -429,9 +505,11 @@ export class AlbumView {
     }
     private close() {
         if (this.client.busy) return;
-        this.overlay.active = false; this.save.flush(); this.update();
+        this.map.hide();this.overlay.active = false; this.save.flush(); this.update();
     }
     public update() {
+        if(this.sneak?.open){this.sneak.update();return;}
+        this.map.update();
         // 图鉴入口已经在农场抽屉里，左下角的旧木牌不再重复挂一块空板子。
         this.badge.node.parent.active = !NAV.drawer && (lessonStage(this.s)>=6 || !!this.s.album.days || !!this.s.album.pending);
         if (this.strikeStart!==null) {

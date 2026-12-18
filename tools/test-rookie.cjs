@@ -36,6 +36,14 @@ const {pairProblem}=load('./Orchard');
     s.rookie.accessFloor=99;storage.set('chicken_coop_v1_floor',JSON.stringify({version:1,run:s.snapshot()}));
     assert.ok(!new FarmSave(new Sim(),'floor').load());
 }
+{
+    const {recordFirst,firstRun,firstReport}=load('./Rookie');
+    const s=new Sim();recordFirst(s,.5,true);assert.match(firstReport(s),/旧版本/);
+    s.rookie.first=firstRun();recordFirst(s,.5);recordFirst(s,.5,true);recordFirst(s,.5,true,true);
+    const c=reload(s);assert.deepEqual(c.rookie.first.at,[-1,-1,-1,-1,-1,1,1,-1]);
+    c.damageCoop(99999);assert.equal(c.rookie.first.end,1);c.init();recordFirst(c,.5);
+    assert.equal(reload(c).rookie.first.seconds,1.5);assert.match(firstReport(c),/第 1 波失守/);
+}
 const {tickAdventure}=load('./Adventure');
 {
     const old=new Sim().snapshot();delete old.rookie;old.bag=Array(25).fill(0);old.bag[24]=5;
@@ -70,7 +78,7 @@ const {tickAdventure}=load('./Adventure');
     const expected=Math.round(bullet.damage*1.18);s.takeOff(t,0);const copy=reload(s);copy.updateBullets(.24);
     assert.equal(copy.enemies[1].hp,10000-expected);assert.equal(close.hp,10000);
     const f={...t,type:'frost',gear:[37,43,49]};const victim=enemy(s,'weasel',220);
-    s.fireTower(f,victim);assert.equal(10000-victim.hp,s.damageFor(f));assert.equal(victim.slowFactor,.65);
+    s.fireTower(f,victim);assert.equal(10000-victim.hp,s.damageFor(f));assert.equal(victim.slowFactor,.55);
     const prev=victim.hp;s.fireTower(f,victim);assert.equal(prev-victim.hp,Math.round(1.12*s.damageFor(f)));
     const ordinary=enemy(s,'weasel',320);s.fireTower({...f,type:'laser'},ordinary);assert.equal(ordinary.slowFactor,.88);
     withRoll(.5,()=>assert.ok(loot('eagle_boss',false,0)>=37));
