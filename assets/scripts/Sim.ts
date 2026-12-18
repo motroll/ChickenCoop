@@ -205,7 +205,7 @@ export class Sim {
         refresh(this.journal);
         const a = this.album;
         const day = a.day, next = a.next, visits = a.visits;
-        const reward = tickAlbum(a, dt);
+        const reward = tickAlbum(a, dt,Date.now(),Math.random,this.manor.decor);
         if (a.days) this.rookie.done |= 32;
         if (reward) this.addFloatText('卡册 · ' + reward, -105, 189, '#ffe689', 18);
         return day !== a.day || next !== a.next || visits !== a.visits;

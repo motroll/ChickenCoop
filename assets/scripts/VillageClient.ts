@@ -7,7 +7,7 @@ import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
 import { Sim } from './Sim';
-import { Social, blocked, Move, Neighbor, neighbor, resolveMove, Yard, Result } from './Village';
+import { dayKey, freshSeconds, Social, blocked, Move, Neighbor, neighbor, resolveMove, Yard, Result } from './Village';
 
 // 网页预览默认与游戏同主机；微信/正式服可在这里填写独立的 HTTPS 地址。
 const location = (globalThis as any).location;
@@ -27,6 +27,7 @@ export interface Weekly {
 }
 interface VillageReply {
     sneakVersion?:number;
+    serverTime?:number;
     atlas?:Neighbor[];
     weekly?:Weekly;
     pursuit?:Neighbor[];
@@ -58,6 +59,21 @@ function post(body: object): Promise<VillageReply> {
 export class VillageClient {
     public online: VillageReply | null = null;
     public busy = false;
+    private clockOffset=0;
+    private get villageNow(){return Date.now()+(this.online?this.clockOffset:0);}
+    // The farm clock is paused in menus. Retire only yesterday's evidence here;
+    // daily rice, protections and the rest of the yard still refresh through their normal path.
+    public expireTracks(){
+        const y=this.mine;
+        if((!y.tracks?.length && !y.incidents?.length) || dayKey(this.villageNow)<=y.day)return false;
+        y.tracks=[];delete y.incidents;
+        if(this.online)this.online.pursuit=[];
+        return true;
+    }
+    public fresh(id:string) {
+        if(this.online&&!this.online.serverTime)return 0;
+        return freshSeconds(this.mine,id,Math.floor(this.villageNow/1000));
+    }
     public get mine() { return this.online?.mine || this.sim.album.mine; }
     private practiceWatch(y:Yard) {
         return /^bot[0-2]$/.test(y.id) ? watchPlan(practiceLayout(this.sim,Number(y.id.slice(3))+1).decor) : 0;
@@ -111,6 +127,7 @@ export class VillageClient {
             if (action !== 'steal' || this.online || !trialLeft(this.sim.album))
                 return '缺少' + CARDS[action].name + (action === 'steal' ? '（体验卡只能用在电脑庄园）' : '');
         }
+        if(action==='revenge')this.expireTracks();
         return blocked(this.mine, action, other);
     }
     private finish(move: Move, result: Result) {
@@ -121,11 +138,11 @@ export class VillageClient {
             else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
         }
     }
-    public async play(action: Social, other?: Neighbor): Promise<string> {
+    public async play(action: Social, other?: Neighbor, hot=false): Promise<string> {
         const why = this.why(action, other);
         if (why) return why;
         const a = this.sim.album;
-        const move = { action, target: other?.id || '', revision: other?.revision || 0, seq: (this.online?.seq || 0) + 1 };
+        const move:Move = { action, ...(hot && action==='revenge'?{hot:true}:{}), target: other?.id || '', revision: other?.revision || 0, seq: (this.online?.seq || 0) + 1 };
         if (this.online) return this.submit(move);
         const result = resolveMove(a.mine, a.bots.find(y => y.id === move.target), move, Math.random);
         this.finish(move, result);
@@ -212,6 +229,7 @@ export class VillageClient {
             a.token = reply.token;
             // Actions return a receipt, not a fresh farm showcase. Keep the last list for this village.
             if (move && !reply.ranking && this.online?.token===reply.token) reply.ranking=this.online.ranking;
+            this.clockOffset=reply.serverTime ? reply.serverTime*1000-Date.now() : 0;
             this.online = reply;
             if (reply.progress) this.mergeProgress(reply.progress);
             const credited=this.creditRaid(reply.weekly);

@@ -15,8 +15,29 @@ type Neighbor struct {
 	Losses   int    `json:"losses"`
 	Revision int    `json:"revision"`
 }
+
+// Evidence is private to the owner. Preserve the patrol inputs from before the theft.
+type Incident struct {
+	Thief    string `json:"thief"`
+	At       int64  `json:"at"`
+	Revision int    `json:"revision"`
+	Trap     bool   `json:"trap"`
+	Watch    int    `json:"watch"`
+	Trail    string `json:"trail,omitempty"`
+}
+
+func (y *Yard) fresh(id string, now int64) bool {
+	for _, event := range y.Incidents {
+		if event.Thief == id && now >= event.At && now-event.At < 1800 {
+			return true
+		}
+	}
+	return false
+}
+
 type Yard struct {
-	Tracks []string `json:"tracks,omitempty"`
+	Incidents []Incident `json:"incidents,omitempty"`
+	Tracks    []string   `json:"tracks,omitempty"`
 	Neighbor
 	Rice    int      `json:"rice"`
 	Day     int      `json:"day"`
@@ -24,6 +45,7 @@ type Yard struct {
 	Logs    []string `json:"logs"`
 }
 type Move struct {
+	Hot      bool    `json:"hot,omitempty"`
 	Trail    string  `json:"trail,omitempty"`
 	Action   string  `json:"action"`
 	Target   *string `json:"target"`
@@ -63,6 +85,7 @@ func (p *Player) refresh(day int) {
 	y.Day = day
 	y.Losses = 0
 	y.Tracks = nil
+	y.Incidents = nil
 	p.Raid.Today = 0
 	p.Raid.LastTeam = 0
 	p.Raid.Broken = false
@@ -79,6 +102,9 @@ func (y *Yard) record(text string) {
 	y.Revision++
 }
 func (m Move) valid() bool {
+	if m.Hot && m.Action != "revenge" {
+		return false
+	}
 	if m.Target == nil || m.Revision == nil || *m.Revision < 0 || m.Seq < 1 || len(*m.Target) > 12 {
 		return false
 	}
@@ -97,7 +123,7 @@ func (m Move) valid() bool {
 	return false
 }
 func reject(text string) Result { return Result{Text: text} }
-func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
+func (p *Player) resolve(m Move, other *Yard, roll func() int, now int64) Result {
 	me := &p.Farm
 	card := m.Action != "take" && m.Action != "revenge"
 	if card && p.Plays >= 8 {
@@ -146,6 +172,7 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 			if other.Hens <= 1 || other.Losses >= 2 {
 				return reject("这家鸡舍正在保护中")
 			}
+			guarded := other.Trap
 			chance, cost, caught, miss := 60, 8, "抓到了", ""
 			if other.Trap {
 				chance, cost, caught, miss = 20, 16, "逮贼卡生效", "，逮贼卡未拦住"
@@ -162,6 +189,12 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 				caught = outcome
 			}
 			if revenge {
+				if m.Hot {
+					if !me.fresh(other.ID, now) {
+						return reject("加成已过期，脚印保留，请重新确认胜率")
+					}
+					chance += 15
+				}
 				chance += 15
 				me.Tracks = slices.Delete(me.Tracks, track, track+1)
 			} else {
@@ -177,6 +210,9 @@ func (p *Player) resolve(m Move, other *Yard, roll func() int) Result {
 					text = "反击成功！从" + other.Name + "夺回 1 只鸡"
 				} else {
 					other.Tracks = append(other.Tracks, me.ID)
+					event := Incident{Thief: me.ID, At: now, Revision: other.Revision, Trap: guarded, Watch: other.Watch, Trail: m.Trail}
+					other.Incidents = append([]Incident{event}, other.Incidents...)
+					other.Incidents = other.Incidents[:min(2, len(other.Incidents))]
 					other.record(me.Name + " 偷走 1 只鸡" + miss)
 					text = "得手！从" + other.Name + "偷到 1 只鸡"
 				}

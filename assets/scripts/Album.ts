@@ -1,3 +1,4 @@
+import { watchPlan } from './Manor';
 import { dayKey, Move, newDay, resolveMove, yard, Yard } from './Village';
 
 export const CARDS = {
@@ -47,7 +48,7 @@ function draw(a: Album, random: () => number, social = false): Card {
     return key;
 }
 // 只使用前台实际经过的秒数；战斗倍速、重建和重新登录均不重置这个计时器。
-export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = Math.random): string {
+export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = Math.random, decor?:number[]): string {
     const today = dayKey(now);
     if (today > a.day) {
         a.day = today; a.seconds = 0; a.next = 600; a.drops = 0; a.misses = 0; a.visits = 0;
@@ -67,7 +68,8 @@ export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = 
     // 练习场来访在第 12、20、28 分钟，和真人鸡栏互不影响。
     while (a.visits < 3 && a.seconds >= 720 + 480 * a.visits) {
         const bot = a.bots[a.visits++];
-        const result = resolveMove(bot, a.mine, { action: 'steal', target: a.mine.id, revision: a.mine.revision, seq: 0 }, random);
+        if(decor)a.mine.watch=watchPlan(decor);
+        const result = resolveMove(bot, a.mine, { action: 'steal', target: a.mine.id, revision: a.mine.revision, seq: 0 }, random,Math.floor(now/1000));
         if (result.ok) events.push('练习场 · ' + a.mine.logs[0]);
     }
     return events.join('  ');
@@ -76,6 +78,9 @@ const count = (v: number) => Number.isSafeInteger(v) && v >= 0;
 function validYard(y: Yard) {
     return y && typeof y.name === 'string' && typeof y.id === 'string' && typeof y.trap === 'boolean'
         && [y.hens, y.rice, y.losses, y.revision, y.day].every(count) && y.hens >= 1
+        && (y.incidents===undefined || (Array.isArray(y.incidents) && y.incidents.length<=2 && y.incidents.every(e=>
+            e && typeof e.thief==='string' && count(e.at) && count(e.revision) && typeof e.trap==='boolean' && count(e.watch) && e.watch<6
+            && (e.trail===undefined || (typeof e.trail==='string' && /^[a-q]{1,300}$/.test(e.trail))))))
         && (y.tracks === undefined || (Array.isArray(y.tracks) && y.tracks.length <= 2 && y.tracks.every(id => typeof id === 'string')))
         && [y.logs, y.visited].every(rows => Array.isArray(rows) && rows.every(k => typeof k === 'string'));
 }
@@ -87,6 +92,7 @@ export function validAlbum(a: Album): boolean {
         && Array.isArray(a.found) && a.found.every(k => KEYS.includes(k)) && validYard(a.mine)
         && Array.isArray(a.bots) && a.bots.length === 3 && a.bots.every(validYard) && typeof a.token === 'string'
         && (a.pending === null || (!!a.pending && count(a.pending.seq) && count(a.pending.revision)
+            && (a.pending.hot===undefined || (a.pending.hot===true && a.pending.action==='revenge'))
             && (a.pending.trail===undefined || (a.pending.action==='steal' && typeof a.pending.trail==='string'
                 && /^(?:!|[a-q]{1,300})$/.test(a.pending.trail)))
             && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid'].includes(a.pending.action) && typeof a.pending.target === 'string'));

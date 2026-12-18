@@ -16,6 +16,24 @@ other.hens=1;assert.equal(act(me,other,'revenge',0).ok,false);
 other.hens=2;assert.equal(act(me,other,'revenge',.74).ok,true);
 assert.deepEqual(other.tracks,[]);assert.equal(other.hens,1);
 assert.deepEqual([1,3,6,10,15,20].map(coopTier),[0,1,2,3,4,5]);
+{
+    const now=Date.UTC(2026,11,18,10,0,0),{album,tickAlbum}=load('./Album'),{freshSeconds}=load('./Village');
+    const a=album(now),home=a.mine,bot=a.bots[0];tickAlbum(a,720,now,()=>0);
+    const start=now/1000;assert.equal(freshSeconds(home,bot.id,start+1799),1);
+    const move={action:'revenge',hot:true,target:bot.id,revision:bot.revision,seq:1};
+    assert.ok(!resolveMove(home,bot,move,()=>0,start+1800).ok);assert.deepEqual(home.tracks,[bot.id]);
+    assert.equal(home.rice,30);assert.ok(resolveMove(home,bot,move,()=>.89,start+1799).ok);
+    assert.equal(home.hens,3);assert.equal(home.incidents.length,1);assert.equal(freshSeconds(home,bot.id,start+1799),0);
+    newDay(home,home.day+1);assert.ok(!home.incidents);
+    const f=new Sim();f.album=album(now);tickAlbum(f.album,720,now,()=>0);
+    const c=new VillageClient(reload(f),new FarmSave(f,'midnight'));
+    const original=Date.now;
+    try {
+        Date.now=()=>Date.UTC(2026,11,18,16);assert.ok(c.expireTracks());
+        assert.equal(c.mine.hens,2);assert.equal(c.mine.rice,30);assert.equal(c.pursuit.length,0);
+        assert.ok(!c.mine.incidents);assert.ok(!c.expireTracks());
+    } finally {Date.now=original;}
+}
 const s=new Sim();s.album.mine.tracks=['bot1'];
 const copy=reload(s);const client=new VillageClient(copy,new FarmSave(copy,'test'));
 assert.equal(client.pursuit[0].id,'bot1');

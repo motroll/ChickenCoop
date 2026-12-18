@@ -40,6 +40,29 @@ export class Sneak {
         else if(this.tick>=LIMIT)this.end='timeout';
     }
 }
+// Computer visitors have no recorded inputs. Reconstruct one legal example only when requested.
+export function exampleTrail(id:string,revision:number,guarded:boolean,watch:number) {
+    const lanes=[175,-175,205,-205,100,-100,0];
+    for(const span of [300,350,370])for(const out of lanes)for(const back of lanes){
+        const r=new Sneak(id,revision,guarded,watch);
+        for(const [x,y] of [[-span,out],[span,out],[HEN,0],[span,back],[-span,back],[GATE,0]]){
+            while(!r.end && Math.hypot(r.x-x,r.y-y)>6)r.toward(x,y);
+            if(r.end)break;
+        }
+        if(r.end==='escape')return r.trail;
+    }
+}
+// Compare the identical inputs, not a reroll. Prefer a one-piece counter if one exists.
+export function counterPlan(id:string,revision:number,trap:boolean,trail:string,watch:number){
+    const changes=(plan:number)=>Number((plan&1)!==(watch&1))+Number((plan>>1)!==(watch>>1));
+    return [0,1,2,3,4,5].filter(p=>p!==watch).sort((a,b)=>changes(a)-changes(b))
+        .find(p=>alarmsBeforeExit(id,revision,trap,trail,p));
+}
+function alarmsBeforeExit(id:string,revision:number,trap:boolean,trail:string,plan:number){
+    const r=new Sneak(id,revision,trap,plan);
+    for(const c of trail){r.step(c.charCodeAt(0)-97);if(r.end)break;}
+    return r.end==='alarm';
+}
 export function replay(id:string,revision:number,guarded:boolean,trail:string,plan=0):Outcome|undefined {
     if(trail==='!')return 'quit';
     if(!/^[a-q]{1,300}$/.test(trail))return;

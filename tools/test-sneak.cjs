@@ -1,7 +1,7 @@
 // node tools/test-sneak.cjs <Creator TypeScript path> [isolated empty test village URL]
 const {assert,Sim,FarmSave,load}=require('./test-workshop.cjs');
 const {VillageClient}=load('./VillageClient');
-const {Sneak,replay}=load('./Sneak');
+const {Sneak,replay,exampleTrail,counterPlan}=load('./Sneak');
 function player(key,reload=false){
     const s=new Sim(),save=new FarmSave(s,key);
     if(reload)assert.ok(save.load());else s.album.bag.steal=3;
@@ -26,6 +26,18 @@ for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++)for(co
     const y={id:'bot0',revision,trap,watch};winning(y);
     if(trap&&!watch)assert.equal(route(y,0,0).end,'alarm');
 }
+let stopped=0;
+for(const trap of [true,false])for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++){
+    const path=exampleTrail('home',revision,trap,watch);
+    assert.equal(replay('home',revision,trap,path,watch),'escape');
+    const plan=counterPlan('home',revision,trap,path,watch);
+    if(plan!==undefined){
+        assert.notEqual(plan,watch);const run=new Sneak('home',revision,trap,plan);
+        for(const c of path)run.step(c.charCodeAt(0)-97);
+        assert.equal(run.end,'alarm');stopped++;
+    }
+}
+assert.ok(stopped>0);
 async function practice(){
     const trial=player('trial-only');trial.s.album.bag.steal=0;
     const bot=trial.c.neighbors[0];assert.equal(trial.c.beginSneak(bot),'');
@@ -77,12 +89,22 @@ async function live(url){
     await retry.c.connect();await b.c.connect();assert.equal(retry.s.album.bag.steal,2);
     assert.equal(retry.c.mine.hens,4);assert.equal(b.c.mine.hens,2);
     assert.deepEqual(b.c.mine.tracks,[retry.c.mine.id]);assert.match(b.c.mine.logs[0],/偷走/);
+    const [incident]=b.c.mine.incidents;
+    assert.equal(incident.thief,retry.c.mine.id);assert.equal(incident.watch,3);assert.equal(incident.trap,true);
+    assert.equal(incident.trail,winning(y));assert.equal(replay(b.c.mine.id,incident.revision,incident.trap,incident.trail,incident.watch),'escape');
+    assert.ok(!target(retry.c,b).incidents);assert.ok(b.c.fresh(incident.thief)>0);
     d.s.album.bag.trap=1;await d.c.play('trap');await retry.c.connect();
     const victim=target(retry.c,d);assert.equal(retry.c.beginSneak(victim),'');
     assert.match(await retry.c.finishSneak(route(victim,0,0).trail),/触发警报/);
     await d.c.connect();assert.match(d.c.mine.logs[0],/触发警报/);assert.equal(d.c.mine.rice,46);
     assert.equal(retry.c.mine.rice,14);assert.equal(retry.s.album.bag.steal,1);
     assert.ok(retry.c.beginSneak(target(retry.c,b)));
+    await b.c.connect();const thief=b.c.pursuit[0];loseReply=true;
+    assert.match(await b.c.play('revenge',thief,true),/待确认/);
+    const owner=player('owner',true);assert.equal(owner.s.album.pending.hot,true);
+    assert.match(await owner.c.connect(),/反击/);assert.equal(owner.c.pursuit.length,0);
+    assert.equal(owner.s.album.bag.steal,3);assert.deepEqual(owner.c.mine.incidents,[incident]);
+    assert.match(await owner.c.play('revenge',thief),/脚印已失效/);
     console.log('Live sneak: stale yard, incomplete trail, lost reply, single spend, footprints and alarm logs passed.');
 }
 practice().then(()=>process.argv[3]&&live(process.argv[3])).catch(e=>{console.error(e);process.exitCode=1;});

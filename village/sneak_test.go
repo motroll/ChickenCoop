@@ -17,7 +17,7 @@ func TestSneakNoRoll(t *testing.T) {
 		y.Trap = true
 		rev := y.Revision
 		move := Move{Action: "sneak", Target: &y.ID, Revision: &rev, Seq: 1, Trail: test.trail}
-		result := player.resolve(move, y, roll)
+		result := player.resolve(move, y, roll, 1)
 		if test.outcome == "" {
 			if result.OK || !y.Trap || y.Rice != 30 || player.Farm.Rice != 30 || player.Plays != 0 || len(y.Logs) != 0 || len(player.Farm.Visited) != 0 {
 				t.Fatal("invalid trail modified a yard", result)

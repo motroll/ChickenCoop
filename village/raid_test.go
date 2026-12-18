@@ -61,6 +61,53 @@ func TestTracks(t *testing.T) {
 	}
 }
 
+func TestHotPursuit(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "tracks.json")
+	s, err := openServer(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	s.roll = func() int { return 0 }
+	owner := post(t, s, "", "null")
+	a := post(t, s, "", "null")
+	b := post(t, s, "", "null")
+	post(t, s, a.Token, `{"action":"steal","target":"1001","revision":0,"seq":1}`)
+	now = now.Add(time.Second)
+	post(t, s, b.Token, `{"action":"steal","target":"1001","revision":1,"seq":1}`)
+	s, err = openServer(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { return now }
+	s.roll = func() int { return 89 }
+	now = now.Add(1799 * time.Second)
+	claim := func(seq int, target string, hot bool) response {
+		return post(t, s, owner.Token, fmt.Sprintf(`{"action":"revenge","target":"%s","revision":1,"seq":%d,"hot":%t}`, target, seq, hot))
+	}
+	old := claim(1, "1002", true)
+	if old.Result.OK || len(old.Pursuit) != 2 || old.Mine.Rice != 30 || len(old.Mine.Incidents) != 2 || old.Mine.Incidents[0].At != old.ServerTime-1799 {
+		t.Fatal("expired bonus consumed a track or rice")
+	}
+	win := claim(2, "1003", true)
+	if !win.Result.OK || win.Mine.Hens != 2 || len(win.Pursuit) != 1 {
+		t.Fatal("fresh bonus failed")
+	}
+	now = now.Add(time.Minute)
+	if !claim(2, "1003", true).Result.OK || claim(3, "1003", true).Result.OK {
+		t.Fatal("retry or duplicate")
+	}
+	normal := claim(4, "1002", false)
+	if !normal.Result.OK || normal.Mine.Hens != 2 || normal.Mine.Rice != 22 || len(normal.Pursuit) != 0 || len(normal.Mine.Incidents) != 2 {
+		t.Fatal("ordinary pursuit or replay history")
+	}
+	now = now.Add(24 * time.Hour)
+	if len(post(t, s, owner.Token, "null").Mine.Incidents) != 0 {
+		t.Fatal("overnight history")
+	}
+}
+
 func TestVillageScoresAndRaid(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "db.json")
 	s, err := openServer(file)

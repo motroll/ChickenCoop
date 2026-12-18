@@ -37,6 +37,7 @@ type request struct {
 	Page     int       `json:"page"`
 }
 type response struct {
+	ServerTime   int64      `json:"serverTime"`
 	SneakVersion int        `json:"sneakVersion"`
 	Atlas        []Neighbor `json:"atlas"`
 	Pursuit      []Neighbor `json:"pursuit"`
@@ -158,7 +159,8 @@ func (s *server) handle(req request) (any, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	day := int((s.now().Unix() + 8*3600) / 86400)
+	now := s.now().Unix()
+	day := int((now + 8*3600) / 86400)
 	data := database{}
 	farms := map[string]*Yard{}
 	dirty := false
@@ -218,6 +220,9 @@ func (s *server) handle(req request) (any, error) {
 	var result *Result
 	if m := req.Move; m != nil {
 		stamp := fmt.Sprintf("%d:%s:%s:%d", m.Seq, m.Action, *m.Target, *m.Revision)
+		if m.Hot {
+			stamp += ":hot"
+		}
 		if m.Action == "sneak" {
 			stamp += ":" + digest(m.Trail)
 		}
@@ -229,7 +234,7 @@ func (s *server) handle(req request) (any, error) {
 			if m.Action == "raid" {
 				outcome = user.strike(data, *m, day)
 			} else {
-				outcome = user.resolve(*m, farms[*m.Target], s.roll)
+				outcome = user.resolve(*m, farms[*m.Target], s.roll, now)
 			}
 			user.Last = &Receipt{stamp, outcome}
 			user.Seq = m.Seq
@@ -252,7 +257,7 @@ func (s *server) handle(req request) (any, error) {
 	sort.Slice(others, func(i, j int) bool { return others[i].ID < others[j].ID })
 	pages := max(1, (len(others)+2)/3)
 	page := max(0, req.Page) % pages
-	reply := response{SneakVersion: 2, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
+	reply := response{ServerTime: now, SneakVersion: 2, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
 	if req.Postcard != nil {
 		reply.Ranking = standings(data, day)
 	}

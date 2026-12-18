@@ -36,6 +36,7 @@ export class SneakView {
     private root:Node;
     private photo:Sprite;private guard:Sprite;private dog:Sprite;private house:Sprite;
     private lamp:Sprite;
+    private film?:{trail:string;hint:string;paused:boolean;marks:{x:number;y:number;back:boolean}[]};
     private drill?: (won:boolean)=>string;
     private hen:Sprite;private runner:Sprite;private cargo:Sprite;
     private floor:Graphics;private fx:Graphics;
@@ -76,6 +77,15 @@ export class SneakView {
         label(n,'出口',GATE,-78,22,mint);label(n,'鸡窝',HEN,-78,22,gold);
         const field=uiNode('SneakField',n,1170,516);
         field.on(Node.EventType.TOUCH_START,(e:EventTouch)=>{
+            if(this.film){
+                if(this.done)this.restartFilm();
+                else {
+                    this.film.paused=!this.film.paused;
+                    this.start=Date.now()-this.run.tick*TICK/2;
+                    this.previous=-1;this.update();
+                }
+                return;
+            }
             if(this.finger!==undefined||this.settling||this.done)return;
             if(this.start===undefined){
                 const error=this.drill?'':this.client!.beginSneak(this.plot.yard);
@@ -88,6 +98,7 @@ export class SneakView {
         const release=(e:EventTouch)=>{if(this.finger===e.getID())this.finger=undefined;};
         field.on(Node.EventType.TOUCH_END,release);field.on(Node.EventType.TOUCH_CANCEL,release);
         this.back=uiButton(n,'SneakExit',207,62,'返回庄园','#8f482c',()=>{
+            if(this.film)return this.exit();
             if(this.settling)return;
             if(this.done)this.exit(this.hint.string);
             else if(this.start===undefined)this.exit();
@@ -95,9 +106,16 @@ export class SneakView {
         },paintSign);this.back.node.setPosition(510,-309);this.back.label.fontSize=19;this.back.label.lineHeight=25;
     }
     private meter:Graphics;
-    show(plot:Plot,drill?:(won:boolean)=>string){
+    private restartFilm(){
+        const y=this.plot.yard;
+        this.run=new Sneak(y.id,y.revision,y.trap,y.watch);
+        this.start=Date.now();this.previous=-1;this.done=false;this.facing=1;
+        this.film!.paused=false;this.film!.marks=[];this.update();
+    }
+    show(plot:Plot,drill?:(won:boolean)=>string,film?:{trail:string;title:string;hint:string}){
         if(this.open)return;
         this.root.active=true;this.plot=plot;this.drill=drill;
+        this.film=film?{trail:film.trail,hint:film.hint,paused:false,marks:[]}:undefined;
         const {yard,preview:p}=plot;
         this.start=this.finger=undefined;this.facing=1;this.previous=-1;
         this.settling=this.done=false;this.aim={x:GATE,y:0};
@@ -115,6 +133,7 @@ export class SneakView {
         this.title.string=`${yard.name}  ·  ${yard.trap?'加强戒备':this.drill?'免费演练':'夜间巡逻'}`;
         this.back.updateText('免费返回');this.back.node.active=true;
         if(!this.meter)this.meter=uiNode('Suspicion',this.root).addComponent(Graphics);
+        if(film){this.title.string=film.title;this.back.updateText('返回现场');this.start=Date.now();}
         this.update();
     }
     private exit(result?:string){this.root.active=false;this.leave(result);}
@@ -139,11 +158,18 @@ export class SneakView {
     update(){
         if(!this.open||this.done||this.settling)return;
         const r=this.run,now=Date.now(),waiting=this.start===undefined;
-        const until=waiting?0:Math.min(LIMIT,Math.floor((now-this.start!)/TICK));
+        const film=this.film;
+        const until=film ? (film.paused?r.tick:Math.min(film.trail.length,Math.floor((now-this.start!)*2/TICK))) : waiting?0:Math.min(LIMIT,Math.floor((now-this.start!)/TICK));
         if(this.previous===until && !(this.previous===0&&!waiting))return;
         this.previous=until;
         const was=r.carrying,warning=r.exposed,x=r.x;
-        while(!r.end&&r.tick<until)r.toward(this.aim.x,this.aim.y);
+        while(!r.end&&r.tick<until){
+            if(!film)r.toward(this.aim.x,this.aim.y);
+            else {
+                r.step(film.trail.charCodeAt(r.tick)-97);
+                if(r.tick%3===0)film.marks.push({x:r.x,y:r.y,back:r.carrying});
+            }
+        }
         if(x!==r.x)this.facing=Math.sign(r.x-x);
         if(!was&&r.carrying)Sfx.playEggLaid();
         if(!warning&&r.exposed)Sfx.playTone(510,.15,'triangle',.14,790);
@@ -155,8 +181,16 @@ export class SneakView {
             (this.drill?'不耗卡，不赔米':`耗 1 张卡，失手或撤退赔 ${odds(r.guarded).cost} 米`)
             :r.exposed?'快离开警戒区！警戒满格就会被抓':r.carrying?'抱到了！躲开巡逻和灯光，回到绿色出口':'绕过红圈和灯光，靠近母鸡自动抱起 · 停在安全区可降低警戒';
         this.hint.color=hexColor(r.exposed?'#ff9975':cream);
+        if(film){
+            this.done=!!r.end;
+            this.timer.string=(r.tick*TICK/1000).toFixed(1)+'s';this.timer.color=hexColor(gold);
+            this.goal.string=this.done?'带鸡逃离':(film.paused?'暂停':'2 倍速')+(r.carrying?' · 抱鸡撤离':' · 绕过巡逻');
+            this.hint.string=this.done ? film.hint+'   |   点场地重看' : `${watchLabel(r.plan)}  |  青色去程 · 金色回程  |  `+
+                (film.paused?'点场地继续':'点场地暂停');
+            this.hint.color=hexColor(cream);
+        }
         this.paint();
-        if(r.end)void this.finish(r.trail);
+        if(!film&&r.end)void this.finish(r.trail);
     }
     private paint(){
         const r=this.run,p=r.patrol,g=this.fx,t=r.tick/20;
@@ -184,7 +218,12 @@ export class SneakView {
         g.lineWidth=2;g.strokeColor=rgba('#ffec9c',.91);
         for(const s of [-1,1]){g.moveTo(0,r.lampSide*226);g.lineTo(p.beam+s*p.spread,-226*r.lampSide);g.stroke();}
         const dx=this.aim.x-r.x,dy=this.aim.y-r.y,length=Math.hypot(dx,dy);
-        if(length>10){
+        if(this.film){
+            for(const m of this.film.marks){
+                disc(g,m.x,m.y,5,'#102830',.85);
+                disc(g,m.x,m.y,3.6,m.back?gold:mint,1);
+            }
+        }else if(length>10){
             for(let d=36;d<length;d+=22)disc(g,r.x+dx*d/length,r.y+dy*d/length,3,'#d1fffa',.8);
             disc(g,this.aim.x,this.aim.y,12,mint,.92,3);
         }

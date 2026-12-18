@@ -1,5 +1,6 @@
-import { validLayout } from './Manor';
+import { validLayout, watchLabel } from './Manor';
 import { paintDecorLayer } from './ManorArt';
+import { counterPlan, exampleTrail, replay } from './Sneak';
 import { SneakView } from './SneakView';
 import { plots } from './VillageAtlas';
 import { VillageMap } from './VillageMap';
@@ -130,7 +131,7 @@ export class AlbumView {
         this.map=new VillageMap(mask,s,this.client,art,(action,other)=>this.quote(action,other),
             ()=>void this.sync(),()=>this.show(1),()=>this.close(),()=>{
                 this.close();this.openArenaMap?.();
-            },()=>this.practice());
+            },()=>this.practice(),y=>this.playback(y));
         mask.active = false;
         this.update();
     }
@@ -393,6 +394,18 @@ export class AlbumView {
         });
         return this.sneak;
     }
+    private playback(thief:Neighbor){
+        const c=this.client, event=c.mine.incidents?.find(e=>e.thief===thief.id);
+        if(!event||c.busy||this.sneak?.open)return;
+        const {revision,trap,watch}=event,id=c.mine.id;
+        const trail=event.trail || (!c.online ? exampleTrail(id,revision,trap,watch) : undefined);
+        if(!trail || replay(id,revision,trap,trail,watch)!=='escape')return this.message('这次没有可用的路线记录');
+        const counter=counterPlan(id,revision,trap,trail,watch);
+        const hint=counter===undefined?'同一起点下，这条路线能绕过全部 6 种布防':`同一起点换防：${watchLabel(counter)} 可拦截这条路线`;
+        // Reproduce the original patrol. Don't dress it with today's potentially different layout.
+        this.night.show({x:0,y:0,level:this.s.farm.level,yard:{...c.mine,revision,trap,watch}},undefined,
+            {trail,hint,title:`${thief.name} · ${event.trail?'路线回放':'电脑推演'}`});
+    }
     private practice(){
         if(this.client.busy||this.sneak?.open)return;
         const a=this.s.album;
@@ -412,12 +425,13 @@ export class AlbumView {
         if (this.client.busy) return;
         const why = this.client.why(action, other);
         if (why) return this.message(why);
-        const risk = odds(!!other?.trap, action === 'revenge');
+        const hot=action==='revenge' && !!other && this.client.fresh(other.id)>0;
+        const risk = odds(!!other?.trap, action === 'revenge',hot);
         const trial = action === 'steal' && !!other && !this.s.album.bag.steal && !this.client.online && trialLeft(this.s.album) > 0;
         const info = action === 'trap' ? '下次被偷时扩大警戒区，更快触发警报。对方失手可得 16 米。'
             : action === 'take' ? '将鸡栏中的一只田园鸡接到本局产蛋。重建只保留选定的种鸡。'
             : action === 'gift' ? `给${other!.name}送 12 米，你获得 8 米回礼。`
-            : action === 'revenge' ? `追到${other!.name} · ${risk.chance}% 夺回 1 只鸡，失手赔 ${risk.cost} 米。不耗卡，仅此一次。`
+            : action === 'revenge' ? `${hot?'趁热追捕':'追踪反击'} · ${other!.name} · 胜率 ${risk.chance}% · 失手赔 ${risk.cost} 米，不耗卡，只能追一次`
             : trial ? `潜入${other!.name} · 15 秒内抱鸡返回。出发耗唯一的体验卡，失手赔 ${risk.cost} 米。`
             : `潜入${other!.name} · 15 秒内抱鸡返回。出发耗 1 张卡，失手赔 ${risk.cost} 米。`;
         if(action==='steal'&&other){
@@ -429,12 +443,15 @@ export class AlbumView {
             return;
         }
         this.message(info, action === 'take' ? '确认接回' : action === 'revenge' ? '确认反击' : '使用 1 张' + CARDS[action].name,
-            () => void this.sync(0, action, other));
+            () => {
+                if(hot && !this.client.fresh(other!.id))return this.quote(action,other);
+                void this.sync(0,action,other,hot);
+            });
     }
-    private async sync(page = 0, action?: Social, other?: Neighbor) {
+    private async sync(page = 0, action?: Social, other?: Neighbor, hot=false) {
         if (this.client.busy) return;
         this.message('正在同步鸡栏…');
-        const result = await (action ? this.client.play(action, other) : this.client.connect(page));
+        const result = await (action ? this.client.play(action, other,hot) : this.client.connect(page));
         if(this.alive && this.map.open) {
             this.map.show();this.map.message(result);return;
         }
@@ -499,7 +516,7 @@ export class AlbumView {
             });
             this.report.node.setPosition(210,targets.length?29:0);
             this.report.string = (live ? '真人鸡栏' : '电脑练习场') + ' · 最近足迹\n\n' + (me.logs.slice(0, targets.length?5:8).map(t=>t.length>23?t.slice(0,22)+'…':t).join('\n') || '暂时没有来访记录');
-            if (targets.length) return this.message('偷鸡贼留下了脚印！点击反击查看胜算。每条脚印可用一次，北京时间零点消失。\n反击不消耗偷鸡卡，不留下新脚印。最后一只鸡和每日损失上限仍受保护。');
+            if (targets.length) return this.message('村庄地图点「追脚印」查看现场。前 30 分钟胜率额外 +15%，北京时间零点清除脚印。\n反击不消耗偷鸡卡，不留下新脚印。最后一只鸡和每日损失上限仍受保护。');
             this.message('每 100 声望升一级，达到 5、10、15、20 级解锁新称号。\n重建保留卡册、声望和邻里鸡栏。每日鸡栏补充 10 米，少于 5 只鸡时再补 1 只。');
         }
     }
@@ -509,6 +526,11 @@ export class AlbumView {
     }
     public update() {
         if(this.sneak?.open){this.sneak.update();return;}
+        if(this.open && this.client.expireTracks()) {
+            if(this.map.open)this.map.show();
+            else if(this.pages[2].active)this.show(2);
+            this.message('已过北京时间零点，昨日脚印已清除');
+        }
         this.map.update();
         // 图鉴入口已经在农场抽屉里，左下角的旧木牌不再重复挂一块空板子。
         this.badge.node.parent.active = !NAV.drawer && (lessonStage(this.s)>=6 || !!this.s.album.days || !!this.s.album.pending);

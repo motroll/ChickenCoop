@@ -51,6 +51,11 @@ export class VillageMap {
     private summary:Label;
     private marker:Label;
     private drill:UIButton;
+    private track:UIButton;
+    private caseFile:Node;
+    private caseNote:Label;
+    private film:UIButton;
+    private caseSecond=-1;
     private hint:Label;
     private connect:UIButton;
     private zoomButton:UIButton;
@@ -62,7 +67,7 @@ export class VillageMap {
     private lastFrame=-1;
     get open(){return this.root.active;}
     constructor(parent:Node,private s:Sim,private c:VillageClient,private art:GuardArt,
-        private quote:(action:Social,other?:Neighbor)=>void,sync:()=>void,yard:()=>void,close:()=>void,arena:()=>void,practice:()=>void) {
+        private quote:(action:Social,other?:Neighbor)=>void,sync:()=>void,yard:()=>void,close:()=>void,arena:()=>void,practice:()=>void,playback:(thief:Neighbor)=>void) {
         const root=this.root=uiNode('VillageMap',parent,1280,720);root.active=false;root.addComponent(BlockInputEvents);
         const g=root.addComponent(Graphics);g.fillColor=hexColor('#79a755');g.rect(-640,-360,1280,720);g.fill();
         this.terrain=uiNode('Valley',root,1280,720);
@@ -101,6 +106,14 @@ export class VillageMap {
         this.detail=text(this.visit,'',468,76,16,'#ffdd94');
         for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,1-i*59,236,()=>this.choose(i),i===0?red:green,50));
         btn(this.visit,'Back','返回地图',468,-201,200,()=>{if(!c.busy)this.overview();},blue);
+        const file=this.caseFile=uiNode('Incident',this.visit,822,84);file.setPosition(-160,195);
+        panel(file.addComponent(Graphics),-411,-42,822,84,'#3d3027');
+        const badge=art.sprite(file,'MissingHen',64);badge.node.setPosition(-355,0);art.show(badge,'yard/card_steal');
+        this.caseNote=text(file,'',-46,0,18,gold);
+        this.film=btn(file,'Replay','路线回放',286,0,197,()=>{
+            const row=this.rows.find(p=>p.yard.id===this.selected);
+            if(row&&!c.busy)playback(row.yard);
+        },blue,50);
         const chrome=uiNode('MapChrome',root).addComponent(Graphics);
         panel(chrome,-653,279,1306,94);panel(chrome,-653,-375,1306,102);
         const crest=art.sprite(root,'Compass',58);crest.node.setPosition(-594,319);art.show(crest,'yard/board_route_adventure');
@@ -119,7 +132,7 @@ export class VillageMap {
         this.marker=text(this.controls,'',-220,-318,16,gold);
         btn(this.controls,'Next','下一家',-37,-318,136,()=>this.find('next'));
         btn(this.controls,'Friend','找好友',112,-318,133,()=>this.find('friend'),blue);
-        btn(this.controls,'Track','追脚印',266,-318,144,()=>this.find('track'),'#7d4f35');
+        this.track=btn(this.controls,'Track','追脚印',266,-318,144,()=>{if(!c.busy)this.find('track');},'#7d4f35');
         btn(this.controls,'Find','找可偷的庄园',490,-318,226,()=>this.find('steal'),red);
         this.hint=text(root,'',0,0,16);this.hint.node.active=false;this.hint.enableOutline=true;this.hint.outlineWidth=3;this.hint.outlineColor=hexColor('#372317');
         this.confirm=btn(root,'Confirm','',466,-318,239,()=>{
@@ -164,6 +177,9 @@ export class VillageMap {
     }
     private overview() {
         this.visit.active=false;this.terrain.active=true;this.controls.active=true;
+        const count=this.c.mine.tracks?.length||0;
+        this.track.updateText(count?`追脚印 · ${count}`:this.c.mine.incidents?.length?'今日现场':'追脚印');
+        this.track.updateBg(count?red:'#7d4f35');
         this.drill.updateText(this.s.album.drillWon?'潜入练习 · 不耗卡':'免费潜入 · 首胜得印章');
         this.action=undefined;this.confirm.node.active=this.hint.node.active=false;
         this.marker.string=this.c.online&&!this.c.online.atlas?'旧服务 · 本页':'拖动地图 · 点屋参观';this.paint();
@@ -175,10 +191,10 @@ export class VillageMap {
         const p=nextPlot(this.rows,this.selected,q=>{
             if(q.yard.id===this.c.mine.id)return false;
             if(mode==='friend')return this.s.album.friends.includes(q.yard.id);
-            if(mode==='track')return !!this.c.mine.tracks?.includes(q.yard.id);
+            if(mode==='track')return this.c.mine.tracks?.length ? this.c.mine.tracks.includes(q.yard.id) : !!this.c.mine.incidents?.some(e=>e.thief===q.yard.id);
             return mode!=='steal'||opportunity(this.c,q);
         });
-        if(p)this.center(p);
+        if(p){this.center(p);if(mode==='track')this.enter(p);}
         else this.marker.string=mode==='friend'?'暂无好友':mode==='track'?'暂无脚印':mode==='steal'?'暂无合适目标':'暂无其他庄园';
     }
     private newPin():Pin {
@@ -211,6 +227,13 @@ export class VillageMap {
             const g=pin.sign;g.clear();
             if(v.id===this.selected) {
                 g.lineWidth=4;g.strokeColor=hexColor('#ffed73');g.ellipse(0,2,94,48);g.stroke();
+            }
+            if(this.c.mine.tracks?.includes(v.id)){
+                // A paw-print seal follows the intruder, even across map pages.
+                g.fillColor=hexColor('#7c2d1b');g.circle(-64,62,25);g.fill();
+                g.strokeColor=hexColor('#ffcf6b');g.lineWidth=3;g.circle(-64,62,25);g.stroke();
+                g.fillColor=hexColor('#ffe6a3');g.ellipse(-64,57,10,7);g.fill();
+                for(const dx of [-10,0,10]){g.circle(-64+dx,dx?68:73,4);g.fill();}
             }
             panel(g,-94,-94,188,60,own?'#20654c':v.trap?'#783e2a':'#44352a');
             pin.name.string=(this.s.album.friends.includes(v.id)?'★ ':'')+v.name+(own&&this.c.online?' · 我家':'');
@@ -245,7 +268,21 @@ export class VillageMap {
         this.choices[2].updateText(revenge?'追踪反击':this.s.album.friends.includes(y.id)?'取消好友':'加为好友');
         this.message((this.c.online?(own?'我的庄园':'邻居最近同步的庄园'):'电脑练习场')+'   ·   '+watchLabel(y.watch)+'   ·   只影响邻里鸡栏，主农场安全'+
             (!own&&!this.c.online&&!bag.steal&&trialLeft(this.s.album)?'   ·   体验卡可用 1 次':''));
-        this.lastFrame=-1;this.update();
+        this.caseSecond=-1;this.lastFrame=-1;this.update();
+    }
+    private showIncident(){
+        const y=this.rows.find(p=>p.yard.id===this.selected)?.yard;
+        const e=this.c.mine.incidents?.find(row=>row.thief===this.selected);
+        this.caseFile.active=!!e && !!y;
+        if(!e||!y)return;
+        const left=this.c.fresh(y.id),active=this.c.mine.tracks?.includes(y.id);
+        const clock=(n:number)=>('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2);
+        const time=clock(Math.floor((e.at+8*3600)%86400/60));
+        const note=!active?'已追捕 · 结果见成长足迹':left?`趁热追捕 +15% · 剩 ${clock(left)}`:'普通反击 · 北京时间零点截止';
+        this.caseNote.string=`${time}  偷走 1 只鸡  ·  ${e.trap?'突破逮贼卡':'未设防'}\n${note}`;
+        this.film.node.active=!!e.trail||!this.c.online;
+        this.film.updateText(e.trail?'查看路线回放':'查看电脑推演');
+        if(active)this.choices[2].updateText(`追捕 · 胜率 ${odds(y.trap,true,left>0).chance}%`);
     }
     private choose(i:number) {
         if(this.c.busy)return;
@@ -267,6 +304,8 @@ export class VillageMap {
             if(Date.now()>this.noticeUntil)this.hint.node.active=false;
             this.pins.forEach((p,i)=>{if(p.root.active)p.hen.node.setPosition(-66+6*Math.sin(t+i),-8+Math.abs(3*Math.sin(t*3+i)));});return;
         }
+        const second=Math.floor(t);
+        if(second!==this.caseSecond){this.caseSecond=second;this.showIncident();}
         this.hens.forEach((h,i)=>{if(h.node.active)h.node.setPosition(-380+i*44+8*Math.sin(t+i),-55+19*Math.cos(i*7+t*.5));});
         const decor=this.rows.find(p=>p.yard.id===this.selected)?.preview?.decor;
         this.garden.clear();if(!decor)return;
