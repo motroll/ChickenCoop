@@ -1,3 +1,4 @@
+import { HenOutfit } from './HenOutfit';
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaPick, ArenaReport, ArenaRow, arenaBlock, preparePick } from './Arena';
 import { TALENTS } from './Workshop';
@@ -61,6 +62,8 @@ export class ArenaView {
         g.moveTo(-8,0);g.lineTo(-2,-6);g.lineTo(9,8);g.stroke();
         return node;
     }
+    private preview:HenOutfit;
+    private outfit:HenOutfit;
     private slot=0;
     private partInfo:Label;private partAction:UIButton;private skillHint:Label;
     private equipment:UIButton[]=[];private abilities:UIButton[]=[];
@@ -76,7 +79,8 @@ export class ArenaView {
         this.standing=text(p,'',-328,192,F.note,C.gold);
         this.rankBar=uiNode('Promotion',p).addComponent(Graphics);this.rankBar.node.setPosition(-328,168);
         this.portrait=art.sprite(p,'MyContender',104);this.portrait.node.setPosition(-464,96);
-        this.badge=this.emblem(p,-464,136,.74);
+        this.outfit=new HenOutfit(this.portrait,104);
+        this.badge=this.emblem(p,-496,136,.62);
         this.gear=text(p,'',-272,104,F.note);
         this.deployed=text(p,'',-328,24,F.note,C.sub);
         TACTICS.forEach((name,i)=>this.tactics.push(button(p,'Tactic'+i,name,-456+i*128,-32,120,()=>{
@@ -112,6 +116,7 @@ export class ArenaView {
         this.progress=text(book,'',224,272,F.note,C.sub);
         text(book,'装备部位',-400,184,F.section,C.gold);
         this.choice=art.sprite(book,'SelectedHen',208);this.choice.node.setPosition(-144,96);
+        this.preview=new HenOutfit(this.choice,208);
         this.trainee=text(book,'',232,152,F.body);
         this.partInfo=text(book,'',160,40,F.body,C.gold);
         this.partAction=button(book,'Equip','穿上',392,40,152,()=>{
@@ -213,6 +218,9 @@ export class ArenaView {
         this.gear.string=inv?'请选择参赛鸡':'连接村庄获取真人名册';
         if(e){
             this.art.show(this.portrait,'yard/hen_'+e.breed);
+            const grades=inv.parts.map((p,i)=>pick.parts[i]===p.id?p.grade:0);
+            this.outfit.wear(grades);
+            this.preview.wear(grades);
             const name=`${nameAt(e.callSign)} · ${BREEDS[e.breed].name}`,traits=TALENTS[e.talent][0]+(e.mutation?' · '+MUTANTS[e.mutation][0]:'');
             this.gear.string=`${name}\n训练 ${inv.training} · 装备 ${pick.parts.filter(Boolean).length}/4\n`+
                 (pick.skills.map(i=>SKILLS[i].name).join(' · ')||'未带技能');

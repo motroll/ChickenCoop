@@ -1,3 +1,4 @@
+import { HenOutfit } from './HenOutfit';
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaView } from './ArenaView';
 import { VillageClient } from './VillageClient';
@@ -35,6 +36,7 @@ export class CockfightView {
     private mineName: Label;
     private foeName: Label;
     private mineArt: Sprite;
+    private outfit: HenOutfit;
     private foeArt: Sprite;
     private mineBar: Graphics;
     private foeBar: Graphics;
@@ -101,6 +103,7 @@ export class CockfightView {
         this.mineName = uiLabel(panel, '', 16, '#ffe9b0', true); this.mineName.node.setPosition(120, 240);
         this.foeName = uiLabel(panel, '', 16, '#ffe9b0', true); this.foeName.node.setPosition(360, 240);
         this.mineArt = art.sprite(panel, 'CockMine', 92); this.mineArt.node.setPosition(120, 180);
+        this.outfit = new HenOutfit(this.mineArt, 92);
         this.foeArt = art.sprite(panel, 'CockFoe', 92); this.foeArt.node.setPosition(360, 180);
         this.mineBar = uiNode('CockMineHp', panel).addComponent(Graphics);
         this.mineBar.node.setPosition(120, 126);
@@ -326,6 +329,10 @@ export class CockfightView {
         const stats = bird ? statsOf(bird, kitBonus(this.kit)) : null;
         this.mineName.string = bird && stats ? `我方 · 战力 ${might(stats)}` : '我方 · 没有成年鸡';
         this.art.show(this.mineArt, bird ? 'yard/hen_' + bird.breed : 'yard/hen_common');
+        this.outfit.wear(this.kit.slots.map((id,i)=>{
+            const p=this.kit.parts.find(v=>v.id===id && v.slot===i);
+            return bird && p ? p.grade+1 : 0;
+        }));
         this.foeArt.node.setScale(-1,1,1);
         if (this.duel) {
             this.foeName.string = `${this.duel.b.name} · ${might(this.duel.b.stats)}`;
