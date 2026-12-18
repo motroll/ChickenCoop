@@ -1,3 +1,4 @@
+import { farmIcon, MATERIAL_ICONS, PART_ICONS, qualityFrame, SKILL_ICONS } from './FarmIcons';
 import { HenOutfit } from './HenOutfit';
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaView } from './ArenaView';
@@ -10,7 +11,7 @@ import { meter } from './MarketArt';
 import { tournament, myRank, Plot } from './Atlas';
 import { Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { uiButton, uiLabel, uiNode, UIButton } from './UIKit';
+import { gameButton, gameLabel, uiNode, UIButton, UI, ACTION, shortText } from './UIKit';
 import { rgba } from './Utils';
 import {
     COCK_PLAYS, CockBook, Duel, Fighter, TACTICS, TACTIC_NOTE, cheer, countdown, createDuel, exchange,
@@ -25,11 +26,14 @@ import {
  * 斗鸡擂台面板：左边是准备期（合成改装 / 学技能 / 看折算），右边是当天开打。
  * 战斗每 0.62 秒推一回合，玩家可以随时换战术、按叫阵。
  */
+const {font:F,color:C}=UI;
 export class CockfightView {
     private overlay: Node;
     private live?:ArenaView;
     private state: Label;
-    private mats: Label;
+    private mats: Label[]=[];
+    private frames:((grade:number)=>void)[]=[];
+    private results:Label;
     private slots: UIButton[] = [];
     private skills: UIButton[] = [];
     private payout: Label;
@@ -72,71 +76,65 @@ export class CockfightView {
         this.overlay.addComponent(BlockInputEvents);
         const shade = this.overlay.addComponent(Graphics);
         shade.fillColor = rgba('#091e23', .68); shade.rect(-640, -360, 1280, 720); shade.fill();
-        const panel = board(this.overlay, art, 'CockBoard', 'oak', 0, 0, 1000, 640);
-        uiLabel(panel, '斗鸡擂台', 25, '#ffdf8c', true).node.setPosition(-370, 282);
-        this.state = uiLabel(panel, '', 16, '#ffeec0', true); this.state.node.setPosition(150, 282);
-
-        // 左：准备区
-        this.mats = uiLabel(panel, '', 15, '#ffe8ac', true); this.mats.node.setPosition(-242, 211);
-        RECIPES.forEach((r, i) => {
-            const b = uiButton(panel, 'CockCraft_' + i, 142, 38, GRADES[i] + ' · ' + r.text, '#31675a',
-                () => this.craftAt(i), paintSign);
-            b.node.setPosition(-388 + i * 145, 172); b.label.fontSize = 13;
+        const panel = board(this.overlay, art, 'CockBoard', 'oak', 0, 0, 1200, 680);
+        gameLabel(panel,'斗鸡备战室',F.title).node.setPosition(-376,272);
+        this.state=gameLabel(panel,'',F.body,C.sub);this.state.node.setPosition(248,272);
+        MATS.forEach((name,i)=>{
+            const x=-456+176*i;
+            farmIcon(panel,MATERIAL_ICONS[i],x-48,200);
+            const label=gameLabel(panel,'',F.note);label.node.setPosition(x+16,200);this.mats.push(label);
+        });
+        RECIPES.forEach((r,i)=>{
+            const b=gameButton(panel,'CockCraft_'+i,168,GRADES[i],'primary',()=>this.craftAt(i),paintSign,true);
+            b.node.setPosition(-456+176*i,136);b.label.node.setPosition(-40,0);
+            const needed=r.cost.reduce<number[]>((a,v,k)=>a.concat(Array(v).fill(k)),[]);
+            needed.forEach((k,j)=>farmIcon(b.node,MATERIAL_ICONS[k],4+36*j,0));
             this.craftBtns.push(b);
         });
-        SLOTS.forEach((name, i) => {
-            const b = uiButton(panel, 'CockSlot_' + i, 422, 34, '', '#3d5c52', () => this.dropSlot(i), paintSign);
-            b.node.setPosition(-243, 128 - i * 42); b.label.fontSize = 15;
+        SLOTS.forEach((name,i)=>{
+            const b=gameButton(panel,'CockSlot_'+i,256,'','secondary',()=>this.dropSlot(i),paintSign);
+            b.node.setPosition(-416+i%2*264,72-Math.floor(i/2)*56);b.label.node.setPosition(24,0);
+            farmIcon(b.node,PART_ICONS[i],-88,0);this.frames.push(qualityFrame(b.node,-88,0));
             this.slots.push(b);
         });
-        uiLabel(panel, '技能（每项消耗 1 金羽，最多 2 个）', 15, '#ffe9b0', true).node.setPosition(-243, -47);
-        SKILLS.forEach((s, i) => {
-            const b = uiButton(panel, 'CockSkill_' + i, 207, 34, `${s.name} · ${s.note}`, '#3d5c52',
-                () => this.learnAt(i), paintSign);
-            b.node.setPosition(-350 + (i % 2) * 214, -84 - Math.floor(i / 2) * 40);
-            b.label.fontSize = 13;
-            this.skills.push(b);
+        gameLabel(panel,'每招消耗 1 金羽 · 最多学两招',F.note,C.sub).node.setPosition(-280,-32);
+        SKILLS.forEach((skill,i)=>{
+            const b=gameButton(panel,'CockSkill_'+i,256,skill.name,'secondary',()=>this.learnAt(i),paintSign);
+            b.node.setPosition(-416+i%2*264,-80-Math.floor(i/2)*56);b.label.node.setPosition(20,0);
+            farmIcon(b.node,SKILL_ICONS[i],-96,0);this.skills.push(b);
         });
-        this.payout = uiLabel(panel, '', 13, '#6b3b1f'); this.payout.node.setPosition(-231, -186);
-
-        // 右：对战区
-        this.mineName = uiLabel(panel, '', 16, '#ffe9b0', true); this.mineName.node.setPosition(120, 240);
-        this.foeName = uiLabel(panel, '', 16, '#ffe9b0', true); this.foeName.node.setPosition(360, 240);
-        this.mineArt = art.sprite(panel, 'CockMine', 92); this.mineArt.node.setPosition(120, 180);
-        this.outfit = new HenOutfit(this.mineArt, 92);
-        this.foeArt = art.sprite(panel, 'CockFoe', 92); this.foeArt.node.setPosition(360, 180);
-        this.mineBar = uiNode('CockMineHp', panel).addComponent(Graphics);
-        this.mineBar.node.setPosition(120, 126);
-        this.foeBar = uiNode('CockFoeHp', panel).addComponent(Graphics);
-        this.foeBar.node.setPosition(360, 126);
-        for (let i = 0; i < 3; i++) {
-            const l = uiLabel(panel, '', 14, '#ffe7b4', true);
-            l.node.setPosition(240, 78 - i * 24);
-            this.log.push(l);
+        this.payout=gameLabel(panel,'',F.note,C.ink);this.payout.node.setPosition(-272,-192);
+        this.mineName=gameLabel(panel,'',F.note);this.mineName.node.setPosition(136,208);
+        this.foeName=gameLabel(panel,'',F.note);this.foeName.node.setPosition(408,208);
+        this.mineArt=art.sprite(panel,'CockMine',112);this.mineArt.node.setPosition(136,136);
+        this.outfit=new HenOutfit(this.mineArt,112);
+        this.foeArt=art.sprite(panel,'CockFoe',112);this.foeArt.node.setPosition(408,136);
+        this.mineBar=uiNode('CockMineHp',panel).addComponent(Graphics);this.mineBar.node.setPosition(136,72);
+        this.foeBar=uiNode('CockFoeHp',panel).addComponent(Graphics);this.foeBar.node.setPosition(408,72);
+        this.results=gameLabel(panel,'',F.note,C.sub);this.results.node.setPosition(272,40);
+        for(let i=0;i<3;i++){
+            const l=gameLabel(panel,'',F.note,C.sub);l.node.setPosition(272,40-i*24);this.log.push(l);
         }
-        TACTICS.forEach((name, i) => {
-            const b = uiButton(panel, 'CockTactic_' + i, 120, 36, name, '#3d5c52', () => this.setTactic(i), paintSign);
-            b.node.setPosition(120 + i * 120, -20); b.label.fontSize = 13;
-            this.tactics.push(b);
+        TACTICS.forEach((name,i)=>{
+            const b=gameButton(panel,'CockTactic_'+i,160,name,'info',()=>this.setTactic(i),paintSign);
+            b.node.setPosition(104+i*168,-48);this.tactics.push(b);
         });
-        this.tacticNote=uiLabel(panel,'',14,'#fff1bf',true);this.tacticNote.node.setPosition(240,-50);
-        this.start = uiButton(panel, 'CockStart', 213, 44, '开打', '#a55223', () => this.begin(false), paintSign);
-        this.start.node.setPosition(126,-92);
-        this.drill=uiButton(panel,'CockPractice',192,44,'免费切磋','#34627a',()=>this.begin(true),paintSign);
-        this.drill.node.setPosition(341,-92);
-        uiButton(panel,'CockMap',188,44,'电脑联赛','#975222',()=>{
+        this.tacticNote=gameLabel(panel,'',F.note,C.sub);this.tacticNote.node.setPosition(272,-88);
+        this.start=gameButton(panel,'CockStart',248,'开打','primary',()=>this.begin(false),paintSign);
+        this.start.node.setPosition(144,-136);
+        this.drill=gameButton(panel,'CockPractice',232,'免费切磋','info',()=>this.begin(true),paintSign);
+        this.drill.node.setPosition(400,-136);
+        gameButton(panel,'CockMap',224,'电脑联赛','info',()=>{
             if(this.phase==='fight'||!this.openLeague)return;
             this.close();this.openLeague();
-        },paintSign).node.setPosition(-355,-234);
-        uiButton(panel,'CockLive',203,44,'真人擂台','#973321',()=>this.openLive(),paintSign).node.setPosition(-143,-234);
-        this.shout = uiButton(panel, 'CockShout', 268, 38, '叫阵', '#8a4a1c', () => this.callOut(), paintSign);
-        this.shout.node.setPosition(240, -140);
-        this.turn = uiLabel(panel, '', 16, '#562b18', true); this.turn.node.setPosition(240, -184);
-
-        uiButton(panel, 'CockSwim', 120, 36, '换一只', '#3d5c52', () => this.swap(), paintSign)
-            .node.setPosition(120, -232);
-        uiButton(panel, 'CockClose', 180, 40, '回农场', '#276952', () => this.close(), paintSign)
-            .node.setPosition(360, -232);
+        },paintSign).node.setPosition(-392,-248);
+        gameButton(panel,'CockLive',224,'真人擂台','primary',()=>this.openLive(),paintSign).node.setPosition(-152,-248);
+        this.shout=gameButton(panel,'CockShout',320,'叫阵','primary',()=>this.callOut(),paintSign);
+        this.shout.node.setPosition(272,-136);this.shout.label.node.setPosition(16,0);
+        farmIcon(this.shout.node,'shout',-120,0);
+        this.turn=gameLabel(panel,'',F.note,C.ink);this.turn.node.setPosition(272,-192);
+        gameButton(panel,'CockSwim',176,'换一只','info',()=>this.swap(),paintSign).node.setPosition(144,-248);
+        gameButton(panel,'CockClose',192,'回农场','secondary',()=>this.close(),paintSign).node.setPosition(408,-248);
         this.overlay.active = false;
     }
 
@@ -209,6 +207,7 @@ export class CockfightView {
             this.sim.addFloatText(`${GRADES[part.grade]}${SLOTS[part.slot]}${this.kit.slots[part.slot]===part.id?' 已上身':' 已入包'}`, -100, 88, '#ffd27a', 16);
         }
         this.paint();
+        if(part)this.turn.string=`${GRADES[grade]}${SLOTS[part.slot]} · ${this.kit.slots[part.slot]===part.id?'已穿戴':'已入包'}`;
     }
     private dropSlot(slot: number): void {
         if(this.phase==='fight')return;
@@ -216,12 +215,16 @@ export class CockfightView {
         const next=options[options.findIndex(p=>p.id===this.kit.slots[slot])+1];
         if(next)equip(this.kit,next.id);else unequip(this.kit,slot);
         saveKit(this.kit);Sfx.playButton();this.paint();
+        this.turn.string=next?`已换上${GRADES[next.grade]}${SLOTS[slot]}`:options.length?'已卸下，点部位可重新穿戴':'尚未合成该部位';
     }
     private learnAt(skill: number): void {
         if(this.blocked()||this.phase==='fight')return;
-        if (learn(this.kit, skill)) { saveKit(this.kit); Sfx.playBuild(); }
-        else Sfx.playButton();
+        const known=this.kit.skills.includes(skill);
+        const learned=learn(this.kit,skill);
+        if(learned){saveKit(this.kit);Sfx.playBuild();}else Sfx.playButton();
         this.paint();
+        const reason=known?'已学':learned?'学会了':this.kit.skills.length>=2?'已学满':'缺少金羽';
+        this.turn.string=`${reason} · ${SKILLS[skill].name}：${SKILLS[skill].note}`;
     }
     private setTactic(i: number): void {
         this.preferred=i as 0|1|2;
@@ -294,8 +297,8 @@ export class CockfightView {
     private animate(dt:number){
         this.motion=Math.max(0,this.motion-dt);
         const lean=Math.sin(this.motion/.34*Math.PI);
-        this.mineArt.node.setPosition(120+32*lean,180+lean*13);
-        this.foeArt.node.setPosition(360-29*lean,180+lean*10);
+        this.mineArt.node.setPosition(136+32*lean,136+lean*13);
+        this.foeArt.node.setPosition(408-29*lean,136+lean*10);
         this.mineArt.node.angle=-lean*11;this.foeArt.node.angle=lean*11;
     }
     private paint(): void {
@@ -305,26 +308,23 @@ export class CockfightView {
         this.state.string = fighting?(this.sparring?'免费切磋 · 不计战绩':'正式赛 · 中断按弃权计'):open
             ? (left > 0 ? `开锣中 · 本轮还剩 ${left} 场` : `本轮 ${this.book.plays} 场已打完 · 下轮重开`)
             : `未开锣 · ${countdown(opensIn())}`;
-        this.mats.string = MATS.map((m, i) => `${m} ${this.kit.mats[i]}`).join('   ·   ')
-            + `      本轮 ${this.book.wins} 胜 ${this.book.plays - this.book.wins - Number(fighting&&!this.sparring)} 负 · 连胜 ${this.book.streak}`;
-        RECIPES.forEach((r, i) => {
-            const b = this.craftBtns[i];
-            if (b) b.updateBg(canCraft(this.kit, i) ? '#31675a' : '#4a5b55');
+        this.mats.forEach((label,i)=>label.string=`${MATS[i]} ×${this.kit.mats[i]}`);
+        this.results.string=this.duel?'':`本轮 ${this.book.wins} 胜 ${this.book.plays-this.book.wins} 负 · 连胜 ${this.book.streak}`;
+        this.craftBtns.forEach((b,i)=>b.updateBg(canCraft(this.kit,i)?ACTION.primary:ACTION.info));
+        SLOTS.forEach((name,i)=>{
+            const part=this.kit.parts.find(p=>p.id===this.kit.slots[i]);
+            this.frames[i](part?part.grade+1:0);
+            const state=part?'切换':this.kit.parts.some(p=>p.slot===i)?'穿上':'空槽';
+            this.slots[i].updateText(`${name} · ${state}`);
+            this.slots[i].updateBg(part?ACTION.secondary:ACTION.info);
         });
-        SLOTS.forEach((name, i) => {
-            const id = this.kit.slots[i];
-            const part = id === null ? undefined : this.kit.parts.find(p => p.id === id);
-            this.slots[i].updateText(part
-                ? `${name} · ${GRADES[part.grade]}  已穿戴 · 点击切换`
-                : this.kit.parts.some(p=>p.slot===i)?`${name} · 点击重新穿戴`:`${name} · 空槽   合成后自动上身`);
-            this.slots[i].updateBg(part ? '#277058' : '#43564f');
+        this.skills.forEach((b,i)=>{
+            const on=this.kit.skills.includes(i);
+            b.updateBg(on?ACTION.secondary:ACTION.info);
+            const effect=['首击×1.8','每3轮−40%','命中−10%','残血+40%'][i];
+            b.updateText(SKILLS[i].name+' '+(on?'已学':effect));
         });
-        SKILLS.forEach((s, i) => {
-            const on = this.kit.skills.includes(i);
-            this.skills[i].updateBg(on ? '#277058' : '#43564f');
-            this.skills[i].updateText(`${s.name} · ${on ? '已学' : s.note}`);
-        });
-        this.payout.string = `换季折算 ${kitPayout(this.kit)}G（70%）· 材料、装备和技能清空`;
+        this.payout.string=`换季返还 ${kitPayout(this.kit)}G（70%）· 清空材料、装备和技能`;
         const bird = this.current();
         const stats = bird ? statsOf(bird, kitBonus(this.kit)) : null;
         this.mineName.string = bird && stats ? `我方 · 战力 ${might(stats)}` : '我方 · 没有成年鸡';
@@ -349,17 +349,19 @@ export class CockfightView {
             meter(this.mineBar, 1, 200, '#5fd08a');
             meter(this.foeBar, 1, 200, '#e2705a');
             this.log.forEach(l => { l.string = ''; });
-            this.log[0].string = bird ? '正式赛每家限一次 · 中断按弃权计' : '没有成年鸡，先去孵一只';
+            this.log[1].string = bird ? '正式赛每家限一次 · 中断按弃权计' : '没有成年鸡，先去孵一只';
         }
-        this.tactics.forEach((b,i)=>b.updateBg(this.preferred===i?'#b05220':'#3d5c52'));
+        this.tactics.forEach((b,i)=>b.updateBg(this.preferred===i?ACTION.secondary:ACTION.info));
         this.tacticNote.string=TACTIC_NOTE[this.preferred];
         const played=this.book.faced?.includes(this.opponent.id);
         const ready=open&&left>0&&!played&&!fighting&&!!bird;
-        this.start.updateBg(ready?'#a55223':'#4a5b55');
-        this.start.updateText(fighting?'对战中':!open?'尚未开锣':!left?'本轮已收官':played?'本轮已交手':`挑战 · ${this.foe.name}`);
-        this.drill.updateBg(fighting?'#4a5b55':'#34627a');
+        this.start.node.active=this.drill.node.active=!fighting;
+        this.shout.node.active=fighting;
+        this.start.updateBg(ready?ACTION.primary:ACTION.info);
+        this.start.updateText(fighting?'对战中':!open?'尚未开锣':!left?'本轮已收官':played?'本轮已交手':`挑战 · ${shortText(this.foe.name,6)}`);
+
         this.shout.updateText(fighting?`叫阵 · 剩 ${this.duel!.cheers} 次`:'叫阵 · 开打后可用');
-        this.shout.updateBg(fighting&&this.duel!.cheers>0?'#8a4a1c':'#4a5b55');
+        this.shout.updateBg(fighting&&this.duel!.cheers>0?ACTION.primary:ACTION.secondary);
         this.turn.string=fighting?`第 ${this.duel!.round} 回合 · 对手打${TACTICS[this.duel!.foeTactic]}`:
             this.feedback||'切磋不限次 · 不发奖励';
     }

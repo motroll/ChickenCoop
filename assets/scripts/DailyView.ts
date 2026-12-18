@@ -1,3 +1,4 @@
+import { farmIcon } from './FarmIcons';
 import { BlockInputEvents, Graphics, Label, Node } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize } from './Daily';
@@ -65,22 +66,26 @@ export class DailyView {
         this.receipt = text(panel, '', 0, 80, F.body, C.gold);
         this.focus = text(panel, '', -320, 32, F.body, C.gold);
         text(panel, '同时累计，按序领取', 368, 32, F.note, C.sub, false);
-        const icons = ['board_icon_fortify', 'board_icon_hatch', 'board_icon_barn'];
+
         CONTRACTS.forEach((c, i) => {
             const y = -16 - i * 56;
             lines.strokeColor = rgba(C.sub, .25); lines.lineWidth = 1;
             lines.moveTo(-480, y + 28); lines.lineTo(480, y + 28); lines.stroke();
             const row = uiNode('DailyRow' + i, panel, 960, 56);
             row.setPosition(0, y);
-            const icon = art.sprite(row, 'Task', 48);
-            icon.node.setPosition(-448, 0);
-            art.show(icon, 'yard/' + icons[i]);
+            if(c.key==='eggs') farmIcon(row,'egg',-448,0);
+            else {
+                const icon = art.sprite(row, 'Task', 48);
+                icon.node.setPosition(-448, 0);
+                art.show(icon, c.key==='waves'?'yard/board_icon_fortify':'yard/board_icon_barn');
+            }
             text(row, c.name, -320, 0, F.body, C.text);
             text(row, c.note, -152, 0, F.note, C.sub, false);
             const bar = uiNode('Progress', row).addComponent(Graphics);
             bar.node.setPosition(0, 0);
             const counter = text(row, '', 96, 0, F.note, C.text);
-            text(row, rewardText(c), 216, 0, F.note, C.gold);
+            if(c.gold) farmIcon(row,'coin',184,0);
+            text(row, c.gold ? `×${c.gold}` : rewardText(c), c.gold?232:216, 0, F.note, C.gold);
             const action = gameButton(row, 'DailyClaim' + i, 144, '领取', 'primary', () => this.claim(i), paintSign);
             action.node.setPosition(392, 0);
             const state = text(row, '', 392, 0, F.note, C.sub);

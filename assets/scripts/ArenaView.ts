@@ -1,3 +1,4 @@
+import { farmIcon, PART_ICONS, qualityFrame, SKILL_ICONS } from './FarmIcons';
 import { HenOutfit } from './HenOutfit';
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaPick, ArenaReport, ArenaRow, arenaBlock, preparePick } from './Arena';
@@ -55,6 +56,7 @@ export class ArenaView {
     private report?:ArenaReport;private elapsed=0;private frame=-1;
     private draft?:ArenaPick;
     private editor:Node;private trainee:Label;private progress:Label;private choice:Sprite;
+    private frames:((grade:number)=>void)[]=[];
     private checks:Node[]=[];
     private check(parent:Node){
         const node=uiNode('Equipped',parent);node.setPosition(64,0);
@@ -118,7 +120,7 @@ export class ArenaView {
         this.choice=art.sprite(book,'SelectedHen',208);this.choice.node.setPosition(-144,96);
         this.preview=new HenOutfit(this.choice,208);
         this.trainee=text(book,'',232,152,F.body);
-        this.partInfo=text(book,'',160,40,F.body,C.gold);
+        this.partInfo=text(book,'',128,40,F.body,C.gold);
         this.partAction=button(book,'Equip','穿上',392,40,152,()=>{
             const parts=this.draft.parts,i=this.slot;
             parts[i]=parts[i]?'':client.online.arena.inventory.parts[i].id;this.paint();
@@ -136,6 +138,12 @@ export class ArenaView {
                 this.paint();this.skillHint.string=`${skill.name} · ${skill.note}`;
             }));
         }
+        this.equipment.forEach((part,i)=>{
+            farmIcon(part.node,PART_ICONS[i],-56,0);
+            this.frames.push(qualityFrame(part.node,-56,0));
+            farmIcon(this.abilities[i].node,SKILL_ICONS[i],-64,0);
+            this.abilities[i].label.node.setPosition(8,0);
+        });
         this.checks=[...this.equipment,...this.abilities].map(b=>this.check(b.node));
         text(book,'技能' ,-232,-48,F.section,C.gold);
         this.skillHint=text(book,'',160,-48,F.note,C.sub);
@@ -231,15 +239,16 @@ export class ArenaView {
                 this.progress.string=`训练 ${inv.training}/40 · ${next ? '下只参赛鸡需 '+next+' 点' : '名册已集齐'}`;
                 const slot=this.slot,grade=inv.parts[slot].grade;
                 const bonus=(base:number)=>Math.round(base*[0,10,17,28][grade]/10);
-                this.partInfo.string=[`力量 +${bonus(1)} · 斗志 +${bonus(3)}`,`力量 +${bonus(4)}`,`耐力 +${bonus(5)}`,`速度 +${bonus(3)}`][slot];
+                this.partInfo.string=['','普通','精良','传说'][grade]+' · '+[`力量 +${bonus(1)} · 斗志 +${bonus(3)}`,`力量 +${bonus(4)}`,`耐力 +${bonus(5)}`,`速度 +${bonus(3)}`][slot];
                 this.partAction.updateText(pick.parts[slot]?'卸下':'穿上');
                 this.partAction.updateBg(pick.parts[slot]?green:rust);
                 this.skillHint.string=`已选 ${pick.skills.length}/2 · 点击切换技能`;
                 this.equipment.forEach((v,i)=>{
-                    v.updateText('冠爪甲靴'[i]+' · '+['','普通','精良','传说'][inv.parts[i].grade]);
+                    v.updateText(['头冠','利爪','胸甲','战靴'][i]);
+                    this.frames[i](inv.parts[i].grade);
                     v.updateBg(i===slot?green:blue);
                     const skill=this.abilities[i],owned=inv.skills.includes(i),on=pick.skills.includes(i);
-                    skill.updateText(SKILLS[i].name+(owned?'':` · ${i===2?2:10}点`));
+                    skill.updateText(SKILLS[i].name+(owned?'':` ${i===2?2:10}点`));
                     this.checks[i].active=!!pick.parts[i];
                     this.checks[i+4].active=on;
                     skill.updateBg(!owned?blue:green);

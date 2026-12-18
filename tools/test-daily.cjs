@@ -112,7 +112,7 @@ function panelLifecycle(){
         }
     }
     class Graphics {
-        clear(){} fill(){} stroke(){} rect(){} roundRect(){} circle(){} moveTo(){} lineTo(){} close(){}
+        clear(){} fill(){} stroke(){} rect(){} roundRect(){} ellipse(){} circle(){} moveTo(){} lineTo(){} close(){}
     }
     class UITransform {setContentSize(){} setAnchorPoint(){}}
     Object.assign(load('cc'),{Node,Graphics,UITransform,Layers:{Enum:{}},Label:class{},BlockInputEvents:class{},

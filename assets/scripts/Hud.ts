@@ -1,3 +1,4 @@
+import { farmIcon } from './FarmIcons';
 import { CoinView } from './CoinView';
 import { captain, ORDERS } from './FarmLife';
 /**
@@ -93,7 +94,8 @@ export class Hud {
         advance.label.node.setPosition(0, 12);
         gameLabel(advance.node, '提前 +10G', F.note, C.sub).node.setPosition(0, -12);
         this.rallyBtn = gameButton(this.root, 'RallyBtn', 152, '鼓舞', 'primary', callbacks?.onRally, paintSign, true);
-        this.rallyBtn.label.node.setPosition(0, 12);
+        this.rallyBtn.label.node.setPosition(16, 12);
+        farmIcon(this.rallyBtn.node,'rally',-48,12);
         this.rallyHint = gameLabel(this.rallyBtn.node, '', F.note, C.sub);
         this.rallyHint.node.setPosition(0, -12);
         this.restartBtnNode = gameButton(this.root, 'RestartBtn', 152, '重建鸡舍', 'primary',
@@ -203,7 +205,7 @@ export class Hud {
                 this.rallyBtn.updateBg(color);
                 this.rallyColor = color;
             }
-            this.rallyBtn.updateText(buff > 0 ? '鼓舞 ' + Math.ceil(buff) + 's' : buff === 0 ? '鼓舞已用' : '鼓舞 ×1');
+            this.rallyBtn.updateText(buff > 0 ? '鼓舞 ' + Math.ceil(buff) + 's' : buff === 0 ? '鼓舞已用' : '鼓舞');
             const leader=captain(sim);
             this.rallyHint.string = buff > 0 ? '全员伤害 +50%' : buff === 0 ? '下波恢复'
                 : leader && !sim.book.ordered ? leader.dazed ? '队长眩晕中' : '+50% · '+ORDERS[leader.type][1] : '伤害 +50% · 5秒';
