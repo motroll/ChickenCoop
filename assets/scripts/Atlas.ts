@@ -61,15 +61,20 @@ export function village(me: PlayerPhoto, seed = 20261218): Plot[] {
     SPOTS.forEach(([u, v], i) => {
         const skin = rnd() < .34 ? 1 + Math.floor(rnd() * 3) : 0;
         const tier = 1 + Math.floor(rnd() * 3);
-        const best = Math.floor(rnd() * 6);
+        // Same five-bout scoring as the player. Leave an attainable path to the crown.
+        const wins = i===0?4:1+Math.floor(rnd()*4);
+        const best = i===0?4:Math.max(Math.ceil(wins/(6-wins)),1+Math.floor(rnd()*wins));
         plots.push({
             id: i + 1, name: NAMES[i], x: toX(u), y: toY(v), skin, tier, best,
-            score: 40 + Math.floor(rnd() * 140) + best * 8, mine: false,
+            score: scoreOf(wins,best), mine: false,
         });
     });
     return plots;
 }
 
+export function tournament(book:{cycle:number;wins:number;streak:number;peak?:number},skin=0,tier=1){
+    return village({name:'我的庄园',skin,tier,wins:book.wins,best:book.peak??book.streak},book.cycle);
+}
 export const scoreOf = (wins: number, best: number) => 30 + wins * 12 + best * 14;
 
 /** 榜单：分数高的在前，同分按 id 稳定排序。 */

@@ -8,11 +8,11 @@ function player(key,reload=false){
     return {s,c:new VillageClient(s,save)};
 }
 function route(y,out,back,span=300){
-    const r=new Sneak(y.id,y.revision,y.trap,y.watch);
+    const r=new Sneak(y.id,y.revision,y.trap,y.watch,!!y.aid);
     for(const [x,h] of [[-span,out],[span,out],[455,0],[span,back],[-span,back],[-478,0]]){
         while(!r.end&&Math.hypot(r.x-x,r.y-h)>6)r.toward(x,h);
     }
-    assert.equal(replay(y.id,y.revision,y.trap,r.trail,y.watch),r.end);
+    assert.equal(replay(y.id,y.revision,y.trap,r.trail,y.watch,!!y.aid),r.end);
     return r;
 }
 function winning(y){
@@ -22,23 +22,34 @@ function winning(y){
     }
     assert.fail(`No viable path: ${JSON.stringify(y)}`);
 }
-for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++)for(const trap of [false,true]){
-    const y={id:'bot0',revision,trap,watch};winning(y);
+for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++)for(const trap of [false,true])for(const aid of [false,true]){
+    const y={id:'bot0',revision,trap,watch,aid};winning(y);
     if(trap&&!watch)assert.equal(route(y,0,0).end,'alarm');
 }
 let stopped=0;
-for(const trap of [true,false])for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++){
-    const path=exampleTrail('home',revision,trap,watch);
-    assert.equal(replay('home',revision,trap,path,watch),'escape');
-    const plan=counterPlan('home',revision,trap,path,watch);
+for(const assisted of [false,true])for(const trap of [true,false])for(let watch=0;watch<6;watch++)for(let revision=0;revision<96;revision++){
+    const path=exampleTrail('home',revision,trap,watch,assisted);
+    assert.equal(replay('home',revision,trap,path,watch,assisted),'escape');
+    const plan=counterPlan('home',revision,trap,path,watch,assisted);
     if(plan!==undefined){
-        assert.notEqual(plan,watch);const run=new Sneak('home',revision,trap,plan);
+        assert.notEqual(plan,watch);const run=new Sneak('home',revision,trap,plan,assisted);
         for(const c of path)run.step(c.charCodeAt(0)-97);
         assert.equal(run.end,'alarm');stopped++;
     }
 }
 assert.ok(stopped>0);
 async function practice(){
+    const local=player('help'),home=local.c.mine,friend=local.c.neighbors[0];
+    const before=JSON.stringify(local.s.album);
+    const failed=new VillageClient(local.s,{flush:()=>false});
+    assert.match(await failed.play('aid',friend),/撤回/);assert.equal(JSON.stringify(local.s.album),before);
+    await local.c.play('like',friend);await local.c.play('aid',friend);
+    const saved=player('help',true);
+    assert.equal(saved.c.mine.rice,42);assert.ok(saved.c.mine.aid);assert.equal(saved.s.album.used,0);
+    assert.equal(saved.c.neighbors[0].aid.from,home.id);
+    assert.match(saved.c.why('steal',saved.c.neighbors[0]),/守夜/);
+    assert.match(saved.c.why('like',saved.c.neighbors[0]),/已经点过/);
+    await saved.c.play('like',saved.c.neighbors[2]);assert.equal(saved.c.mine.rice,42);
     const trial=player('trial-only');trial.s.album.bag.steal=0;
     const bot=trial.c.neighbors[0];assert.equal(trial.c.beginSneak(bot),'');
     assert.match(await trial.c.finishSneak(winning(bot)),/得手/);
@@ -57,7 +68,7 @@ async function practice(){
     assert.equal(restored.c.mine.rice,6);assert.equal(restored.s.album.bag.steal,1);
     assert.ok(!restored.c.neighbors[1].trap);assert.ok(restored.c.beginSneak(restored.c.neighbors[2]));
     assert.equal(s.album.bag.steal,3);
-    console.log('Sneak: routes in 1152 patrol setups, reload forfeiture, timeout, trap, rice gate passed.');
+    console.log('Sneak: routes in 2304 patrol setups, reload forfeiture, timeout, trap, rice gate passed.');
 }
 async function live(url){
     let loseReply=false;
@@ -105,6 +116,30 @@ async function live(url){
     assert.match(await owner.c.connect(),/反击/);assert.equal(owner.c.pursuit.length,0);
     assert.equal(owner.s.album.bag.steal,3);assert.deepEqual(owner.c.mine.incidents,[incident]);
     assert.match(await owner.c.play('revenge',thief),/脚印已失效/);
+    const host=player('host'),helper=player('helper'),intruder=player('intruder'),runner=player('runner');
+    for(const who of [host,helper,intruder,runner])await who.c.connect();
+    const unguarded=target(intruder.c,host);assert.equal(intruder.c.beginSneak(unguarded),'');
+    await helper.c.play('like',target(helper.c,host));assert.equal(target(helper.c,host).revision,unguarded.revision);
+    loseReply=true;assert.match(await helper.c.play('aid',target(helper.c,host)),/待确认/);
+    const resend=player('helper',true);assert.equal(resend.s.album.pending.action,'aid');
+    assert.match(await resend.c.connect(),/支援/);assert.equal(resend.c.mine.harvest,3);
+    assert.equal(resend.s.album.used,0);assert.match(resend.c.why('steal',target(resend.c,host)),/守夜/);
+    assert.match(await intruder.c.finishSneak(winning(unguarded)),/重新确认/);assert.equal(intruder.s.album.bag.steal,3);
+    const guarded=target(intruder.c,host);assert.equal(guarded.aid.from,resend.c.mine.id);assert.equal(guarded.likes,1);
+    assert.equal(intruder.c.beginSneak(guarded),'');
+    const failed=route(guarded,0,0);assert.equal(failed.end,'alarm');
+    assert.match(await intruder.c.finishSneak(failed.trail),/触发警报/);
+    await resend.c.connect();assert.match(resend.c.mine.logs[0],/驻防捷报/);
+    await runner.c.connect();const current=target(runner.c,host);assert.equal(current.stops,1);
+    assert.equal(runner.c.beginSneak(current),'');assert.match(await runner.c.finishSneak(winning(current)),/得手/);
+    await host.c.connect();const event=host.c.mine.incidents[0];assert.deepEqual(event.aid,guarded.aid);
+    assert.equal(replay(host.c.mine.id,event.revision,event.trap,event.trail,event.watch,!!event.aid),'escape');
+    for(const who of [owner,d]){await who.c.connect();await who.c.play('like',target(who.c,host));}
+    await runner.c.connect();loseReply=true;assert.match(await runner.c.play('like',target(runner.c,host)),/待确认/);
+    const rejoin=player('runner',true);await rejoin.c.connect();await rejoin.c.connect();
+    assert.equal(rejoin.c.mine.rice,42);assert.equal(rejoin.c.mine.heists,1);assert.equal(target(rejoin.c,host).likes,4);
+    await resend.c.connect();assert.equal(resend.c.mine.rice,42);assert.equal(target(resend.c,host).revision,event.revision+1);
+    console.log('Live village: assistance, snapshots, receipts, stale route and festival payout passed.');
     console.log('Live sneak: stale yard, incomplete trail, lost reply, single spend, footprints and alarm logs passed.');
 }
 practice().then(()=>process.argv[3]&&live(process.argv[3])).catch(e=>{console.error(e);process.exitCode=1;});

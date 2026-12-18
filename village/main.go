@@ -37,20 +37,21 @@ type request struct {
 	Page     int       `json:"page"`
 }
 type response struct {
-	ServerTime   int64      `json:"serverTime"`
-	SneakVersion int        `json:"sneakVersion"`
-	Atlas        []Neighbor `json:"atlas"`
-	Pursuit      []Neighbor `json:"pursuit"`
-	Weekly       Weekly     `json:"weekly"`
-	Ranking      []Standing `json:"ranking,omitempty"`
-	Progress     *Progress  `json:"progress,omitempty"`
-	Token        string     `json:"token"`
-	Seq          int        `json:"seq"`
-	Mine         Yard       `json:"mine"`
-	Neighbors    []Neighbor `json:"neighbors"`
-	Page         int        `json:"page"`
-	Pages        int        `json:"pages"`
-	Result       *Result    `json:"result"`
+	SocialVersion int        `json:"socialVersion"`
+	ServerTime    int64      `json:"serverTime"`
+	SneakVersion  int        `json:"sneakVersion"`
+	Atlas         []Neighbor `json:"atlas"`
+	Pursuit       []Neighbor `json:"pursuit"`
+	Weekly        Weekly     `json:"weekly"`
+	Ranking       []Standing `json:"ranking,omitempty"`
+	Progress      *Progress  `json:"progress,omitempty"`
+	Token         string     `json:"token"`
+	Seq           int        `json:"seq"`
+	Mine          Yard       `json:"mine"`
+	Neighbors     []Neighbor `json:"neighbors"`
+	Page          int        `json:"page"`
+	Pages         int        `json:"pages"`
+	Result        *Result    `json:"result"`
 }
 
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
@@ -234,7 +235,17 @@ func (s *server) handle(req request) (any, error) {
 			if m.Action == "raid" {
 				outcome = user.strike(data, *m, day)
 			} else {
-				outcome = user.resolve(*m, farms[*m.Target], s.roll, now)
+				target := farms[*m.Target]
+				stopped := 0
+				if target != nil {
+					stopped = target.Stops
+				}
+				outcome = user.resolve(*m, target, s.roll, now)
+				if outcome.OK && target != nil && target.Stops > stopped && target.Aid != nil {
+					if helper := farms[target.Aid.From]; helper != nil {
+						helper.note("驻防捷报 · " + target.Name + " 守住了 " + user.Farm.Name + " 的潜入")
+					}
+				}
 			}
 			user.Last = &Receipt{stamp, outcome}
 			user.Seq = m.Seq
@@ -243,6 +254,7 @@ func (s *server) handle(req request) (any, error) {
 		result = &user.Last.Result
 	}
 	if dirty {
+		payFestival(farms)
 		if err := s.commit(data); err != nil {
 			return nil, err
 		}
@@ -257,7 +269,7 @@ func (s *server) handle(req request) (any, error) {
 	sort.Slice(others, func(i, j int) bool { return others[i].ID < others[j].ID })
 	pages := max(1, (len(others)+2)/3)
 	page := max(0, req.Page) % pages
-	reply := response{ServerTime: now, SneakVersion: 2, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
+	reply := response{SocialVersion: 1, ServerTime: now, SneakVersion: 3, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
 	if req.Postcard != nil {
 		reply.Ranking = standings(data, day)
 	}

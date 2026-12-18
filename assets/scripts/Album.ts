@@ -1,5 +1,5 @@
 import { watchPlan } from './Manor';
-import { dayKey, Move, newDay, resolveMove, yard, Yard } from './Village';
+import { dayKey, Move, newDay, resolveMove, yard, Yard, Watchmate } from './Village';
 
 export const CARDS = {
     steal: { name: '偷鸡卡', tag: '邻里', weight: 21, color: '#974735', tip: '15 秒潜入 · 失手赔米' },
@@ -75,11 +75,16 @@ export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = 
     return events.join('  ');
 }
 const count = (v: number) => Number.isSafeInteger(v) && v >= 0;
+function validAid(a?:Watchmate){
+    return a===undefined || (!!a && typeof a.from==='string' && count(a.kind) && a.kind<8 && count(a.level) && a.level>=1 && a.level<=5);
+}
 function validYard(y: Yard) {
     return y && typeof y.name === 'string' && typeof y.id === 'string' && typeof y.trap === 'boolean'
+        && validAid(y.aid) && [y.likes,y.stops,y.heists,y.harvest].every(v=>v===undefined||count(v))
+        && (y.festivalPaid===undefined||typeof y.festivalPaid==='boolean')
         && [y.hens, y.rice, y.losses, y.revision, y.day].every(count) && y.hens >= 1
         && (y.incidents===undefined || (Array.isArray(y.incidents) && y.incidents.length<=2 && y.incidents.every(e=>
-            e && typeof e.thief==='string' && count(e.at) && count(e.revision) && typeof e.trap==='boolean' && count(e.watch) && e.watch<6
+            e && validAid(e.aid) && typeof e.thief==='string' && count(e.at) && count(e.revision) && typeof e.trap==='boolean' && count(e.watch) && e.watch<6
             && (e.trail===undefined || (typeof e.trail==='string' && /^[a-q]{1,300}$/.test(e.trail))))))
         && (y.tracks === undefined || (Array.isArray(y.tracks) && y.tracks.length <= 2 && y.tracks.every(id => typeof id === 'string')))
         && [y.logs, y.visited].every(rows => Array.isArray(rows) && rows.every(k => typeof k === 'string'));
@@ -95,5 +100,5 @@ export function validAlbum(a: Album): boolean {
             && (a.pending.hot===undefined || (a.pending.hot===true && a.pending.action==='revenge'))
             && (a.pending.trail===undefined || (a.pending.action==='steal' && typeof a.pending.trail==='string'
                 && /^(?:!|[a-q]{1,300})$/.test(a.pending.trail)))
-            && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid'].includes(a.pending.action) && typeof a.pending.target === 'string'));
+            && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid', 'like', 'aid'].includes(a.pending.action) && typeof a.pending.target === 'string'));
 }

@@ -69,7 +69,8 @@ func replaySneak(y *Yard, trail string) string {
 		t := phase + i + 1
 		depth := 226 - side*h
 		offset := x*452 - swing(t+8, 56)*4*depth
-		if inside(x-guardX, h-swing(t, 48)*3, radius) || inside(x-dogX, h-swing(t+21, 36)*4, nose) || max(offset, -offset) <= spread*depth {
+		assisted := y.Aid != nil && inside(x-108, h-swing(t+13, 40)*3, 56)
+		if assisted || inside(x-guardX, h-swing(t, 48)*3, radius) || inside(x-dogX, h-swing(t+21, 36)*4, nose) || max(offset, -offset) <= spread*depth {
 			alert += gain
 		} else {
 			alert = max(0, alert-3)

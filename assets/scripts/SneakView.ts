@@ -34,7 +34,7 @@ function sign(g:Graphics,x:number,y:number,w:number,h:number){
 
 export class SneakView {
     private root:Node;
-    private photo:Sprite;private guard:Sprite;private dog:Sprite;private house:Sprite;
+    private photo:Sprite;private guard:Sprite;private ally:Sprite;private dog:Sprite;private house:Sprite;
     private lamp:Sprite;
     private film?:{trail:string;hint:string;paused:boolean;marks:{x:number;y:number;back:boolean}[]};
     private drill?: (won:boolean)=>string;
@@ -57,7 +57,7 @@ export class SneakView {
             const sp=art.sprite(n,key,size);art.show(sp,'yard/'+key);sp.node.setPosition(x,y);return sp;
         };
         this.lamp=icon('board_icon_lantern',70,0,241);
-        this.guard=art.sprite(n,'Patrol',88);this.dog=icon('wolf',91);
+        this.ally=art.sprite(n,'Ally',75);this.guard=art.sprite(n,'Patrol',88);this.dog=icon('wolf',91);
         const collar=uiNode('WatchdogCollar',this.dog.node).addComponent(Graphics);
         collar.strokeColor=hexColor('#cb3526');collar.lineWidth=5;collar.moveTo(7,8);collar.lineTo(17,-5);collar.stroke();
         disc(collar,17,-6,4,gold,1);
@@ -108,7 +108,7 @@ export class SneakView {
     private meter:Graphics;
     private restartFilm(){
         const y=this.plot.yard;
-        this.run=new Sneak(y.id,y.revision,y.trap,y.watch);
+        this.run=new Sneak(y.id,y.revision,y.trap,y.watch,!!y.aid);
         this.start=Date.now();this.previous=-1;this.done=false;this.facing=1;
         this.film!.paused=false;this.film!.marks=[];this.update();
     }
@@ -119,7 +119,9 @@ export class SneakView {
         const {yard,preview:p}=plot;
         this.start=this.finger=undefined;this.facing=1;this.previous=-1;
         this.settling=this.done=false;this.aim={x:GATE,y:0};
-        this.run=new Sneak(yard.id,yard.revision,yard.trap,yard.watch);
+        this.run=new Sneak(yard.id,yard.revision,yard.trap,yard.watch,!!yard.aid);
+        this.ally.node.active=!!yard.aid;
+        if(yard.aid)this.art.show(this.ally,guardFrame(GUARD_KEYS[yard.aid.kind],yard.aid.level));
         this.lamp.node.setPosition(0,234*this.run.lampSide);
         this.art.show(this.photo,'weather/'+(p?.chapter?'chapter_'+p.chapter:'sunny'));
         this.art.show(this.house,skinKey(p?.skin||0,coopTier(plot.level)));
@@ -130,7 +132,7 @@ export class SneakView {
         box(g,-640,-360,1280,720,'#081636',0,.64);
         g.lineWidth=2;g.strokeColor=rgba('#abddd8',.4);g.roundRect(-549,-237,1098,474,36);g.stroke();
         for(const x of [this.run.guardX,this.run.dogX])for(let y=-144;y<=144;y+=18)disc(g,x,y,2.5,'#ffd4a2',.64);
-        this.title.string=`${yard.name}  ·  ${yard.trap?'加强戒备':this.drill?'免费演练':'夜间巡逻'}`;
+        this.title.string=`${yard.name}  ·  ${yard.aid?'援卫巡逻':yard.trap?'加强戒备':this.drill?'免费演练':'夜间巡逻'}`;
         this.back.updateText('免费返回');this.back.node.active=true;
         if(!this.meter)this.meter=uiNode('Suspicion',this.root).addComponent(Graphics);
         if(film){this.title.string=film.title;this.back.updateText('返回现场');this.start=Date.now();}
@@ -177,9 +179,9 @@ export class SneakView {
         this.timer.string=seconds.toFixed(1)+'s';this.timer.color=hexColor(seconds<=4?'#ff8767':gold);
         this.goal.string=r.carrying?'②  带鸡返回左侧出口':'①  去右侧鸡窝抱鸡';
         this.alert.string=`警戒  ${r.alert}%`;
-        this.hint.string=waiting?`${watchLabel(r.plan)}   |   点地面出发，避开红圈和灯光   |   `+
+        this.hint.string=waiting?`${watchLabel(r.plan)}   |   点地面出发，避开警戒圈和灯光   |   `+
             (this.drill?'不耗卡，不赔米':`耗 1 张卡，失手或撤退赔 ${odds(r.guarded).cost} 米`)
-            :r.exposed?'快离开警戒区！警戒满格就会被抓':r.carrying?'抱到了！躲开巡逻和灯光，回到绿色出口':'绕过红圈和灯光，靠近母鸡自动抱起 · 停在安全区可降低警戒';
+            :r.exposed?'快离开警戒区！警戒满格就会被抓':r.carrying?'抱到了！躲开巡逻和灯光，回到绿色出口':'绕过警戒圈和灯光，靠近母鸡自动抱起 · 停在安全区可降低警戒';
         this.hint.color=hexColor(r.exposed?'#ff9975':cream);
         if(film){
             this.done=!!r.end;
@@ -210,6 +212,10 @@ export class SneakView {
         }
         for(const [x,y,size] of [[r.guardX,p.guard,p.radius],[r.dogX,p.dog,p.nose]]){
             disc(g,x,y,size,'#ff5634',.28);disc(g,x,y,size,'#ff8a6d',.96,3);
+        }
+        if(r.assisted){
+            disc(g,108,p.ally,56,'#ff8b12',.34);disc(g,108,p.ally,56,'#ffbf59',1,3);
+            this.ally.node.setPosition(108,p.ally);this.ally.node.angle=4*Math.sin(t*11);
         }
         for(const a of [1,.76,.42]){
             g.moveTo(0,r.lampSide*226);g.lineTo(p.beam-p.spread*a,-226*r.lampSide);g.lineTo(p.beam+p.spread*a,-226*r.lampSide);g.close();

@@ -36,6 +36,9 @@ export interface CockBook {
     wins: number;
     streak: number;
     best: number;
+    peak?:number; // 本轮最长连胜，历史纪录不参与本轮排名
+    faced?:number[];
+    pendingStreak?:number;
     last: number;   // 0 未打，1 最近一场胜，2 最近一场负
 }
 const int = (n: unknown) => Number.isSafeInteger(n);
@@ -44,7 +47,11 @@ export function validBook(b: Partial<CockBook> | null): b is CockBook {
     return !!b && int(b.cycle) && [b.plays, b.wins, b.streak, b.best, b.last].every(int)
         && (b.plays as number) >= 0 && (b.plays as number) <= COCK_PLAYS
         && (b.wins as number) >= 0 && (b.wins as number) <= (b.plays as number)
-        && (b.streak as number) >= 0 && (b.best as number) >= (b.streak as number)
+        && (b.pendingStreak===undefined || (int(b.pendingStreak)&&b.pendingStreak>=0&&b.pendingStreak<=b.wins!))
+        && (b.peak===undefined || (int(b.peak)&&b.peak>=b.streak!&&b.peak<=b.wins!))
+        && (b.faced===undefined || (Array.isArray(b.faced)&&b.faced.length<=b.plays!&&new Set(b.faced).size===b.faced.length
+            && b.faced.every(id=>int(id)&&id>=1&&id<=12)))
+        && (b.streak as number)<=b.wins! && (b.streak as number) >= 0 && (b.best as number) >= (b.streak as number)
         && (b.last as number) >= 0 && (b.last as number) <= 2;
 }
 export function emptyBook(now = Date.now()): CockBook {
@@ -53,7 +60,7 @@ export function emptyBook(now = Date.now()): CockBook {
 /** 跨周期自动重置：场次、连胜清空，历史最高连胜保留。 */
 export function rollBook(b: CockBook, now = Date.now()): CockBook {
     const cycle = cycleStart(now);
-    return b.cycle === cycle ? b : { ...b, cycle, plays: 0, wins: 0, streak: 0, last: 0 };
+    return b.cycle >= cycle ? b : { ...emptyBook(now),best:b.best };
 }
 export function loadBook(now = Date.now()): CockBook {
     try {
@@ -65,13 +72,33 @@ export function loadBook(now = Date.now()): CockBook {
     } catch { /* 坏档按新档处理，不阻断玩法 */ }
     return emptyBook(now);
 }
-export function saveBook(b: CockBook): void {
-    try { sys.localStorage.setItem(COCK_KEY, JSON.stringify(b)); } catch { /* 本机不可写时只影响续玩 */ }
+export function saveBook(b: CockBook): boolean {
+    try { sys.localStorage.setItem(COCK_KEY, JSON.stringify(b));return true; } catch { return false; }
 }
 export function clearBook(): void {
     try { sys.localStorage.removeItem(COCK_KEY); } catch { /* 同上 */ }
 }
 
+// Reserve before the first exchange. Closing the process counts as a forfeit, never a free reroll.
+export function reserveBout(book:CockBook,id:number,now=Date.now()):CockBook|undefined {
+    if(!isOpenDay(now)||book.cycle!==cycleStart(now)||book.plays>=COCK_PLAYS||book.faced?.includes(id))return;
+    const latest=loadBook(now);
+    if(latest.cycle!==book.cycle||latest.plays!==book.plays||latest.wins!==book.wins||latest.streak!==book.streak)return;
+    const next={...book,pendingStreak:book.streak,peak:book.peak??book.streak,plays:book.plays+1,streak:0,last:2,faced:[...(book.faced||[]),id]};
+    if(validBook(next)&&saveBook(next))return next;
+}
+export function settleBout(reserved:CockBook,win:boolean){
+    const current=loadBook((reserved.cycle+1)*DAY);
+    if(current.pendingStreak===undefined||current.cycle!==reserved.cycle||current.plays!==reserved.plays
+        ||current.faced?.slice(-1)[0]!==reserved.faced?.slice(-1)[0])return;
+    const next={...current};delete next.pendingStreak;
+    if(win){
+        next.wins++;next.last=1;next.streak=current.pendingStreak+1;
+        next.peak=Math.max(next.peak||0,next.streak);next.best=Math.max(next.best,next.streak);
+    }
+    if(!validBook(next)||!saveBook(next))return;
+    return next;
+}
 export interface CockStats { power: number; speed: number; stamina: number; spirit: number }
 const RANK: Record<string, number> = { common: 0, gold: 1, rainbow: 2, diamond: 3 };
 
@@ -188,7 +215,7 @@ function strike(d: Duel, side: 0 | 1, rnd: () => number): void {
     d.lines.push({ side, text: `${me.name} ${rolled.crit ? '重啄' : '啄中'} ${dmg}`, kind: rolled.crit ? 'crit' : 'hit' });
     if (foe.hp <= 0) {
         d.over = side === 0 ? 1 : 2;
-        d.lines.push({ side, text: side === 0 ? `${foe.name} 落败` : `${me.name} 倒下了`, kind: 'end' });
+        d.lines.push({ side, text: `${foe.name} 落败`, kind: 'end' });
     }
 }
 
@@ -229,5 +256,13 @@ export function rival(level: number, plays: number, streak: number, seed = Math.
         power: jitter(base), speed: jitter(base * .82),
         stamina: jitter(base * .95), spirit: jitter(base * .7),
     });
+}
+export function challenger(name:string,id:number,score:number,level:number,book:CockBook): Fighter {
+    // Stable for a given opponent and bout; preview and fight use the same draw.
+    const seed=((book.cycle*131+id*701+book.plays*1433)%10007)/10007;
+    const foe=rival(level,book.plays,book.streak,seed);
+    const scale=.86+(score-30)/530;
+    for(const k of ['power','speed','stamina','spirit'] as const)foe.stats[k]=Math.round(foe.stats[k]*scale);
+    return fighter(name,foe.stats);
 }
 export const rewardGold = (wins: number) => 24 + wins * 8;

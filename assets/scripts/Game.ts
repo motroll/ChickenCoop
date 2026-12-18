@@ -169,6 +169,9 @@ export class Game extends Component {
             else if (key === 'atlas') this.album.openMap();
         };
         this.album.openArenaMap=()=>this.atlas?.openPanel();
+        this.atlas.challenge=id=>this.cockfight?.openPanel(id);
+        this.atlas.backToVillage=()=>this.album.openMap();
+        this.cockfight.openLeague=()=>this.atlas?.openPanel();
         this.manor=new ManorView(dialogs,this.sim,this.worldView,this.save);
         this.panels.openManor=()=>{
             if (this.growth.open || this.album.open || this.adventure.open || this.workshop.open || this.errand.open || this.cockfight?.open) return;
@@ -284,6 +287,7 @@ export class Game extends Component {
         this.growth.update(clampedDt);
         this.adventure?.update(clampedDt, this.panels.placing);
         this.cockfight?.update(clampedDt);
+        this.atlas?.update();
         this.worldView.selectedTowerId = this.panels.selectedTowerId;
         this.worldView.pendingGuard = this.panels.pendingGuard;
         this.worldView.movingGuard = this.panels.moving;

@@ -56,7 +56,12 @@ try {
     const speed=h.chickRate;const flower=h.chickens.find(c=>c.edition===1);delete flower.edition;
     assert.ok(Math.abs(speed/h.chickRate-1.1)<1e-6);
     const control=reload(h);delete control.chickens.find(c=>c.edition===2).edition;
-    for(const x of [h,control]){x.waveState='fighting';x.updateWave(.1);}
+    // Both simulations share one device. Give each the same prior-cycle inventory so
+    // a random feather from the first wave cannot pay only the first simulation +4G.
+    const kit=load('./CockKit'),prior=kit.emptyKit(start);prior.mats[0]=1;
+    for(const x of [h,control]){
+        kit.saveKit(prior);x.waveState='fighting';x.updateWave(.1);
+    }
     assert.equal(h.gold-control.gold,3);
     const replay=new Sim();replay.farm.level=5;replay.pass.birds=replay.pass.houses=1;
     now=start+84*day;refreshPass(replay);replay.pass.points=replay.pass.best=660;

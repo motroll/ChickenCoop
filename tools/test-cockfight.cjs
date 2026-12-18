@@ -204,4 +204,25 @@ for(const round of [2,3,6]){
 ok(C.might(C.rival(20, 4, 4, .5).stats) > C.might(C.rival(1, 0, 0, .5).stats), '高等级高连胜的对手应更强');
 ok(C.rewardGold(5) > C.rewardGold(1), '胜场越多奖励越高');
 
+// Tournament: a reload cannot erase a reserved loss, or replay an already paid fight.
+const A=load('./Atlas');
+storage.clear();
+let league=C.emptyBook(OPEN);
+ok(!C.reserveBout(league,1,CLOSED),'闭门日不能扣场次');
+const stale=league;
+for(let id=1;id<=5;id++){
+    const held=C.reserveBout(league,id,OPEN);
+    ok(held&&C.loadBook(OPEN).plays===id&&C.loadBook(OPEN).last===2,'中断应保留弃权');
+    ok(!C.reserveBout(stale,12,OPEN),'旧面板不能覆盖新战绩');
+    league=C.settleBout(held,true);
+    ok(league.wins===id&&league.peak===id,'连胜应计入本轮');
+    ok(!C.settleBout(held,true),'同一场不能重复领奖');
+    ok(!C.reserveBout(league,id,OPEN),'同一对手不能重复刷分');
+}
+ok(!C.reserveBout(league,6,OPEN),'每轮五场上限');
+ok(A.myRank(A.tournament(league))===1,'满胜必须可登顶');
+const fresh=C.loadBook(NEXT);
+ok(fresh.best===5&&A.tournament(fresh)[0].score===30,'新赛季不能继承历史分数');
+const defeat=C.reserveBout(fresh,1,NEXT);ok(!!C.settleBout(defeat,false)&&!C.settleBout(defeat,false),'负局奖励只结算一次');
+const guess=C.challenger('甲',3,124,8,fresh);assert.deepEqual(guess,C.challenger('甲',3,124,8,fresh));
 console.log(`test-cockfight: ${checks} checks passed`);

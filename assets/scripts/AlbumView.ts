@@ -398,12 +398,12 @@ export class AlbumView {
         const c=this.client, event=c.mine.incidents?.find(e=>e.thief===thief.id);
         if(!event||c.busy||this.sneak?.open)return;
         const {revision,trap,watch}=event,id=c.mine.id;
-        const trail=event.trail || (!c.online ? exampleTrail(id,revision,trap,watch) : undefined);
-        if(!trail || replay(id,revision,trap,trail,watch)!=='escape')return this.message('这次没有可用的路线记录');
-        const counter=counterPlan(id,revision,trap,trail,watch);
+        const trail=event.trail || (!c.online ? exampleTrail(id,revision,trap,watch,!!event.aid) : undefined);
+        if(!trail || replay(id,revision,trap,trail,watch,!!event.aid)!=='escape')return this.message('这次没有可用的路线记录');
+        const counter=counterPlan(id,revision,trap,trail,watch,!!event.aid);
         const hint=counter===undefined?'同一起点下，这条路线能绕过全部 6 种布防':`同一起点换防：${watchLabel(counter)} 可拦截这条路线`;
         // Reproduce the original patrol. Don't dress it with today's potentially different layout.
-        this.night.show({x:0,y:0,level:this.s.farm.level,yard:{...c.mine,revision,trap,watch}},undefined,
+        this.night.show({x:0,y:0,level:this.s.farm.level,yard:{...c.mine,revision,trap,watch,aid:event.aid}},undefined,
             {trail,hint,title:`${thief.name} · ${event.trail?'路线回放':'电脑推演'}`});
     }
     private practice(){
@@ -425,6 +425,9 @@ export class AlbumView {
         if (this.client.busy) return;
         const why = this.client.why(action, other);
         if (why) return this.message(why);
+        if(action==='like')return void this.sync(0,action,other);
+        if(action==='aid')return this.message(`支援${other!.name}到零点 · 每天限一家，期间不能偷这家鸡，主战护卫照常出战`,
+            '免费派出援卫',()=>void this.sync(0,action,other));
         const hot=action==='revenge' && !!other && this.client.fresh(other.id)>0;
         const risk = odds(!!other?.trap, action === 'revenge',hot);
         const trial = action === 'steal' && !!other && !this.s.album.bag.steal && !this.client.online && trialLeft(this.s.album) > 0;
@@ -453,7 +456,9 @@ export class AlbumView {
         this.message('正在同步鸡栏…');
         const result = await (action ? this.client.play(action, other,hot) : this.client.connect(page));
         if(this.alive && this.map.open) {
-            this.map.show();this.map.message(result);return;
+            this.map.show();
+            if(action==='like'&&other&&this.client.mine.visited.includes('like:'+other.id))this.map.celebrateLike();
+            this.map.message(result);return;
         }
         if (this.alive) { this.show(action === 'revenge' ? 2 : 1); this.message(this.client.online ? result + '\n真人鸡栏 · ' + this.client.mine.name + '    刷新可查看最新来访' : result); }
     }
@@ -484,7 +489,7 @@ export class AlbumView {
             this.message('每天玩满 10 分钟抽 2 张，至少 1 张偷鸡卡或逮贼卡。点卡片查看用法。\n之后每 2 分钟有 45% 概率得卡，连续 2 次落空后必得。北京时间零点刷新，卡片保留。');
         } else if (page === 1) {
             const rows = this.client.neighbors;
-            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : '未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}` + (!live && trialLeft(a) ? '   体验 ×1' : '');
+            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : me.aid?'援卫驻防':'未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}` + (!live && trialLeft(a) ? '   体验 ×1' : '');
             this.neighbors.forEach((panel, i) => {
                 const y = rows[i]; panel.active = !!y;
                 if (!y) return;
@@ -493,9 +498,9 @@ export class AlbumView {
                 const risk = odds(y.trap);
                 this.names[i].string = y.name;
                 this.bells[i].active = y.trap;
-                const state = y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `潜入 15 秒 · 失手赔 ${risk.cost} 米`;
+                const state = y.aid?.from===me.id?'我正在驻防':y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `潜入 15 秒 · 失手赔 ${risk.cost} 米`;
                 this.details[i].color = hexColor(y.trap ? '#942e1d' : '#543021');
-                this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : '未设防'}\n${state}`;
+                this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : y.aid?'援卫驻防':'未设防'}\n${state}`;
             });
             this.connection.updateText(a.pending ? '重连并确认结果' : live ? '刷新真人鸡栏' : '连接真人鸡栏');
             this.layoutActions(!!live && live.pages > 1);
@@ -526,10 +531,10 @@ export class AlbumView {
     }
     public update() {
         if(this.sneak?.open){this.sneak.update();return;}
-        if(this.open && this.client.expireTracks()) {
+        if(this.open && (this.client.refreshPractice() || this.client.expireTracks())) {
             if(this.map.open)this.map.show();
             else if(this.pages[2].active)this.show(2);
-            this.message('已过北京时间零点，昨日脚印已清除');
+            this.message(this.client.online?'已跨日，请同步全村':'新的一天 · 点赞、驻防和脚印已重置');
         }
         this.map.update();
         // 图鉴入口已经在农场抽屉里，左下角的旧木牌不再重复挂一块空板子。

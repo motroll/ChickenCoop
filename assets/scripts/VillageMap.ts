@@ -7,9 +7,9 @@ import { skinKey } from './HarvestPass';
 import { design, watchLabel } from './Manor';
 import { paintDecorLayer, paintPart } from './ManorArt';
 import type { Sim } from './Sim';
-import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
 import { clamp, hexColor, rgba } from './Utils';
-import { Neighbor, odds, Social } from './Village';
+import { FESTIVAL_GOAL, Neighbor, odds, Social } from './Village';
 import { mapState, nextPlot, opportunity, Plot, plots } from './VillageAtlas';
 import { GUARD_KEYS, VillageClient } from './VillageClient';
 
@@ -56,6 +56,22 @@ export class VillageMap {
     private caseNote:Label;
     private film:UIButton;
     private caseSecond=-1;
+    private like:UIButton;
+    private send:UIButton;
+    private help:Sprite;
+    private support:Label;
+    private heart:Sprite;
+    private likedAt=0;
+    private festival:UIButton;
+    private hall:Node;
+    private harvest:Label;
+    private prize:Label;
+    private meter:Graphics;
+    private podium:UIButton[][]=[];
+    private leaders:Plot[][]=[];
+    private totals:Label[]=[];
+    private vacancies:Label[]=[];
+    private stale=false;
     private hint:Label;
     private connect:UIButton;
     private zoomButton:UIButton;
@@ -106,6 +122,17 @@ export class VillageMap {
         this.detail=text(this.visit,'',468,76,16,'#ffdd94');
         for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,1-i*59,236,()=>this.choose(i),i===0?red:green,50));
         btn(this.visit,'Back','返回地图',468,-201,200,()=>{if(!c.busy)this.overview();},blue);
+        const ribbon=uiNode('NeighborRibbon',this.visit,826,74);ribbon.setPosition(-160,-204);
+        panel(ribbon.addComponent(Graphics),-413,-37,826,74,'#433226');
+        this.help=art.sprite(ribbon,'Sentinel',59);this.help.node.setPosition(-364,0);
+        this.support=text(ribbon,'',-194,0,16,gold);
+        const social=(action:'like'|'aid')=>{
+            const row=this.rows.find(p=>p.yard.id===this.selected);
+            if(row&&!c.busy&&!c.outdated&&row.yard.id!==c.mine.id)this.quote(action,row.yard);
+        };
+        this.like=btn(ribbon,'Like','点赞',47,0,175,()=>social('like'),'#a44346');
+        this.send=btn(ribbon,'Aid','派出援卫',266,0,244,()=>social('aid'),blue);
+        this.heart=art.sprite(this.visit,'LikeSpark',47);this.heart.node.active=false;art.show(this.heart,'yard/board_elite_heart');
         const file=this.caseFile=uiNode('Incident',this.visit,822,84);file.setPosition(-160,195);
         panel(file.addComponent(Graphics),-411,-42,822,84,'#3d3027');
         const badge=art.sprite(file,'MissingHen',64);badge.node.setPosition(-355,0);art.show(badge,'yard/card_steal');
@@ -124,6 +151,9 @@ export class VillageMap {
         btn(root,'Arena','擂台赛区',355,320,135,()=>{if(!c.busy)arena();},'#864a20');
         btn(root,'Exit','返回农场',532,320,161,()=>{if(!c.busy)close();},'#76452a');
         this.controls=uiNode('CompassBar',root);
+        this.festival=btn(this.controls,'Festival','丰收节',-485,239,246,()=>{
+            if(!c.busy)this.openFestival();
+        },'#905021',49);
         this.drill=btn(this.controls,'Drill','免费潜入 · 首胜奖',485,239,244,()=>{if(!c.busy)practice();},'#9a5027',49);
         btn(this.controls,'Home','我家',-548,-318,130,()=>this.center(this.rows[0]));
         const zoom=this.zoomButton=btn(this.controls,'Zoom','看全景',-402,-318,137,()=>{
@@ -138,6 +168,55 @@ export class VillageMap {
         this.confirm=btn(root,'Confirm','',466,-318,239,()=>{
             const go=this.action;if(!go||c.busy)return;this.action=undefined;this.confirm.node.active=false;go();
         },red,49);
+        this.buildFestival();
+    }
+    private buildFestival(){
+        const n=this.hall=uiNode('FestivalHall',this.root,1280,720);n.active=false;n.addComponent(BlockInputEvents);
+        const g=n.addComponent(Graphics);g.fillColor=rgba('#0b201c',.78);g.rect(-640,-360,1280,720);g.fill();
+        panel(g,-551,-301,1102,602);panel(g,-481,111,962,97,'#423021');
+        text(n,'村庄丰收节',0,254,32,gold);
+        for(const x of [-173,173]){
+            const badge=this.art.sprite(n,'Wheat',65);badge.node.setPosition(x,254);this.art.show(badge,'yard/board_route_season');
+        }
+        this.harvest=text(n,'',-246,177,19,gold);this.prize=text(n,'',210,158,17);
+        this.meter=uiNode('HarvestMeter',n).addComponent(Graphics);
+        for(let i=0;i<3;i++){
+            const x=(i-1)*337;
+            panel(g,x-154,-200,308,288,'#273d34');
+            const badge=this.art.sprite(n,'Category'+i,75);badge.node.setPosition(x-72,47);
+            this.art.show(badge,'yard/'+['card_steal','card_trap','board_elite_heart'][i]);
+            text(n,['神偷榜','守卫榜','人气榜'][i],x+32,49,23,gold);
+            this.podium[i]=[];
+            for(let j=0;j<3;j++)this.podium[i].push(btn(n,'Rank'+i+j,'',x,-17-j*55,268,()=>{
+                const p=this.leaders[i]?.[j];if(!p)return;
+                this.hall.active=false;this.center(p);this.enter(p);
+            },['#93501e','#425b63','#77412a'][j],46));
+            this.vacancies.push(text(n,'',x,-72,16,'#ced6ae'));
+            this.totals.push(text(n,'',x,-171,16,gold));
+        }
+        text(n,'每周一零点重置   ·   点庄园名去串门',-148,-249,17);
+        btn(n,'LeaveFestival','返回地图',349,-249,205,()=>{n.active=false;this.overview();});
+    }
+    private get points(){return this.rows.reduce((sum,p)=>sum+(p.yard.harvest||0),0);}
+    private openFestival(){
+        if(this.c.outdated)return this.message('已跨日，请先同步全村');
+        this.drag=undefined;this.hall.active=true;reveal(this.hall);
+        const me=this.c.mine,total=this.points,bar=this.meter;bar.clear();
+        this.harvest.string=`${this.c.online?'全村':'练习场'}进度  ${Math.min(total,FESTIVAL_GOAL)} / ${FESTIVAL_GOAL}    ·    我的贡献  ${me.harvest||0}`;
+        for(let i=0;i<FESTIVAL_GOAL;i++){
+            bar.fillColor=hexColor(i<total?'#ffce5d':'#816040');bar.roundRect(-436+i*64,134,59,15,6);bar.fill();
+        }
+        this.prize.string=(me.festivalPaid?'本周已到账  +12 米':total>=FESTIVAL_GOAL?'已达标 · 参与一次即得 12 米':'达标后，每位参与者获得 12 米')+'\n点赞、送米 +1   ·   驻防 +2';
+        (['heists','stops','likes'] as const).forEach((key,i)=>{
+            const list=this.leaders[i]=this.rows.filter(p=>p.yard[key]).sort((a,b)=>b.yard[key]!-a.yard[key]!||a.yard.id.localeCompare(b.yard.id));
+            const unit=['只','次','赞'][i],mine=me[key]||0;
+            this.podium[i].forEach((b,j)=>{
+                const p=list[j];b.node.active=!!p;
+                if(p)b.updateText(`${j+1}    ${p.yard.id===me.id?'我家':p.yard.name}    ${p.yard[key]} ${unit}`);
+            });
+            this.vacancies[i].string=list.length?'':['成功潜入后上榜','守住鸡栏后上榜','收获点赞后上榜'][i];
+            this.totals[i].string=`本周我${['偷到','拦下','收到'][i]} ${mine} ${unit}`+(mine?`   ·   第 ${list.findIndex(p=>p.yard.id===me.id)+1} 名`:'');
+        });
     }
     private point(e:EventTouch) {
         const p=e.getUILocation();return this.root.getComponent(UITransform)!.convertToNodeSpaceAR(new Vec3(p.x,p.y,0));
@@ -150,9 +229,12 @@ export class VillageMap {
     }
     show(reset=false) {
         this.root.active=true;this.drag=undefined;
+        this.hall.active=false;this.c.refreshPractice();this.stale=this.c.outdated;
         const prior=this.rows[0]?.yard.id;
         this.rows=plots(this.s,this.c);
         const me=this.c.mine;
+        this.festival.node.active=!this.c.online||this.c.online.socialVersion===1;
+        this.festival.updateText(this.stale?'跨日 · 待同步':this.points>=FESTIVAL_GOAL?'丰收节达成  ·  周榜':`丰收节 ${this.points}/${FESTIVAL_GOAL}  ·  周榜`);
         this.summary.string=`${this.c.online?'真人村庄':'电脑练习场'} · ${this.rows.length} 家    ${me.rice} 米`;
         this.connect.updateText(this.s.album.pending?'重连确认结果':this.c.online?'同步全村':'连接真人村庄');
         if(reset || prior!==me.id) {
@@ -165,13 +247,13 @@ export class VillageMap {
         if(!reset && prior===me.id && current && this.visit.active)this.enter(current);
         else this.overview();
     }
-    hide(){this.action=undefined;this.drag=undefined;this.root.active=false;}
+    hide(){this.hall.active=false;this.action=undefined;this.drag=undefined;this.root.active=false;}
     message(value:string,button='',fn?:()=>void) {
         this.action=fn;this.confirm.node.active=!!fn;this.confirm.updateText(button);
         this.hint.node.active=true;this.hint.node.setPosition(fn?-145:0,-317);
         this.hint.string=value;this.controls.active=false;
         if(!this.visit.active&&!fn) {
-            this.controls.active=true;this.hint.node.setPosition(0,248);
+            this.controls.active=true;this.hint.node.setPosition(0,214);
             this.noticeUntil=Date.now()+3800;
         }
     }
@@ -237,7 +319,13 @@ export class VillageMap {
             }
             panel(g,-94,-94,188,60,own?'#20654c':v.trap?'#783e2a':'#44352a');
             pin.name.string=(this.s.album.friends.includes(v.id)?'★ ':'')+v.name+(own&&this.c.online?' · 我家':'');
-            pin.state.string=`${v.hens} 只鸡  ·  ${own?(v.trap?'已设防':'未设防'):mapState(this.c,v)}`;
+            const status=own?(v.trap?'已设防':'未设防'):mapState(this.c,v);
+            pin.state.string=`${v.hens} 只鸡  ·  ${this.stale?'待同步':v.aid&&status==='未设防'?'援卫驻防':status}`;
+            if(v.aid&&!this.stale){
+                g.fillColor=hexColor('#244962');g.circle(67,59,22);g.fill();
+                g.strokeColor=hexColor('#ffd578');g.lineWidth=3;g.circle(67,59,22);g.stroke();
+                g.fillColor=hexColor('#ffe19b');g.moveTo(56,68);g.lineTo(78,68);g.lineTo(76,53);g.lineTo(67,46);g.lineTo(58,53);g.close();g.fill();
+            }
             const item=p.preview?.decor?.find(id=>id&&design(id)>=4);
             if(item)paintPart(g,item,65,3,.54);
         }
@@ -246,10 +334,24 @@ export class VillageMap {
     private enter(p:Plot) {
         this.selected=p.yard.id;this.visit.active=true;this.terrain.active=false;
         const y=p.yard,own=y.id===this.c.mine.id,pic=p.preview,risk=odds(y.trap),bag=this.s.album.bag;
+        const sender=this.rows.find(p=>p.yard.id===y.aid?.from)?.yard;
+        const mine=this.c.mine,liked=mine.visited.includes('like:'+y.id),sent=mine.visited.includes('aid');
+        const available=!this.stale&&(!this.c.online||this.c.online.socialVersion===1);
+        this.help.node.parent!.active=available;
+        this.like.node.active=this.send.node.active=!own;
+        this.like.updateText(`${liked?'已赞':'点赞'}  ·  ${y.likes||0}`);this.like.updateBg(liked?'#645342':'#a44346');
+        this.send.updateText(y.aid?.from===mine.id?'我正在驻防':y.aid?'已有援卫':sent?'今日已派出':'派援卫  ·  免费');
+        this.send.updateBg(y.aid||sent?'#645342':blue);
+        this.art.show(this.help,y.aid?guardFrame(GUARD_KEYS[y.aid.kind],y.aid.level):'yard/card_trap');
+        this.support.node.setPosition(own?0:-194,0);
+        this.support.string=(y.aid?`${sender?.id===mine.id?'我家':sender?.name||'邻居'}援卫 Lv.${y.aid.level} · 守到零点`:'暂无援卫  ·  可增派一名巡逻哨')+
+            (own?`     |     本周 ${y.likes||0} 赞   ·   守住 ${y.stops||0} 次`:'');
         this.title.string=own?'我的庄园':y.name;
         this.stats.string=pic?`农场 Lv.${p.level}  ·  ${pic.birds} 只鸡\n${pic.guards.length} 位护卫  ·  ${pic.decor?.filter(Boolean).length||0} 件布置`:'尚未同步庄园\n仅展示默认鸡舍';
-        this.detail.string=`邻里鸡栏  ${y.hens} 只  ·  ${y.trap?'已设防':'未设防'}\n`+
-            (own?`库存 ${this.c.mine.rice} 米`:y.hens<=1||y.losses>=2?'保护中 · 仍可拜访':this.c.mine.visited.includes(y.id)?'今日已偷过':`潜入 15 秒  ·  失手赔 ${risk.cost} 米`);
+        const helping=!this.stale&&y.aid?.from===mine.id;
+        const defense=this.stale?'待同步':y.aid?(y.trap?'双重设防':'援卫驻防'):y.trap?'已设防':'未设防';
+        this.detail.string=`邻里鸡栏  ${y.hens} 只  ·  ${defense}\n`+
+            (own?`库存 ${this.c.mine.rice} 米`:helping?'今天已支援，不能潜入':y.hens<=1||y.losses>=2?'保护中 · 仍可拜访':this.c.mine.visited.includes(y.id)?'今日已偷过':`潜入 15 秒  ·  失手赔 ${risk.cost} 米`);
         this.art.show(this.photo,'weather/'+(pic?.chapter?'chapter_'+pic.chapter:'sunny'));
         this.art.show(this.house,skinKey(pic?.skin||0,coopTier(p.level)));
         for(const sc of this.scenes){sc.node.active=!!pic?.scene;if(pic?.scene)this.art.show(sc,'yard/scenery_'+pic.scene);}
@@ -261,7 +363,8 @@ export class VillageMap {
             h.node.active=i<(pic?.birds||0);if(!h.node.active)return;
             this.art.show(h,i%3?'yard/hen_common':'yard/chick_common');
         });
-        this.choices[0].updateText(own?`布置逮贼卡  ×${bag.trap}`:`偷鸡  ·  ${bag.steal?'持卡 '+bag.steal:(!this.c.online&&trialLeft(this.s.album))?'体验 1 次':'无卡'}`);
+        this.choices[0].updateBg(helping?'#645342':red);
+        this.choices[0].updateText(helping?'驻防中 · 暂停潜入':own?`布置逮贼卡  ×${bag.trap}`:`偷鸡  ·  ${bag.steal?'持卡 '+bag.steal:(!this.c.online&&trialLeft(this.s.album))?'体验 1 次':'无卡'}`);
         this.choices[1].updateText(own?'接鸡回家':`拜访送米  ·  持卡 ${bag.gift}`);
         const revenge=!!this.c.mine.tracks?.includes(y.id);
         this.choices[2].node.active=!own && (revenge||!!this.c.online);
@@ -270,6 +373,7 @@ export class VillageMap {
             (!own&&!this.c.online&&!bag.steal&&trialLeft(this.s.album)?'   ·   体验卡可用 1 次':''));
         this.caseSecond=-1;this.lastFrame=-1;this.update();
     }
+    celebrateLike(){this.likedAt=Date.now();}
     private showIncident(){
         const y=this.rows.find(p=>p.yard.id===this.selected)?.yard;
         const e=this.c.mine.incidents?.find(row=>row.thief===this.selected);
@@ -279,7 +383,7 @@ export class VillageMap {
         const clock=(n:number)=>('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2);
         const time=clock(Math.floor((e.at+8*3600)%86400/60));
         const note=!active?'已追捕 · 结果见成长足迹':left?`趁热追捕 +15% · 剩 ${clock(left)}`:'普通反击 · 北京时间零点截止';
-        this.caseNote.string=`${time}  偷走 1 只鸡  ·  ${e.trap?'突破逮贼卡':'未设防'}\n${note}`;
+        this.caseNote.string=`${time}  偷走 1 只鸡  ·  ${e.trap?'突破逮贼卡':e.aid?'绕过援卫':'未设防'}\n${note}`;
         this.film.node.active=!!e.trail||!this.c.online;
         this.film.updateText(e.trail?'查看路线回放':'查看电脑推演');
         if(active)this.choices[2].updateText(`追捕 · 胜率 ${odds(y.trap,true,left>0).chance}%`);
@@ -300,6 +404,11 @@ export class VillageMap {
         if(!this.open)return;
         const frame=Math.floor(Date.now()/100);if(frame===this.lastFrame)return;
         this.lastFrame=frame;const t=frame/10;
+        if(!this.stale&&this.c.outdated&&!this.c.busy){this.show();this.message('已跨日，请同步全村');return;}
+        if(this.hall.active)return;
+        const pulse=(Date.now()-this.likedAt)/850;
+        this.heart.node.active=pulse>=0&&pulse<1;
+        if(this.heart.node.active){this.heart.node.setPosition(-113+12*Math.sin(pulse*6),-158+86*pulse);this.heart.node.setScale(1-pulse*.52,1-pulse*.52,1);}
         if(!this.visit.active) {
             if(Date.now()>this.noticeUntil)this.hint.node.active=false;
             this.pins.forEach((p,i)=>{if(p.root.active)p.hen.node.setPosition(-66+6*Math.sin(t+i),-8+Math.abs(3*Math.sin(t*3+i)));});return;

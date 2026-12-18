@@ -1,13 +1,13 @@
 import { HEROES, validLife } from './FarmLife';
 import { validProject } from './Estate';
 import { period, refreshPass } from './HarvestPass';
-import { CARDS, spend, trialLeft, useTrial } from './Album';
+import { CARDS, spend, trialLeft, useTrial, tickAlbum } from './Album';
 import { practiceLayout, watchPlan } from './Manor';
 import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
 import { Sim } from './Sim';
-import { dayKey, freshSeconds, Social, blocked, Move, Neighbor, neighbor, resolveMove, Yard, Result } from './Village';
+import { dayKey, freshSeconds, Social, blocked, Move, Neighbor, neighbor, payFestival, resolveMove, Yard, Result } from './Village';
 
 // 网页预览默认与游戏同主机；微信/正式服可在这里填写独立的 HTTPS 地址。
 const location = (globalThis as any).location;
@@ -27,6 +27,7 @@ export interface Weekly {
 }
 interface VillageReply {
     sneakVersion?:number;
+    socialVersion?:number;
     serverTime?:number;
     atlas?:Neighbor[];
     weekly?:Weekly;
@@ -70,6 +71,12 @@ export class VillageClient {
         if(this.online)this.online.pursuit=[];
         return true;
     }
+    get outdated(){return dayKey(this.villageNow)>this.mine.day;}
+    public refreshPractice(){
+        if(this.online||!this.outdated||this.running||this.busy)return false;
+        tickAlbum(this.sim.album,0,this.villageNow);
+        return true;
+    }
     public fresh(id:string) {
         if(this.online&&!this.online.serverTime)return 0;
         return freshSeconds(this.mine,id,Math.floor(this.villageNow/1000));
@@ -94,7 +101,7 @@ export class VillageClient {
     public beginSneak(other: Neighbor):string {
         const why=this.why('steal',other);
         if(why)return why;
-        if(this.online && this.online.sneakVersion!==2)return '请更新村庄服务并重新连接，再开始潜入';
+        if(this.online && this.online.sneakVersion!==3 && (other.aid || this.online.sneakVersion!==2))return '请更新村庄服务并重新连接，再开始潜入';
         const move:Move={action:'steal',target:other.id,revision:other.revision,seq:this.online?this.online.seq+1:0,trail:'!'};
         this.sim.album.pending=move;
         if(!this.save.flush()){this.sim.album.pending=null;return '存档失败，未开始潜入';}
@@ -121,6 +128,11 @@ export class VillageClient {
     public why(action: Social, other?: Neighbor): string {
         if (this.busy) return '正在结算';
         if (this.sim.album.pending) return '请先连接真人鸡栏，确认上次结果';
+        if(this.online && this.outdated)return '已过北京时间零点，请先同步全村';
+        if(action==='like'||action==='aid') {
+            if(this.online && this.online.socialVersion!==1)return '请更新村庄服务并重新连接';
+            return blocked(this.mine,action,other);
+        }
         if (action === 'take' && this.sim.waveState === 'over') return '请先重建鸡舍';
         if (action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint;
         if (action !== 'take' && action !== 'revenge' && !this.sim.album.bag[action]) {
@@ -133,7 +145,7 @@ export class VillageClient {
     private finish(move: Move, result: Result) {
         if (!result.ok) return;
         if (move.action === 'take') this.sim.addChicken('adult');
-        else if (move.action !== 'revenge' && move.action !== 'raid') {
+        else if (move.action !== 'revenge' && move.action !== 'raid' && move.action !== 'like' && move.action !== 'aid') {
             if (this.sim.album.bag[move.action] > 0) spend(this.sim.album, move.action);
             else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
         }
@@ -144,6 +156,25 @@ export class VillageClient {
         const a = this.sim.album;
         const move:Move = { action, ...(hot && action==='revenge'?{hot:true}:{}), target: other?.id || '', revision: other?.revision || 0, seq: (this.online?.seq || 0) + 1 };
         if (this.online) return this.submit(move);
+        if(action==='like'||action==='aid'||action==='gift'){
+            const bot=a.bots.find(y=>y.id===move.target);
+            if(!bot)return '请选择其他鸡舍';
+            const before=JSON.stringify(a),best=action==='aid'?this.postcard().guards.sort((l,r)=>r[3]-l[3])[0]:undefined;
+            const result=resolveMove(a.mine,bot,move,Math.random,undefined,best&&{from:a.mine.id,kind:best[0],level:best[3]});
+            if(!result.ok)return result.text;
+            // Computer neighbors reciprocate only legal, free actions. No simulated remote players.
+            let reply='';
+            if(action!=='gift'){
+                const back=resolveMove(bot,a.mine,{action,target:a.mine.id,revision:a.mine.revision,seq:0},Math.random,undefined,
+                    {from:bot.id,kind:a.bots.indexOf(bot)+1,level:3});
+                if(back.ok)reply=action==='like'?' · 电脑已回赞':' · 电脑已回援';
+            }
+            this.finish(move,result);
+            const paid=a.mine.festivalPaid;
+            payFestival([a.mine,...a.bots]);
+            if(!this.save.flush()){Object.assign(a,JSON.parse(before));return '本机存档失败，本次操作已撤回';}
+            return result.text+reply+(!paid&&a.mine.festivalPaid?' · 丰收节奖励 +12 米':'');
+        }
         const result = resolveMove(a.mine, a.bots.find(y => y.id === move.target), move, Math.random);
         this.finish(move, result);
         this.save.flush();
@@ -230,12 +261,14 @@ export class VillageClient {
             // Actions return a receipt, not a fresh farm showcase. Keep the last list for this village.
             if (move && !reply.ranking && this.online?.token===reply.token) reply.ranking=this.online.ranking;
             this.clockOffset=reply.serverTime ? reply.serverTime*1000-Date.now() : 0;
+            const festival=move && !this.online?.mine.festivalPaid && reply.mine.festivalPaid && reply.result?.ok;
             this.online = reply;
             if (reply.progress) this.mergeProgress(reply.progress);
             const credited=this.creditRaid(reply.weekly);
             if (move) { this.finish(move, reply.result!); a.pending = null; }
             if (!this.save.flush()) return '连接成功，本机未能保存，请刷新重试';
             if (credited && move?.action!=='raid') return (reply.result?.text || '世界首领奖励已补发')+' · '+credited;
+            if(festival)return reply.result!.text+' · 本周丰收奖励已到账';
             return reply.result?.text || (reply.neighbors.length ? '已同步真人鸡栏' : '还没有其他玩家加入，等好友连接同一个村庄');
         } catch {
             return move ? '结算待确认 · 重连后自动核对，勿重复出牌' : '暂时连不上邻里服务，可在练习场和电脑邻居玩';
