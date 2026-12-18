@@ -1,6 +1,5 @@
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaView } from './ArenaView';
-import { arenaEntry } from './Arena';
 import { VillageClient } from './VillageClient';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
@@ -144,8 +143,7 @@ export class CockfightView {
         if(!this.live||this.phase==='fight')return;
         if(!this.open)this.openPanel();
         if(!this.open)return;
-        const bird=this.current();
-        this.live.show(arenaEntry(bird,this.kit,this.preferred),this.preferred);
+        this.live.show(this.preferred);
     }
     public openPanel(id=0): void {
         if (this.blocked()) return;

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"sync"
@@ -85,8 +86,16 @@ func loadFile(file string) (database, error) {
 func validate(users database) error {
 	ids := map[string]bool{}
 	for k, p := range users {
-		if p != nil && p.Arena != nil && !p.Arena.Entry.valid() {
-			return errors.New("invalid arena lineup")
+		if p != nil {
+			if p.Ledger.Training < 0 || p.Ledger.Training > maxTraining || p.Ledger.LastDay < 0 {
+				return errors.New("invalid arena ledger")
+			}
+			if p.Arena != nil && p.Arena.Pick != nil {
+				e, ok := p.verifiedEntry()
+				if !ok || !reflect.DeepEqual(e, p.Arena.Entry) {
+					return errors.New("arena lineup does not match ledger")
+				}
+			}
 		}
 		if len(k) != 64 || p == nil || p.Farm.ID == "" || ids[p.Farm.ID] || p.Farm.Hens < 1 {
 			return errors.New("invalid village record")
@@ -151,6 +160,9 @@ func (s *server) handle(req request) (any, error) {
 	// Older clients attach snapshots to every action. Do not let an action or
 	// a retry also write the player's offline backup or public preview.
 	if req.Move != nil {
+		if req.Move.Arena != nil && (req.Progress != nil || req.Postcard != nil) {
+			return fail("请刷新真人名册后重新选择阵容")
+		}
 		req.Progress, req.Postcard = nil, nil
 	}
 	if req.Postcard != nil && !req.Postcard.valid() {
@@ -171,7 +183,12 @@ func (s *server) handle(req request) (any, error) {
 	dirty := false
 	for k, p := range s.users {
 		tmp := *p
-		if p.Arena != nil {
+		if p.Arena != nil && p.Arena.Pick == nil {
+			// v1 lineups were client-authored. Preserve for audit only, never rank or reward them.
+			tmp.Retired, tmp.Arena = p.Arena, nil
+			tmp.Farm.note("真人赛名册已更新，请重新发布参赛阵容")
+			dirty = true
+		} else if p.Arena != nil {
 			a := *p.Arena
 			tmp.Arena = &a
 		}
@@ -217,6 +234,9 @@ func (s *server) handle(req request) (any, error) {
 	user := data[digest(token)]
 	if user == nil {
 		return fail("未找到原鸡栏，请连接原来的村庄")
+	}
+	if req.Move == nil && user.Ledger.attend(day) {
+		dirty = true
 	}
 	if req.Progress != nil && user.merge(*req.Progress) {
 		dirty = true
@@ -335,6 +355,14 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		io.WriteString(w, `{"error":"请求格式错误"}`)
 		return
+	}
+	if req.Move != nil && req.Move.Arena != nil {
+		// Other village endpoints still tolerate legacy fields. Arena orders
+		// must never contain offline snapshots, claimed stats or actor overrides.
+		if !strictArenaJSON(raw) {
+			json.NewEncoder(w).Encode(map[string]string{"error": "请刷新真人名册后重新选择阵容"})
+			return
+		}
 	}
 	reply, err := s.handle(req)
 	if err != nil {

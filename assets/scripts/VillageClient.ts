@@ -1,4 +1,4 @@
-import { ArenaBoard, ArenaEntry, ArenaRow, arenaBlock, validOrder } from './Arena';
+import { ArenaBoard, ArenaPick, ArenaRow, arenaBlock, validOrder } from './Arena';
 import { HEROES, validLife } from './FarmLife';
 import { validProject } from './Estate';
 import { period, refreshPass } from './HarvestPass';
@@ -182,15 +182,16 @@ export class VillageClient {
         this.save.flush();
         return result.text;
     }
-    public async compete(attack:number,entry?:ArenaEntry,target?:ArenaRow,revenge=false):Promise<string> {
+    public async compete(attack:number,pick?:ArenaPick,target?:ArenaRow,revenge=false):Promise<string> {
         const live=this.online, board=live?.arena;
-        if(!live||!board||this.outdated)return '请先同步真人擂台';
-        const action=entry?'arenaPost':revenge?'arenaReturn':'arenaFight';
-        if(!entry){
+        if(!live||!board?.inventory||this.outdated)return '请先同步真人擂台';
+        const action=pick?'arenaPost':revenge?'arenaReturn':'arenaFight';
+        if(!pick){
             if(!target||target.id===this.mine.id)return '请选择其他庄主';
             const why=arenaBlock(board,target.id,revenge);if(why)return why;
         }
-        const arena={day:live.mine.day,own:board.self?.revision||0,attack,entry};
+        const arena={day:live.mine.day,own:board.self?.revision||0,actor:live.mine.id,attack,
+            training:pick?board.inventory.training:0,pick};
         if(!validOrder(action,arena))return '请检查参赛阵容';
         return this.submit({action,arena,seq:live.seq+1,target:target?.id||'',revision:target?.revision||0});
     }
@@ -263,7 +264,10 @@ export class VillageClient {
     public async connect(page = 0): Promise<string> {
         if (this.running) return '潜入中';
         if (this.busy) return '正在连接';
-        const a = this.sim.album, move = a.pending;
+        const a = this.sim.album;
+        // Retire v1 requests without resending their unverifiable snapshots.
+        if(a.pending?.arena && !a.pending.arena.actor){a.pending=null;this.save.flush();}
+        const move = a.pending;
         // A lost response may be retried long after the farm resumed hatching.
         if (move?.action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint + '，有空位后重连';
         this.busy = true;
@@ -271,7 +275,7 @@ export class VillageClient {
             const reply = await post({token:a.token,page,move:move?.trail?{...move,action:'sneak'}:move,...(move?{}:this.preview())});
             if (reply.error) {
                 // A newer receipt on another device superseded this arena order. Never resubmit it as a new fight.
-                if(move?.arena&&reply.error==='鸡栏已更新，请刷新后重试'){a.pending=null;this.save.flush();}
+                if(move?.arena&&['鸡栏已更新，请刷新后重试','请刷新真人名册后重新选择阵容'].includes(reply.error)){a.pending=null;this.save.flush();}
                 return reply.error;
             }
             if (!reply.mine || !reply.token || !Array.isArray(reply.neighbors) || (move && !reply.result)) throw Error();

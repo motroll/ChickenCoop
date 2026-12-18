@@ -75,7 +75,9 @@ type Receipt struct {
 	Result Result `json:"result"`
 }
 type Player struct {
-	Arena *ArenaState `json:"arena,omitempty"`
+	Ledger  ArenaLedger `json:"arenaLedger"`
+	Retired *ArenaState `json:"retiredArena,omitempty"`
+	Arena   *ArenaState `json:"arena,omitempty"`
 	// Lifetime grants survive the weekly reset and lost client responses.
 	RaidOre   int       `json:"raidOre"`
 	RaidCards int       `json:"raidCards"`

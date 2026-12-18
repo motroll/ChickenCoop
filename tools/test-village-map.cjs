@@ -9,16 +9,15 @@ assert.equal(new Set(Array.from({length:200},(_,i)=>JSON.stringify(address(i))))
 assert.equal(rows.length,4);assert.ok(!opportunity(c,rows[0]));
 sim.album.bots[0].hens=1;sim.album.mine.rice=8;
 assert.equal(nextPlot(plots(sim,c),'home',p=>opportunity(c,p)).yard.id,'bot2');
-const {arenaEntry,validOrder}=load('./Arena'), K=load('./CockKit');
-const adult=s=>s.chickens.find(b=>b.type==='adult');
-const kit=K.emptyKit();kit.mats=[4,3,2];K.equip(kit,K.craft(kit,2,1).id);K.learn(kit,0);
-const entry=arenaEntry(adult(sim),kit,2);
-K.unequip(kit,1);kit.skills.length=0;
-assert.deepEqual(entry.gear,[0,3,0,0]);assert.deepEqual(entry.skills,[0]);
-assert.equal(arenaEntry({...adult(sim),type:'chick'},kit,1),undefined);
-const order={day:sim.album.day,own:0,attack:2,entry};
+const {preparePick,validOrder}=load('./Arena');
+const inv={training:0,birds:[{id:'1001/b0'}],parts:[0,1,2,3].map(i=>({id:`1001/p${i}/1`,grade:1})),skills:[0,1]};
+const pick=preparePick(inv);pick.parts[2]='';pick.skills.pop();
+assert.deepEqual(inv.skills,[0,1]);assert.deepEqual(preparePick(inv,pick),pick);
+assert.deepEqual(Object.keys(pick).sort(),['bird','parts','skills']);
+const order={day:sim.album.day,own:0,attack:2,actor:'1001',training:0,pick};
 assert.ok(validOrder('arenaPost',order));assert.ok(!validOrder('arenaFight',order));
-assert.ok(!validOrder('arenaPost',{...order,entry:{...entry,skills:[1,1]}}));
+assert.ok(!validOrder('arenaPost',{...order,pick:{...pick,skills:[1,1]}}));
+assert.ok(!validOrder('arenaPost',{...order,actor:'1002'}));
 sim.album.pending={action:'arenaPost',target:'',revision:0,seq:1,arena:order};
 assert.ok(new FarmSave(sim,'publish').flush());
 const restored=new Sim();assert.ok(new FarmSave(restored,'publish').load());
@@ -54,7 +53,16 @@ async function live(url){
     const defender=make('holder'),attacker=make('fighter');
     for(const x of [defender,attacker]){
         x.sim.farm.level=6;await x.c.connect();
-        assert.match(await x.c.compete(1,arenaEntry(adult(x.sim),kit,1)),/已发布/);
+        const lineup=preparePick(x.c.online.arena.inventory);
+        if(x===attacker){
+            const other=preparePick(defender.c.online.arena.inventory);
+            assert.match(await x.c.compete(1,other),/检查参赛阵容/);
+            assert.match(await x.c.compete(1,{...lineup,skills:[3]}),/不在你的名册/);
+        }
+        lost=true;await x.c.compete(1,lineup);assert.equal(x.sim.album.pending.action,'arenaPost');
+        assert.match(await x.c.connect(),/已发布/);
+        assert.match(await x.c.compete(1,lineup),/无需重复发布/);
+        assert.equal(x.c.online.arena.self.revision,1);
     }
     const row=attacker.c.online.arena.rows.find(r=>r.id===defender.c.mine.id);
     assert.ok(row&&!('entry' in row));
@@ -65,7 +73,8 @@ async function live(url){
     assert.equal(again.sim.album.used,0);assert.equal(board.self.entry.tactic,1);
     await defender.c.connect();const home=defender.c.online.arena.self,report=board.self.reports[0];
     assert.deepEqual(home.reports[0].frames,report.frames);assert.deepEqual(report.tactics,[2,1]);
-    assert.deepEqual(report.names,[adult(attacker.sim).callSign,adult(defender.sim).callSign]);
+    assert.deepEqual(report.names,[board.self.entry.callSign,home.entry.callSign]);
+    assert.equal(board.inventory.training,1);assert.equal(defender.c.online.arena.inventory.training,0);
     assert.equal(home.reports[0].won,!report.won);assert.equal(home.points,report.won?0:8);
     assert.equal(board.self.points,report.won?25:0);assert.ok(report.frames.length>1);
     if(report.won){

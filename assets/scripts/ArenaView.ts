@@ -1,5 +1,7 @@
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
-import { ArenaEntry, ArenaReport, ArenaRow, arenaBlock } from './Arena';
+import { ArenaPick, ArenaReport, ArenaRow, arenaBlock, preparePick } from './Arena';
+import { TALENTS } from './Workshop';
+import { MUTANTS } from './Adventure';
 import { nameAt } from './FarmLife';
 import { TACTICS } from './Cockfight';
 import { SKILLS } from './CockKit';
@@ -48,7 +50,9 @@ export class ArenaView {
     private movie:Node;private actors:Sprite[]=[];private bars:Graphics[]=[];private crests:Node[]=[];
     private side:Label[]=[];private round:Label;private ending:Label;
     private report?:ArenaReport;private elapsed=0;private frame=-1;
-    private draft?:ArenaEntry;
+    private draft?:ArenaPick;
+    private editor:Node;private trainee:Label;private progress:Label;private choice:Sprite;
+    private equipment:UIButton[]=[];private abilities:UIButton[]=[];
     get open(){return this.root.active;}
     constructor(parent:Node,private art:GuardArt,private client:VillageClient,private pending:()=>boolean){
         const n=this.root=uiNode('LiveArena',parent,1280,720);n.active=false;n.addComponent(BlockInputEvents);
@@ -67,7 +71,11 @@ export class ArenaView {
         TACTICS.forEach((name,i)=>this.tactics.push(button(p,'Tactic'+i,name,-451+i*115,-12,109,()=>{
             if(client.busy)return;this.attack=i;this.paint();this.status.string='挑战使用当前战术 · 发布后也用于离线防守';
         })));
-        this.post=button(p,'Post','发布防守阵容',-336,-75,314,()=>void this.request('post'),rust,49);
+        button(p,'Roster','换鸡改装',-435,-77,143,()=>{
+            if(client.busy||!this.draft){this.status.string=this.tip();return;}
+            this.editor.active=true;this.paint();
+        },blue,49);
+        this.post=button(p,'Post','发布参赛阵容',-260,-77,187,()=>void this.request('post'),rust,49);
         ['真人榜','复仇','战报'].forEach((v,i)=>this.tabs.push(button(p,'Tab'+i,v,-6+i*212,206,193,()=>{
             if(client.busy)return;this.tab=i;this.page=0;this.paint();this.status.string=this.tip();
         })));
@@ -84,8 +92,35 @@ export class ArenaView {
         button(p,'Prev','上一页',26,-179,149,()=>this.turn(-1),blue);
         this.pageNo=text(p,'',206,-179,18,ink);
         button(p,'Next','下一页',388,-179,149,()=>this.turn(1),blue);
-        button(p,'Back','返回备战 · 换鸡 / 改装',-337,-202,320,()=>{if(!client.busy)n.active=false;},green,50);
+        button(p,'Back','返回电脑联赛备战室',-337,-202,320,()=>{if(!client.busy)n.active=false;},green,50);
         this.status=text(p,'',0,-268,17,ink);
+        const editor=this.editor=uiNode('ArenaRoster',n,1280,720);editor.active=false;editor.addComponent(BlockInputEvents);
+        const bg=editor.addComponent(Graphics);bg.fillColor=rgba('#091b19',.91);bg.rect(-640,-360,1280,720);bg.fill();
+        const book=board(editor,art,'RosterBook','oak',0,0,924,578);
+        text(book,'真人赛 · 我的名册',0,242,24);
+        this.choice=art.sprite(book,'SelectedHen',111);this.choice.node.setPosition(-182,133);
+        this.trainee=text(book,'',65,137,18);
+        for(const d of [-1,1])button(book,d<0?'PrevBird':'NextBird',d<0?'上一只':'下一只',d*340,133,126,()=>{
+            const birds=client.online.arena.inventory.birds,idx=birds.findIndex(b=>b.id===this.draft.bird);
+            this.draft.bird=birds[(idx+d+birds.length)%birds.length].id;this.paint();
+        });
+        text(book,'装备 · 点击穿脱',0,55,16);
+        text(book,'技能 · 最多选择两项',0,-30,16);
+        for(let i=0;i<4;i++){
+            const x=-282+i*188;
+            this.equipment.push(button(book,'Part'+i,'',x,13,177,()=>{
+                const parts=this.draft.parts;parts[i]=parts[i]?'':client.online.arena.inventory.parts[i].id;this.paint();
+            }));
+            this.abilities.push(button(book,'Skill'+i,'',x,-72,177,()=>{
+                if(!client.online.arena.inventory.skills.includes(i))return;
+                const skills=this.draft.skills,idx=skills.indexOf(i);
+                if(idx>=0)skills.splice(idx,1);else if(skills.length<2)skills.push(i);
+                else {this.progress.string='已选两项技能，先点亮起的技能卸下，再选新技能';return;}
+                this.paint();
+            }));
+        }
+        this.progress=text(book,'',0,-116,16);
+        button(book,'Apply','完成选择 · 返回后发布',0,-213,340,()=>{editor.active=false;this.status.string='已选好备战阵容，发布后才会替换当前守擂阵容';},rust,50);
         const m=this.movie=uiNode('ArenaFilm',n,1280,720);m.active=false;m.addComponent(BlockInputEvents);
         const shade=m.addComponent(Graphics);shade.fillColor=rgba('#091b19',.91);shade.rect(-640,-360,1280,720);shade.fill();
         const ring=board(m,art,'Duel','oak',0,0,882,517);
@@ -104,17 +139,17 @@ export class ArenaView {
     private emblem(n:Node,x:number,y:number,k:number){
         const node=uiNode('GoldPlume',n);node.setPosition(x,y);crown(node.addComponent(Graphics),0,0,k);return node;
     }
-    show(entry:ArenaEntry|undefined,attack:number){
+    show(attack:number){
         if(this.open||this.client.busy)return;
-        this.draft=entry;this.attack=attack;this.tab=this.page=0;
+        this.draft=undefined;this.attack=attack;this.tab=this.page=0;
         this.root.active=true;reveal(this.root);this.paint();this.status.string=this.tip();
         if(this.client.online&&!this.pending())void this.request();
     }
     private tip(){
         if(this.pending())return '上次操作尚未确认，点右上角重连核对';
         if(!this.client.online)return '连接真人村庄后可发布阵容 · 进攻和复仇每天共 5 次';
-        if(!this.client.online.arena)return '当前村庄服务不支持真人赛，请升级后重连';
-        return ['挑战使用已发布的鸡和装备 · 进攻胜 +25，守胜 +8 · 赛季第一名有胜场可获永久金羽王冠',
+        if(!this.client.online.arena?.inventory)return '当前村庄服务不支持真人赛，请升级后重连';
+        return ['真人赛只用参赛名册 · 进攻胜 +25，守胜 +8 · 赛季冠军获永久金羽王冠',
             '守擂落败可复仇一次 · 同一对手每天限一次，复仇不再触发复仇',
             '最近 8 场 · 回放还原交手时的阵容和血量，不重复结算'][this.tab];
     }
@@ -131,30 +166,52 @@ export class ArenaView {
     private async request(mode?:'post'|'fight',row?:ArenaRow){
         const c=this.client;if(c.busy)return;
         if(mode&&this.pending()){this.status.string='请先重连核对上次结果';return;}
-        if(mode==='post'&&!this.draft){this.status.string='请选择一只成年鸡';return;}
+        if(mode==='post'&&!this.draft){this.status.string=this.tip();return;}
         const old=c.online,retrying=this.pending();this.status.string=mode?'正在结算…':'正在同步村庄…';
-        const result=mode?await c.compete(this.attack,mode==='post'?{...this.draft!,tactic:this.attack}:undefined,row,this.tab===1):await c.connect();
+        const result=mode?await c.compete(this.attack,mode==='post'?this.draft:undefined,row,this.tab===1):await c.connect();
         if(!this.root.isValid||!this.open)return;
-        this.paint();const live=c.online;
+        const live=c.online;
+        if(old!==live && live?.arena?.inventory){
+            const b=live.arena;
+            this.draft=preparePick(b.inventory,mode==='fight'?this.draft:b.self?.pick);
+        }
+        this.paint();
         this.status.string=mode||old===live||this.pending()||retrying?result:this.tip();
         if(mode==='fight'&&old!==live&&live?.result?.ok){
             const report=live.arena?.self?.reports?.[0];if(report&&!report.home&&report.rival===row?.id)this.play(report);
         }
     }
     private paint(){
-        const c=this.client,b=c.online?.arena,me=b?.rows.find(r=>r.id===c.mine.id);
+        const c=this.client,b=c.online?.arena?.inventory?c.online.arena:undefined,me=b?.rows.find(r=>r.id===c.mine.id);
         this.sync.updateText(this.pending()?'重连核对':c.online?'刷新赛况':'连接真人村庄');
         this.season.string=b?`第 ${b.season} 赛季  ·  剩 ${b.ends-c.mine.day} 天  ·  今日可战 ${b.remaining} 次`:'28 天赛季 · 离线守擂';
         this.standing.string=me?`${me.tier}  ${me.points} 分  ·  ${me.next?'晋级还差 '+(me.next-me.points)+' 分':'最高段位'}  ·  第 ${b!.rows.indexOf(me)+1} 名`:'我的参赛鸡 · 未发布';
         meter(this.rankBar,me?me.points/(me.next||me.points):0,312,'#ffba41');
-        const e=this.draft;this.portrait.node.active=!!e;this.badge.active=!!c.online&&!!c.mine.champion;
-        if(e)this.art.show(this.portrait,'yard/hen_'+e.breed);
-        this.gear.string=e?`备战 ${nameAt(e.callSign)} · ${BREEDS[e.breed].name} · 亲密 ${e.love}\n`+
-            e.gear.map((v,i)=>'冠爪甲靴'[i]+['—','普','精','传'][v]).join('  ')+'\n'+
-            (e.skills.map(i=>SKILLS[i].name).join(' · ')||'尚未学习技能'):'备战室需要一只成年鸡';
-        const def=b?.self?.entry;
+        const inv=b?.inventory,def=b?.self?.entry;
+        if(inv&&!this.draft)this.draft=preparePick(inv,b.self?.pick);
+        const pick=this.draft,e=inv?.birds.find(v=>v.id===pick?.bird);
+        this.portrait.node.active=!!e;this.badge.active=!!c.online&&!!c.mine.champion;
+        this.gear.string=inv?'请选择参赛鸡':'连接村庄获取真人名册';
+        if(e){
+            this.art.show(this.portrait,'yard/hen_'+e.breed);
+            const name=`${nameAt(e.callSign)} · ${BREEDS[e.breed].name}`,traits=TALENTS[e.talent][0]+(e.mutation?' · '+MUTANTS[e.mutation][0]:'');
+            this.gear.string=`${name} · 训练 ${inv.training}\n`+pick.parts.map((id,i)=>'冠爪甲靴'[i]+(id?['','普','精','传'][inv.parts[i].grade]:'—')).join('  ')+'\n'+
+                (pick.skills.map(i=>SKILLS[i].name).join(' · ')||'未带技能');
+            if(this.editor.active){
+                this.art.show(this.choice,'yard/hen_'+e.breed);
+                this.trainee.string=`${name} · ${inv.birds.indexOf(e)+1}/${inv.birds.length}\n${traits} · 亲密 ${e.love}`;
+                this.progress.string=`训练 ${inv.training}/40 · 次日起每日回村 +1，出战 +1 · 5 / 15 / 30 点解锁新鸡`;
+                this.equipment.forEach((v,i)=>{
+                    v.updateText('冠爪甲靴'[i]+' · '+['','普通','精良','传说'][inv.parts[i].grade]+(pick.parts[i]?' 已穿':' 穿上'));
+                    v.updateBg(pick.parts[i]?rust:green);
+                    const skill=this.abilities[i],owned=inv.skills.includes(i),on=pick.skills.includes(i);
+                    skill.updateText(SKILLS[i].name+(owned?(on?' · 已选':''):` · 训练 ${i===2?2:10}`));
+                    skill.updateBg(!owned?'#63584a':on?rust:green);
+                });
+            }
+        }
         this.deployed.string=def?`已出战：${nameAt(def.callSign)} · 守擂${TACTICS[def.tactic]} · 战力 ${me?.power}`:'发布后离线守擂，持续到赛季结束';
-        this.post.updateText(def?'更新参赛阵容':'发布参赛阵容');this.post.updateBg(b&&e?rust:'#63584a');
+        this.post.updateText(def?(b.self.training<inv?.training?'发布训练成果':'更新参赛阵容'):'发布参赛阵容');this.post.updateBg(b&&e?rust:'#63584a');
         this.tactics.forEach((t,i)=>t.updateBg(i===this.attack?rust:green));
         const claims=b?.self?.claims||[];
         this.tabs[1].updateText('复仇'+(claims.length?` · ${claims.length}`:''));

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 )
@@ -23,10 +24,12 @@ type ArenaEntry struct {
 }
 
 type ArenaOrder struct {
-	Day    int         `json:"day"`
-	Own    int         `json:"own"`
-	Attack int         `json:"attack"`
-	Entry  *ArenaEntry `json:"entry,omitempty"`
+	Day      int        `json:"day"`
+	Own      int        `json:"own"`
+	Attack   int        `json:"attack"`
+	Actor    string     `json:"actor"`
+	Pick     *ArenaPick `json:"pick,omitempty"`
+	Training int        `json:"training"`
 }
 
 type ArenaReport struct {
@@ -44,6 +47,8 @@ type ArenaReport struct {
 }
 
 type ArenaState struct {
+	Pick     *ArenaPick    `json:"pick,omitempty"`
+	Training int           `json:"training"`
 	Season   int           `json:"season"`
 	Revision int           `json:"revision"`
 	Entry    ArenaEntry    `json:"entry"`
@@ -69,11 +74,12 @@ type ArenaRow struct {
 }
 
 type ArenaBoard struct {
-	Season    int         `json:"season"`
-	Ends      int         `json:"ends"`
-	Remaining int         `json:"remaining"`
-	Self      *ArenaState `json:"self,omitempty"`
-	Rows      []ArenaRow  `json:"rows"`
+	Inventory ArenaInventory `json:"inventory"`
+	Season    int            `json:"season"`
+	Ends      int            `json:"ends"`
+	Remaining int            `json:"remaining"`
+	Self      *ArenaState    `json:"self,omitempty"`
+	Rows      []ArenaRow     `json:"rows"`
 }
 
 var arenaBreeds = []string{"common", "gold", "rainbow", "diamond"}
@@ -251,7 +257,7 @@ func arenaBoard(users database, p *Player, day int) ArenaBoard {
 	}
 	season := seasonNumber(day)
 	end := seasonEpoch + season*seasonLength
-	return ArenaBoard{season, end, left, p.Arena, arenaRows(users)}
+	return ArenaBoard{Inventory: inventory(p.Farm.ID, p.Ledger.Training), Season: season, Ends: end, Remaining: left, Self: p.Arena, Rows: arenaRows(users)}
 }
 
 // Run on the detached transaction before admitting the first action of a new season.
@@ -280,6 +286,9 @@ func (p *Player) compete(users database, m Move, day int, now int64, roll func()
 	if o == nil || o.Day != day || seasonNumber(day) < 1 {
 		return reject("赛程已变，请刷新擂台")
 	}
+	if o.Actor != p.Farm.ID || o.Attack < 0 || o.Attack > 2 {
+		return reject("请用自己的参赛身份和有效战术")
+	}
 	if p.Progress == nil || p.Progress.Level < 6 {
 		return reject("农场 6 级开放真人赛")
 	}
@@ -288,28 +297,30 @@ func (p *Player) compete(users database, m Move, day int, now int64, roll func()
 		return reject("我的阵容已变，请刷新确认")
 	}
 	if m.Action == "arenaPost" {
-		e := o.Entry
-		if e == nil || !e.valid() || *m.Target != "" || *m.Revision != 0 {
-			return reject("请检查参赛鸡、装备和战术")
+		if *m.Target != "" || *m.Revision != 0 || o.Training != p.Ledger.Training {
+			return reject("参赛名册已变化，请重新选择")
 		}
-		c := p.Postcard
-		if c == nil || len(c.Flock) != 8 || c.Flock[slices.Index(arenaBreeds, e.Breed)] < 1 || e.Mutation != "" && c.Rare == 0 || e.Bosses > p.Progress.Bosses {
-			return reject("请同步农场后重新选择成年鸡")
+		e, ok := inventory(p.Farm.ID, p.Ledger.Training).resolve(o.Pick, o.Attack)
+		if !ok {
+			return reject("参赛鸡、装备或技能不在你的名册中")
+		}
+		if a != nil && reflect.DeepEqual(e, a.Entry) && o.Pick.Bird == a.Pick.Bird {
+			return reject("阵容没有变化，无需重复发布")
 		}
 		if a == nil {
 			a = &ArenaState{Season: seasonNumber(day)}
 			p.Arena = a
 		}
-		a.Entry = *e
-		a.Entry.Gear = slices.Clone(e.Gear)
-		a.Entry.Skills = slices.Clone(e.Skills)
+		a.Training = p.Ledger.Training
+		a.Pick = &ArenaPick{Bird: o.Pick.Bird, Parts: slices.Clone(o.Pick.Parts), Skills: slices.Clone(e.Skills)}
+		a.Entry = e
 		a.Revision++
 		return Result{true, "阵容已发布 · 离线也能守擂"}
 	}
 	if a == nil {
 		return reject("请先发布防守阵容")
 	}
-	if o.Entry != nil || o.Attack < 0 || o.Attack > 2 || *m.Target == p.Farm.ID {
+	if o.Pick != nil || o.Training != 0 || *m.Target == p.Farm.ID || *m.Revision < 1 {
 		return reject("挑战目标或战术无效")
 	}
 	var rival *Player
@@ -319,11 +330,16 @@ func (p *Player) compete(users database, m Move, day int, now int64, roll func()
 			break
 		}
 	}
-	if rival == nil || rival.Arena == nil || rival.Arena.Revision != *m.Revision {
+	if rival == nil || rival.Arena == nil || rival.Arena.Season != a.Season || rival.Arena.Revision != *m.Revision {
 		return reject("对手阵容有变化，请重新确认")
 	}
 	if len(a.Fought)+len(a.Returned) >= arenaLimit {
 		return reject("今日五次挑战已用完")
+	}
+	attacker, ownOK := p.verifiedEntry()
+	defender, rivalOK := rival.verifiedEntry()
+	if !ownOK || !rivalOK {
+		return reject("阵容尚未认证，请重新发布")
 	}
 	id := rival.Farm.ID
 	b := rival.Arena
@@ -341,13 +357,13 @@ func (p *Player) compete(users database, m Move, day int, now int64, roll func()
 		}
 		a.Fought = append(slices.Clone(a.Fought), id)
 	}
-	attacker := a.Entry
 	attacker.Tactic = o.Attack
-	won, frames := arenaFight(attacker, b.Entry, roll)
+	won, frames := arenaFight(attacker, defender, roll)
+	p.Ledger.Training = min(maxTraining, p.Ledger.Training+1)
 	if won && !revenge && !slices.Contains(b.Claims, p.Farm.ID) {
 		b.Claims = append(slices.Clone(b.Claims), p.Farm.ID)
 	}
-	report := ArenaReport{At: now, Return: revenge, Names: [2]int{attacker.CallSign, b.Entry.CallSign}, Breeds: [2]string{attacker.Breed, b.Entry.Breed}, Tactics: [2]int{o.Attack, b.Entry.Tactic}, Frames: frames}
+	report := ArenaReport{At: now, Return: revenge, Names: [2]int{attacker.CallSign, defender.CallSign}, Breeds: [2]string{attacker.Breed, defender.Breed}, Tactics: [2]int{o.Attack, defender.Tactic}, Frames: frames}
 	record := func(q *Player, opponent *Player, home bool) string {
 		state := q.Arena
 		r := report

@@ -30,7 +30,7 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 		return v.(response)
 	}
 	day := func() int { return int((now.Unix() + 8*3600) / 86400) }
-	order := func(p response, action string, e *ArenaEntry, target response) Move {
+	order := func(p response, action string, pick *ArenaPick, target response) Move {
 		rev, own := 0, 0
 		if target.Arena.Self != nil {
 			rev = target.Arena.Self.Revision
@@ -38,7 +38,7 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 		if p.Arena.Self != nil {
 			own = p.Arena.Self.Revision
 		}
-		return Move{Action: action, Seq: p.Seq + 1, Revision: &rev, Target: &target.Mine.ID, Arena: &ArenaOrder{Day: day(), Own: own, Entry: e, Attack: 0}}
+		return Move{Action: action, Seq: p.Seq + 1, Revision: &rev, Target: &target.Mine.ID, Arena: &ArenaOrder{Day: day(), Own: own, Actor: p.Mine.ID, Pick: pick, Attack: 0}}
 	}
 	send := func(p response, m Move, success bool) response {
 		t.Helper()
@@ -49,17 +49,26 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 		}
 		return out
 	}
-	entry := ArenaEntry{Breed: "common", Gear: []int{0, 0, 0, 0}, Tactic: 1}
-	strong := ArenaEntry{Breed: "common", Talent: "brave", Gear: []int{3, 3, 3, 3}, Skills: []int{0, 1}, Tactic: 2}
-	publish := func(p response, e *ArenaEntry) response { return send(p, order(p, "arenaPost", e, response{}), true) }
-	a, b := register(), register()
-	for _, bad := range []ArenaEntry{{Breed: "diamond", Gear: entry.Gear}, {Breed: "common", Gear: []int{0, 0, 0, 4}}, {Breed: "common", Gear: entry.Gear, Skills: []int{1, 1}}, {Breed: "common", Gear: entry.Gear, Tactic: 3}, {Breed: "common", Gear: entry.Gear, Mutation: "king"}} {
-		a = send(a, order(a, "arenaPost", &bad, response{}), false)
+	publish := func(p response, strong bool, tactic int) response {
+		inv := p.Arena.Inventory
+		pick := &ArenaPick{Bird: inv.Birds[1].ID, Parts: make([]string, 4), Skills: []int{}}
+		if strong {
+			pick.Bird = inv.Birds[0].ID
+			for i, part := range inv.Parts {
+				pick.Parts[i] = part.ID
+			}
+			pick.Skills = []int{0, 1}
+		}
+		m := order(p, "arenaPost", pick, response{})
+		m.Arena.Training = inv.Training
+		m.Arena.Attack = tactic
+		return send(p, m, true)
 	}
-	a = publish(a, &strong)
-	b = publish(b, &entry)
+	a, b := register(), register()
+	a = publish(a, true, 2)
+	b = publish(b, false, 0)
 	stale := order(a, "arenaFight", nil, b)
-	b = publish(b, &entry)
+	b = publish(b, false, 1)
 	a = send(a, stale, false)
 	a = send(a, order(a, "arenaFight", nil, a), false)
 	a = send(a, order(a, "arenaReturn", nil, b), false)
@@ -79,7 +88,7 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 	a = send(a, m, true)
 	s = open()
 	a = send(a, m, true)
-	if a.Arena.Remaining != 4 || a.Arena.Self.Points != 25 || len(a.Arena.Self.Reports) != 1 || a.Arena.Self.Entry.Tactic != 2 {
+	if a.Arena.Inventory.Training != 1 || a.Arena.Remaining != 4 || a.Arena.Self.Points != 25 || len(a.Arena.Self.Reports) != 1 || a.Arena.Self.Entry.Tactic != 2 {
 		t.Fatal("duplicate award or defence overwritten")
 	}
 	m.Arena.Attack = 2
@@ -92,17 +101,17 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 		t.Fatal("missing defence report")
 	}
 	a = send(a, order(a, "arenaFight", nil, b), false)
-	b = publish(b, &strong)
-	a = publish(a, &entry)
+	b = publish(b, true, 2)
+	a = publish(a, false, 1)
 	b = send(b, order(b, "arenaReturn", nil, a), true)
 	b = send(b, order(b, "arenaReturn", nil, a), false)
 	a = post(t, s, a.Token, "null")
 	if len(a.Arena.Self.Claims) != 0 || len(b.Arena.Self.Claims) != 0 || b.Arena.Self.Points != 25 || b.Arena.Remaining != 4 {
 		t.Fatal("revenge chain or double charge")
 	}
-	a = publish(a, &strong)
+	a = publish(a, true, 2)
 	for i := 0; i < 5; i++ {
-		dest := publish(register(), &entry)
+		dest := publish(register(), false, 1)
 		a = send(a, order(a, "arenaFight", nil, dest), i < 4)
 		if i == 0 && !strings.Contains(a.Result.Text, "晋升白银") {
 			t.Fatal(a.Result)
@@ -118,7 +127,8 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 		t.Fatal("wrong midnight rollover")
 	}
 	// A loss consumes only the attacker's ticket. A defence victory pays once, even if retried.
-	b = publish(b, &entry)
+	b = post(t, s, b.Token, "null")
+	b = publish(b, false, 1)
 	attack := order(b, "arenaFight", nil, a)
 	b = send(b, attack, true)
 	b = send(b, attack, true)
@@ -134,7 +144,7 @@ func TestArenaOfflineAndSeason(t *testing.T) {
 	if b.Mine.Champion != 0 || b.Atlas[0].Champion != 1 || a.Mine.Champion != 1 || a.Arena.Self != nil || len(a.Arena.Rows) != 0 || a.Arena.Season != 2 {
 		t.Fatal("season winner not persisted")
 	}
-	a = publish(a, &entry)
+	a = publish(a, false, 1)
 	if a.Arena.Rows[0].Champion != 1 || a.Arena.Self.Points != 0 {
 		t.Fatal("crown must survive a new entry, points must reset")
 	}
