@@ -15,9 +15,9 @@ import { Card, CARDS, KEYS, LIMIT, rank, title, trialLeft } from './Album';
 import { FarmSave } from './FarmSave';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sim } from './Sim';
-import { period, rankOf, RANKS, skinKey, THEMES } from './HarvestPass';
+import { rankOf, RANKS, skinKey, THEMES } from './HarvestPass';
 import { COOPS, coopTier } from './Growth';
-import { Social, Neighbor, odds } from './Village';
+import { FarmAction, Social, Neighbor, odds } from './Village';
 import { GUARD_KEYS, Standing, VillageClient } from './VillageClient';
 import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
 import { hexColor, rgba } from './Utils';
@@ -92,11 +92,11 @@ export class AlbumView {
         const shade = mask.addComponent(Graphics);
         shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = this.boardNode = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
-        ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领'].forEach((name, i) => {
-            this.tabs.push(button(panel, 'AlbumTab_' + i, name, -374 + i * 110, 253, 106, () => i===1?this.openMap():this.show(i)));
+        ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领', '农场账本'].forEach((name, i) => {
+            this.tabs.push(button(panel, 'AlbumTab_' + i, name, -383 + i * 98, 253, 95, () => i===1?this.openMap():this.show(i)));
             this.pages.push(uiNode('AlbumPage_' + i, panel));
         });
-        this.header = text(panel, '', 213, 253, 14, gold, true);
+        this.header = text(panel, '', 230, 253, 13, gold, true);
         button(panel, 'AlbumBack', '返回农场', 366, 253, 114, () => this.close(), '#536761');
         this.note = text(panel, '', 0, 194, 16, cream);
         KEYS.forEach((key, i) => {
@@ -114,6 +114,7 @@ export class AlbumView {
         this.createVillage(this.pages[1], art);
         this.buildRanking(this.pages[3]);
         this.buildRaid(this.pages[4]);
+        this.buildAccount(this.pages[5]);
         const book = board(this.pages[2], art, 'FarmBook', 'ledger', 0, 21, 848, 292);
         this.milestones = text(book, '', -210, 0, 16, '#522d21');
         this.timelineButton=button(book,'FirstReport','首局足迹',-210,-93,153,()=>{
@@ -152,6 +153,39 @@ export class AlbumView {
     private favorites = false;
     private visiting: Sprite[]=[];
     private viewing?: Standing;
+    private money:Label;
+    private seasonInfo:Label;
+    private accountSync:UIButton;
+    private accountButtons:UIButton[]=[];
+    private buildAccount(n:Node){
+        const book=board(n,this.art,'FarmAccount','ledger',0,58,844,202);
+        this.money=text(book,'',-209,0,17,'#522d21',true);
+        this.seasonInfo=text(book,'',209,0,16,'#522d21');
+        this.accountSync=button(n,'AccountSync','同步收蛋',-313,-95,195,()=>void this.account(), '#336583',49);
+        (['farmGold','farmForge','farmHatch'] as const).forEach((action,i)=>{
+            this.accountButtons.push(button(n,action,['调入本局 · 45G','锻造装备 · 60G','变异孵化 · 90G'][i],
+                -104+i*209,-95,195,()=>void this.account(action),['#986024','#774675','#276751'][i],49));
+        });
+    }
+    private async account(action?:FarmAction){
+        if(this.client.busy)return;
+        this.message('正在核对农场账本…');
+        const result=await (action?this.client.farm(action):this.client.connect(0,true));
+        if(!this.alive || !this.open || !this.pages[5].active)return;
+        this.paintAccount();
+        if(result)this.message(result);
+    }
+    private paintAccount(){
+        const live=this.client.online,l=live?.account,pending=this.s.album.pending;
+        this.accountSync.updateText(pending?'重连核对':l?'同步收蛋':'连接农场');
+        this.accountButtons.forEach(b=>b.node.active=!!l && !pending);
+        this.note.string=l?'线上农场  ·  '+live!.mine.name+'    ｜    同步时自动卖蛋，最多补收 8 小时':'离线照常守夜、孵化和锻造，旧存档全部保留';
+        this.money.string=l?`农场金币   ${l.gold} G\n每 2 分钟 +${6+Math.min(4,l.hatch)} G   ·   累计产出 ${l.produced} G\n锻造 ${l.forge} 件   ·   变异 ${l.hatch} 只\n再孵 ${12-l.pity} 次必得七彩鸡王`
+            :'首次连接领取 120 G 启动金\n线上金币可以调入当前战局\n锻造装备入背包，变异鸡入鸡窝';
+        this.seasonInfo.string=l?`S${l.season}   ${RANKS[live!.tier!]}   ·   ${l.points} 分\n今日首笔收蛋、锻造、孵化各 15 分\n首次讨伐 +10   ·   真人对战 +5\n黄金、王冠各送一件赛季装备`
+            :'线上赛季单独计分\n本地收藏和积分留在单机手册\n断网期间仍按农场时间产蛋';
+        this.message(pending?'上次操作还未确认，请重连核对。':l?'调入的金币仅限本局使用。锻造必出传说或神话装备。\n每只线上变异鸡提高卖蛋收益，最多加 4 G。':live?'当前村庄暂不支持农场账本。':'连接后开始计时。本地战斗收益不计入线上排名。');
+    }
     private buildRanking(n:Node) {
         (['best','value','power','score','prosperity'] as const).forEach((key,i) => {
             this.metrics.push(button(n,'Metric_'+key,['最高波次','鸡群价值','守卫战力','赛季积分','农场繁荣'][i],-362+102*i,190,99,()=>{
@@ -191,7 +225,7 @@ export class AlbumView {
     private ranked() {
         const ids=this.s.album.friends;
         return (this.client.online?.ranking || []).filter(row => !this.favorites || ids.includes(row.id) || row.id===this.client.mine.id)
-            .sort((a,b)=>(b[this.metric]||0)-(a[this.metric]||0) || b.level-a.level || a.id.localeCompare(b.id));
+            .sort((a,b)=>(b[this.metric]||0)-(a[this.metric]||0) || (this.metric==='score'||this.metric==='value'?0:b.level-a.level) || a.id.localeCompare(b.id));
     }
     private paintRank(index=0) {
         const rows=this.ranked();
@@ -201,7 +235,7 @@ export class AlbumView {
         this.metrics[4].node.active=this.s.farm.level>=VILLAGE;
         this.metrics.forEach((b,i)=>b.updateBg(this.metric===['best','value','power','score','prosperity'][i]?'#a75221':'#38577b'));
         this.note.node.setPosition(261,190);
-        this.note.string=rows.length ? `${rows.length} 家 · 本机成绩展示 · 点名字参观` : '连接真人鸡栏后，可参观同村农场';
+        this.note.string=rows.length ? `${rows.length} 家 · ${(this.metric==='score'||this.metric==='value') && this.client.online?.account?'线上账本':'本机成绩'} · 点名字参观` : '连接真人鸡栏后，可参观同村农场';
         this.rankRows.forEach((b,i)=>{
             const k=this.offset+i, row=rows[k];b.node.active=!!row;
             if(!row)return;
@@ -235,9 +269,9 @@ export class AlbumView {
             pic.node.setScale(level>=3?1.2:1,level>=3?1.2:1,1);this.art.show(pic,guardFrame(GUARD_KEYS[type],level));
         });
         this.status.string=this.metric==='prosperity' ? row.prosperity===undefined ? '连接新版邻里服务后可查看繁荣榜' : `繁荣 ${row.prosperity}/100  ·  ${LANDMARKS.filter(l=>row.prosperity>=l.score).map(l=>l.name).join('、') || '农场 Lv.5 开放建设'}`
-            : this.metric==='score' ? `第 ${period(this.s.pass.day)+1} 赛季 · ${RANKS[rankOf(row.score||0)]} · 以本季最近同步积分排名，换季重新计分`
+            : this.metric==='score' ? this.client.online?.account?`第 ${this.client.online.account.season} 赛季 · ${RANKS[rankOf(row.score||0)]} · 仅计线上积分，换季重新计分`:'旧版村庄展示分 · 未核验'
             : this.metric==='best' ? `鸡窝 Lv.${row.nest} · ${p.birds} 只鸡 · ${SCENES[scene]} · 好友仅本机收藏`
-            : this.metric==='value' ? `共 ${p.birds} 只 · 田园 / 金 / 彩虹 / 钻石分别计 10 / 30 / 60 / 100 分，小鸡减半，变异另加 50`
+            : this.metric==='value' ? this.client.online?.account?`线上鸡群 ${p.birds} 只 · 起始两只田园鸡，每只 10 分，孵出变异鸡每只增加 60 分`:'旧版村庄展示分 · 未核验'
             : `上阵 ${p.guards.length} 位 · 按前 24 位护卫的基础造价计分，每升一级增加基础分的 50%`;
     }
     private raidBoss: Sprite;
@@ -474,11 +508,12 @@ export class AlbumView {
         this.map.hide();this.boardNode.active=true;
         this.pages.forEach((n, i) => { n.active = i === page; this.tabs[i].updateBg(i === page ? '#227a59' : '#6b3926'); });
         const a = this.s.album, me = this.client.mine, live = this.client.online;
-        this.header.string = `${title(a)}  ·  声望 Lv.${rank(a)}`;
+        this.header.string = `声望 Lv.${rank(a)}`;
         this.note.node.setPosition(0,194);
         this.tabs[2].updateText(this.client.pursuit.length ? '足迹反击' : '成长足迹');
         if (page === 3) { this.paintRank(); return; }
         if (page === 4) { this.paintRaid(); return; }
+        if (page === 5) { this.paintAccount(); return; }
         if (page === 0) {
             const time = a.drops === LIMIT ? '今日已集齐' : a.drops === 0 ? '距首抽 ' + clock(Math.ceil(a.next - a.seconds)) : '下次判定 ' + clock(Math.ceil(a.next - a.seconds));
             this.note.string = `今日已玩 ${clock(a.seconds)}     ${time}     已获 ${a.drops}/${LIMIT} 张     图鉴 ${a.found.length}/8`;

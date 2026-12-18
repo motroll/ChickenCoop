@@ -1,3 +1,4 @@
+import type { FarmCredit } from './FarmLedger';
 import { validOrder } from './Arena';
 import { watchPlan } from './Manor';
 import { dayKey, Move, newDay, resolveMove, yard, Yard, Watchmate } from './Village';
@@ -23,7 +24,7 @@ export function album(now: number) {
     return { day, seconds: 0, next: 600, drops: 0, misses: 0, days: 0, fame: 0, used: 0, trial: 1,
         bag: { steal: 0, trap: 0, gift: 0, purse: 0, mend: 0, frost: 0, rally: 0, golden: 0 },
         found: [] as Card[], mine: yard('home', '我家', day), bots, visits: 0,
-        drillWon:false, raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
+        credit:undefined as FarmCredit|undefined, drillWon:false, raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
 }
 export type Album = ReturnType<typeof album>;
 export function rank(a: Album): number { return Math.min(20, 1 + Math.floor(a.fame / 100)); }
@@ -97,11 +98,16 @@ export function validAlbum(a: Album): boolean {
         && (a.trial === undefined || (Number.isSafeInteger(a.trial) && a.trial >= 0 && a.trial <= 1))
         && Array.isArray(a.found) && a.found.every(k => KEYS.includes(k)) && validYard(a.mine)
         && Array.isArray(a.bots) && a.bots.length === 3 && a.bots.every(validYard) && typeof a.token === 'string'
+        && (a.credit===undefined || (!!a.credit && a.credit.token===a.token && count(a.credit.paid)
+            && Array.isArray(a.credit.gear) && a.credit.gear.length===54 && a.credit.gear.every(count)
+            && Array.isArray(a.credit.birds) && a.credit.birds.length===6 && a.credit.birds.every(count)))
         && (a.pending === null || (!!a.pending && count(a.pending.seq) && count(a.pending.revision)
             && (a.pending.hot===undefined || (a.pending.hot===true && a.pending.action==='revenge'))
             && (a.pending.trail===undefined || (a.pending.action==='steal' && typeof a.pending.trail==='string'
                 && /^(?:!|[a-q]{1,300})$/.test(a.pending.trail)))
             && typeof a.pending.target==='string' && (a.pending.arena!==undefined
                 ? a.pending.seq>0 && validOrder(a.pending.action,a.pending.arena)
-                : ['steal','trap','gift','take','revenge','raid','like','aid'].includes(a.pending.action))));
+                : ['farmGold','farmForge','farmHatch'].includes(a.pending.action)
+                    ? a.pending.seq>0 && /^\d+$/.test(a.pending.target) && a.pending.revision>0
+                    : ['steal','trap','gift','take','revenge','raid','like','aid'].includes(a.pending.action))));
 }

@@ -174,6 +174,7 @@ export class Game extends Component {
         this.atlas.challenge=id=>this.cockfight?.openPanel(id);
         this.atlas.backToVillage=()=>this.album.openMap();
         this.cockfight.openLeague=()=>this.atlas?.openPanel();
+        this.adventure.openAccount=()=>this.album.openAt(5);
         this.manor=new ManorView(dialogs,this.sim,this.worldView,this.save);
         this.panels.openManor=()=>{
             if (this.growth.open || this.album.open || this.adventure.open || this.workshop.open || this.errand.open || this.cockfight?.open) return;

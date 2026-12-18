@@ -38,6 +38,8 @@ type request struct {
 	Page     int       `json:"page"`
 }
 type response struct {
+	Account       FarmLedger `json:"account"`
+	Tier          int        `json:"tier"`
 	Arena         ArenaBoard `json:"arena"`
 	SocialVersion int        `json:"socialVersion"`
 	ServerTime    int64      `json:"serverTime"`
@@ -87,6 +89,9 @@ func validate(users database) error {
 	ids := map[string]bool{}
 	for k, p := range users {
 		if p != nil {
+			if !p.Account.valid() {
+				return errors.New("invalid farm ledger")
+			}
 			if p.Ledger.Training < 0 || p.Ledger.Training > maxTraining || p.Ledger.LastDay < 0 {
 				return errors.New("invalid arena ledger")
 			}
@@ -160,6 +165,9 @@ func (s *server) handle(req request) (any, error) {
 	// Older clients attach snapshots to every action. Do not let an action or
 	// a retry also write the player's offline backup or public preview.
 	if req.Move != nil {
+		if farmMove(req.Move.Action) && (req.Progress != nil || req.Postcard != nil) {
+			return fail("农场指令不能附带存档")
+		}
 		if req.Move.Arena != nil && (req.Progress != nil || req.Postcard != nil) {
 			return fail("请刷新真人名册后重新选择阵容")
 		}
@@ -235,6 +243,17 @@ func (s *server) handle(req request) (any, error) {
 	if user == nil {
 		return fail("未找到原鸡栏，请连接原来的村庄")
 	}
+	before := user.Account
+	user.Account.sync(now, day)
+	if user.Account != before {
+		dirty = true
+	}
+	if req.Postcard != nil {
+		// Retain cosmetics only. Even pre-upgrade clients cannot import wealth.
+		card := *req.Postcard
+		card.Season, card.Points, card.Rare, card.Birds, card.Flock = 0, 0, 0, 0, nil
+		req.Postcard = &card
+	}
 	if req.Move == nil && user.Ledger.attend(day) {
 		dirty = true
 	}
@@ -270,10 +289,18 @@ func (s *server) handle(req request) (any, error) {
 				return fail("鸡栏已更新，请刷新后重试")
 			}
 			var outcome Result
-			if m.Arena != nil {
+			if farmMove(m.Action) {
+				outcome = user.order(*m, day, s.roll)
+			} else if m.Arena != nil {
 				outcome = user.compete(data, *m, day, now, s.roll)
+				if outcome.OK && m.Action != "arenaPost" && day == user.Account.Day {
+					user.Account.award(farmDuel)
+				}
 			} else if m.Action == "raid" {
 				outcome = user.strike(data, *m, day)
+				if outcome.OK && day == user.Account.Day {
+					user.Account.award(farmRaid)
+				}
 			} else {
 				target := farms[*m.Target]
 				stopped := 0
@@ -293,6 +320,9 @@ func (s *server) handle(req request) (any, error) {
 		}
 		result = &user.Last.Result
 	}
+	if !user.Account.valid() {
+		return nil, errors.New("unbalanced farm transaction")
+	}
 	if dirty {
 		payFestival(farms)
 		if err := s.commit(data); err != nil {
@@ -309,8 +339,8 @@ func (s *server) handle(req request) (any, error) {
 	sort.Slice(others, func(i, j int) bool { return others[i].ID < others[j].ID })
 	pages := max(1, (len(others)+2)/3)
 	page := max(0, req.Page) % pages
-	reply := response{SocialVersion: 1, ServerTime: now, SneakVersion: 3, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
-	if req.Postcard != nil {
+	reply := response{Account: user.Account, Tier: farmTier(user.Account.Points), SocialVersion: 1, ServerTime: now, SneakVersion: 3, Atlas: others, Progress: user.Progress, Token: token, Seq: user.Seq, Mine: user.Farm, Neighbors: others[page*3 : min(len(others), page*3+3)], Page: page, Pages: pages, Result: result}
+	if req.Postcard != nil || req.Move != nil && user.Postcard != nil {
 		reply.Ranking = standings(data, day)
 	}
 	reply.Arena = arenaBoard(data, user, day)
@@ -354,6 +384,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if json.Unmarshal(raw, &req) != nil {
 		w.WriteHeader(400)
 		io.WriteString(w, `{"error":"请求格式错误"}`)
+		return
+	}
+	if req.Move != nil && farmMove(req.Move.Action) && !strictArenaJSON(raw) {
+		json.NewEncoder(w).Encode(map[string]string{"error": "农场指令格式错误"})
 		return
 	}
 	if req.Move != nil && req.Move.Arena != nil {

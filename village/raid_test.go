@@ -132,7 +132,7 @@ func TestVillageScoresAndRaid(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := out.(response)
-		if r.Ranking[0].Power != 1245 || r.Ranking[0].Value != 175 {
+		if r.Ranking[0].Power != 1245 || r.Ranking[0].Value != 20 || r.Ranking[0].Preview.Rare != 0 {
 			t.Fatal("wrong score")
 		}
 		return r

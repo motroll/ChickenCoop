@@ -31,7 +31,7 @@ export class PassView {
     private breed:UIButton;
     private dress:UIButton;
     private claim:UIButton;
-    constructor(n:Node,private s:Sim,private save:FarmSave,private art:GuardArt,private info:Label,private note:Label) {
+    constructor(n:Node,private s:Sim,private save:FarmSave,private art:GuardArt,private info:Label,private note:Label,openAccount:()=>void) {
         const text=(x:number,y:number,size=15,color='#fff0c8')=>{
             const l=uiLabel(n,'',size,color,true);l.lineHeight=size+6;l.node.setPosition(x,y);return l;
         };
@@ -50,7 +50,8 @@ export class PassView {
         this.dress=button('PassDress','',-146,-111,169,()=>this.changeHouse());
         this.rank=text(191,139,16,'#ffe093');
         this.bar=uiNode('RankProgress',n).addComponent(Graphics);this.bar.node.setPosition(191,117);
-        ['赛季任务','段位奖励'].forEach((v,i)=>this.tabs.push(button('PassMode_'+i,v,83+216*i,87,208,()=>{
+        button('OnlineSeason','线上账本',339,87,138,openAccount);
+        ['本地任务','段位奖励'].forEach((v,i)=>this.tabs.push(button('PassMode_'+i,v,44+147*i,87,140,()=>{
             this.rewards=!!i;this.paint();
         })));
         const ink=(parent:Node,str:string,x:number,y:number,size=15,color='#62381f')=>{
@@ -112,7 +113,7 @@ export class PassView {
         if(this.season!==n){this.season=n;this.chosen=current;this.rewards=rankOf(p.points)>p.claimed;}
         this.prompt=false;
         const i=this.chosen,t=THEMES[i], r=rankOf(p.points), due=r-p.claimed;
-        this.info.string=`S${n+1} ${THEMES[current].name}   ·   第 ${d+1}/28 天   ·   ${passDate(p.day+27-d)} 截止`;
+        this.info.string=`本地 S${n+1} ${THEMES[current].name}   ·   第 ${d+1}/28 天   ·   ${passDate(p.day+27-d)} 截止`;
         this.title.string=t.name+(i===current?' · 当季':' · 图册');
         this.art.show(this.plate,'yard/board_pass_'+i);
         this.detail.string=t.bird+'  ·  '+t.effect;
@@ -126,7 +127,7 @@ export class PassView {
         const base=GOALS[r-1]||0;
         meter(this.bar,r===GOALS.length?1:(p.points-base)/(GOALS[r]-base),422,'#f2bf54');
         this.tabs.forEach((b,j)=>b.updateBg(+this.rewards===j?'#a55223':'#31675a'));
-        this.tabs[1].updateText(due?`段位奖励 · ${due} 档可领`:'段位奖励');
+        this.tabs[1].updateText(due?`奖励 · ${due} 档`:'段位奖励');
         this.track.active=this.rewards;this.jobs.active=!this.rewards;
         const gifts=prizes(current,p),season=THEMES[current];
         const gear='gear_'+GEAR[season.gear-1].icon;

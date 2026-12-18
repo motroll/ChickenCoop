@@ -26,19 +26,24 @@ func TestSeasonBoundary(t *testing.T) {
 	}
 	old := sync("", first)
 	b := sync("", second)
-	if b.Ranking[0].Score != 1580 || b.Ranking[1].Score != 0 {
-		t.Fatal("future points counted")
+	if b.Ranking[0].Score != 0 || b.Ranking[1].Score != 0 {
+		t.Fatal("unverified points counted")
+	}
+	m := Move{Action: "farmForge", Seq: 1, Target: &old.Mine.ID, Revision: &old.Mine.Day}
+	v, err := s.handle(request{Token: &old.Token, Move: &m})
+	if err != nil || v.(response).Ranking[0].Score != 15 {
+		t.Fatal("verified forge not scored")
 	}
 	now = now.Add(time.Second)
 	r := sync(b.Token, second)
-	if r.Ranking[0].Score != 0 || r.Ranking[0].Preview.Skin != 1 || r.Ranking[1].Score != 35 {
+	if r.Ranking[0].Score != 0 || r.Ranking[0].Preview.Skin != 1 || r.Ranking[1].Score != 0 {
 		t.Fatal("Beijing reset did not preserve old cosmetics")
 	}
 	next := *second
 	next.Points = 185
 	next.Skin = 1
-	if sync(old.Token, &next).Ranking[0].Score != 185 {
-		t.Fatal("postcard did not update")
+	if got := sync(old.Token, &next); got.Ranking[0].Score != 0 || got.Account.Points != 0 || got.Account.Forge != 1 || got.Account.Season != 2 {
+		t.Fatal("season rollover trusted the postcard or lost equipment")
 	}
 	for _, bad := range []Postcard{{Skin: 4}, {Season: -1}, {Points: 1581}, {Points: -1}} {
 		bad.Guards = [][4]int{}

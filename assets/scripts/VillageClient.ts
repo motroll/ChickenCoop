@@ -1,6 +1,7 @@
 import { ArenaBoard, ArenaPick, ArenaRow, arenaBlock, validOrder } from './Arena';
 import { HEROES, validLife } from './FarmLife';
 import { validProject } from './Estate';
+import { FarmLedger, deliver, validLedger } from './FarmLedger';
 import { period, refreshPass } from './HarvestPass';
 import { CARDS, spend, trialLeft, useTrial, tickAlbum } from './Album';
 import { practiceLayout, watchPlan } from './Manor';
@@ -8,7 +9,7 @@ import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
 import { Sim } from './Sim';
-import { dayKey, freshSeconds, Social, blocked, Move, Neighbor, neighbor, payFestival, resolveMove, Yard, Result } from './Village';
+import { dayKey, freshSeconds, FarmAction, Social, blocked, Move, Neighbor, neighbor, payFestival, resolveMove, Yard, Result } from './Village';
 
 // 网页预览默认与游戏同主机；微信/正式服可在这里填写独立的 HTTPS 地址。
 const location = (globalThis as any).location;
@@ -27,6 +28,7 @@ export interface Weekly {
     leaders:{id:string; name:string; damage:number}[];
 }
 interface VillageReply {
+    account?:FarmLedger; tier?:number;
     arena?:ArenaBoard;
     sneakVersion?:number;
     socialVersion?:number;
@@ -182,6 +184,12 @@ export class VillageClient {
         this.save.flush();
         return result.text;
     }
+    public async farm(action:FarmAction):Promise<string> {
+        const live=this.online;
+        if(!live?.account || live.token!==this.sim.album.token || this.outdated)return '请先同步农场账本';
+        if(action==='farmHatch' && !this.sim.freeBeds)return this.sim.noBedHint;
+        return this.submit({action,target:live.mine.id,revision:live.account.day,seq:live.seq+1});
+    }
     public async compete(attack:number,pick?:ArenaPick,target?:ArenaRow,revenge=false):Promise<string> {
         const live=this.online, board=live?.arena;
         if(!live||!board?.inventory||this.outdated)return '请先同步真人擂台';
@@ -251,7 +259,9 @@ export class VillageClient {
     }
     private preview() {
         refreshPass(this.sim);
-        return {progress:this.sim.farm,postcard:this.postcard()};
+        // Local previews remain useful for practice, never submit inventory or pass scores.
+        const {decor,skin,chapter,scene,guards}=this.postcard();
+        return {progress:this.sim.farm,postcard:{decor,skin,chapter,scene,guards,birds:0}};
     }
     public postcard() {
         const flock = Array(8).fill(0);
@@ -261,7 +271,7 @@ export class VillageClient {
             guards:this.sim.towers.slice(0,24).map(t => [GUARD_KEYS.indexOf(t.type),Math.round(t.x),Math.round(t.y),t.level])};
         return postcard;
     }
-    public async connect(page = 0): Promise<string> {
+    public async connect(page = 0, farmSync=false): Promise<string> {
         if (this.running) return '潜入中';
         if (this.busy) return '正在连接';
         const a = this.sim.album;
@@ -275,24 +285,35 @@ export class VillageClient {
             const reply = await post({token:a.token,page,move:move?.trail?{...move,action:'sneak'}:move,...(move?{}:this.preview())});
             if (reply.error) {
                 // A newer receipt on another device superseded this arena order. Never resubmit it as a new fight.
+                if(move?.action.startsWith('farm')){a.pending=null;this.online=null;this.save.flush();}
                 if(move?.arena&&['鸡栏已更新，请刷新后重试','请刷新真人名册后重新选择阵容'].includes(reply.error)){a.pending=null;this.save.flush();}
                 return reply.error;
             }
             if (!reply.mine || !reply.token || !Array.isArray(reply.neighbors) || (move && !reply.result)) throw Error();
+            if(a!==this.sim.album || (a.token && a.token!==reply.token) || (move && reply.seq!==move.seq))throw Error();
+            if(reply.account && !validLedger(reply.account,reply.tier))throw Error();
+            if(move?.action.startsWith('farm') && (!reply.account || reply.mine.id!==move.target))throw Error();
             a.token = reply.token;
             // Actions return a receipt, not a fresh farm showcase. Keep the last list for this village.
             if (move && !reply.ranking && this.online?.token===reply.token) reply.ranking=this.online.ranking;
             this.clockOffset=reply.serverTime ? reply.serverTime*1000-Date.now() : 0;
-            const festival=move && !move.arena && !this.online?.mine.festivalPaid && reply.mine.festivalPaid && reply.result?.ok;
+            const festival=move && !move.action.startsWith('farm') && !move.arena && !this.online?.mine.festivalPaid && reply.mine.festivalPaid && reply.result?.ok;
             this.online = reply;
             if (reply.progress) this.mergeProgress(reply.progress);
             const credited=this.creditRaid(reply.weekly);
-            if (move) { this.finish(move, reply.result!); a.pending = null; }
+            if (move) {
+                if(!move.action.startsWith('farm'))this.finish(move, reply.result!);
+                a.pending = null;
+            }
+            const delivery=reply.account?deliver(this.sim,reply.account):'';
             if (!this.save.flush()) return '连接成功，本机未能保存，请刷新重试';
+            if(delivery)return [reply.result?.text,delivery,credited].filter(Boolean).join(' · ');
             if (credited && move?.action!=='raid') return (reply.result?.text || '世界首领奖励已补发')+' · '+credited;
             if(festival)return reply.result!.text+' · 本周丰收奖励已到账';
+            if(farmSync && !move)return '';
             return reply.result?.text || (reply.neighbors.length ? '已同步真人鸡栏' : '还没有其他玩家加入，等好友连接同一个村庄');
         } catch {
+            if(move?.action.startsWith('farm') || !move)this.online=null;
             return move ? '结算待确认 · 重连后自动核对，勿重复出牌' : '暂时连不上邻里服务，可在练习场和电脑邻居玩';
         } finally { this.busy = false; }
     }

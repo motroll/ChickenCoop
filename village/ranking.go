@@ -88,18 +88,14 @@ func seasonNumber(day int) int {
 	return 1 + (day-seasonEpoch)/seasonLength
 }
 func standings(users database, day int) []Standing {
-	season := seasonNumber(day)
 	rows := make([]Standing, 0, len(users))
 	for _, p := range users {
 		if p.Progress == nil || p.Postcard == nil || !p.Postcard.valid() {
 			continue
 		}
 		power, _ := p.Postcard.strength()
-		score := 0
-		if season > 0 && p.Postcard.Season == season {
-			score = p.Postcard.Points
-		}
-		rows = append(rows, Standing{Prosperity: p.Progress.prosperity(), Score: score, Value: p.Postcard.value(), Power: power, ID: p.Farm.ID, Name: p.Farm.Name, Best: p.Progress.BestWave, Level: p.Progress.Level, Nest: p.Progress.NestLevel, Preview: p.Postcard})
+		card := p.verifiedCard(day)
+		rows = append(rows, Standing{Prosperity: p.Progress.prosperity(), Score: card.Points, Value: card.value(), Power: power, ID: p.Farm.ID, Name: p.Farm.Name, Best: p.Progress.BestWave, Level: p.Progress.Level, Nest: p.Progress.NestLevel, Preview: &card})
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].Best != rows[j].Best {

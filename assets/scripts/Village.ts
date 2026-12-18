@@ -2,8 +2,9 @@ import type { ArenaAction, ArenaOrder } from './Arena';
 import { END, replay } from './Sneak';
 // 同一份结算规则供本机练习场和邻里服务使用，只依赖标准 JS。
 export const dayKey = (now: number) => Math.floor((now + 8 * 3600000) / 86400000);
-export type Action = ArenaAction | 'steal' | 'trap' | 'gift' | 'take' | 'revenge' | 'like' | 'aid' | 'raid';
-export type Social = Exclude<Action, 'raid'|ArenaAction>;
+export type FarmAction = 'farmGold'|'farmForge'|'farmHatch';
+export type Action = FarmAction | ArenaAction | 'steal' | 'trap' | 'gift' | 'take' | 'revenge' | 'like' | 'aid' | 'raid';
+export type Social = Exclude<Action, 'raid'|ArenaAction|FarmAction>;
 export interface Watchmate {from:string;kind:number;level:number;}
 export interface Incident {
     aid?:Watchmate;

@@ -41,6 +41,23 @@ for(const action of ['revenge','raid']) {
     s.album.pending={action,target:'1',revision:20200,seq:1};
     assert.deepEqual(reload(s).album.pending,s.album.pending);
 }
+// Old saves have no watermark. Trusted deltas survive reload, a full nest and repeated sync.
+{
+    const {validLedger,deliver}=load('./FarmLedger');
+    const legacy=new Sim();delete legacy.album.credit;legacy.gold=321;legacy.bag[5]=2;
+    const f=reload(legacy);f.album.token='a'.repeat(64);
+    while(f.freeBeds>0)f.addChicken('adult');
+    const l={version:1,day:21000,season:1,points:30,daily:6,prizes:0,gold:15,paid:45,produced:90,
+        forge:1,hatch:1,pity:0,gear:Array(54).fill(0),birds:[0,0,0,0,0,1]};
+    l.gear[4]=1;
+    assert.ok(validLedger(l,1));assert.ok(!validLedger({...l,gold:9999},1));assert.ok(!validLedger(l,5));
+    assert.match(deliver(f,l),/待接回/);assert.equal(f.gold,366);assert.equal(f.bag[5],3);
+    const recovered=reload(f);recovered.chickens.pop();deliver(recovered,l);
+    const again=reload(recovered);deliver(again,l);
+    assert.equal(again.gold,366);assert.equal(again.bag[5],3);
+    assert.equal(again.chickens.filter(c=>c.mutation==='king' && c.locked).length,1);
+    assert.equal(again.album.credit.birds[5],1);
+}
 async function online(url) {
     let lose=false;const sent=[];
     global.wx={request:async req=>{
@@ -59,12 +76,13 @@ async function online(url) {
     await v.connect();assert.ok(v.online?.weekly);
     farm.farm.incubatorLevel=1;
     await v.connect();assert.equal(farm.incubatorLevel,4);
-    assert.equal(v.online.ranking[0].value,170);
+    assert.equal(v.online.ranking[0].value,20);
+    assert.equal(v.online.account.gold,120);assert.equal(farm.pass.points,185);
+    assert.equal(farm.chickens[0].mutation,'king');
     assert.equal(v.online.ranking[0].preview.skin,1);
-    assert.equal(v.online.ranking[0].preview.points,185);
-    const {OPEN_DAY,period}=load('./HarvestPass');
-    const serverDay=v.online.weekly.day;
-    assert.equal(v.online.ranking[0].score,serverDay>=OPEN_DAY && period(serverDay)===period(farm.pass.day)?185:0);
+    assert.equal(v.online.ranking[0].preview.points||0,0);
+    assert.equal(v.online.ranking[0].score,0);
+    assert.ok(!('points' in sent.at(-1).postcard));
     assert.equal(v.online.ranking[0].power,100);
     const second=new Sim(),u=new VillageClient(second,new FarmSave(second,'second'));
     await u.connect();assert.equal(u.online.ranking.length,2);
@@ -101,6 +119,22 @@ async function online(url) {
     const rank=third.online.ranking.find(p=>p.id===third.mine.id);
     assert.equal(rank.prosperity,68);assert.equal(rank.prosperity,load('./FarmLife').prosperity(restored.farm));
     assert.equal(restored.farm.reputation,150);assert.equal(restored.album.pending,null);
+    const seed=new Sim(),bank=new VillageClient(seed,new FarmSave(seed,'bank'));
+    seed.gold=456;seed.bag[5]=4;await bank.connect();
+    lose=true;await bank.farm('farmForge');assert.equal(seed.album.pending.action,'farmForge');
+    assert.equal(seed.gold,456);assert.equal(seed.bag.reduce((a,b)=>a+b),4);
+    const back=new Sim(),store=new FarmSave(back,'bank');assert.ok(store.load());
+    const wallet=new VillageClient(back,store);await wallet.connect();
+    assert.equal(wallet.online.account.gold,60);assert.equal(wallet.online.account.forge,1);
+    assert.equal(back.album.pending,null);assert.equal(back.bag.reduce((a,b)=>a+b),5);
+    await wallet.connect();assert.equal(back.bag.reduce((a,b)=>a+b),5);
+    await wallet.farm('farmGold');assert.equal(back.gold,501);await wallet.connect();assert.equal(back.gold,501);
+    assert.equal(wallet.online.account.gold,15);
+    await wallet.farm('farmForge');assert.equal(wallet.online.account.forge,1);
+    const before=second.chickens.length;await u.connect();await u.farm('farmHatch');
+    assert.equal(second.chickens.length,before+1);assert.ok(second.chickens.at(-1).mutation);
+    assert.equal(u.online.ranking.find(r=>r.id===u.mine.id).value,80);
+    console.log('Live Go: verified farm grants, lost forge receipt, withdrawal and hatch passed');
     console.log('Live Go: weekly milestone replay, local inventory and permanent path sync passed');
     console.log('Live Go: two farms, four boards and skins, shared HP, lost response, reload and idempotent retry passed');
 }

@@ -67,6 +67,7 @@ export class AdventureView {
     private progress: {label:Label; meter:Graphics}[]=[];
     private entry: UIButton;
     private daily: UIButton;
+    public openAccount?:()=>void;
     private passView: PassView;
     private tasks: {icon:Sprite;title:Label;desc:Label;bar:Graphics;reward:Label;button:UIButton}[]=[];
     private orderCount: Label;
@@ -314,7 +315,9 @@ export class AdventureView {
         });
         label(this.pages[4],'完成委托累积印章，解锁后可随时切换 · 不消耗印章',0,-117,15,'#bff1cf');
         this.note = label(p,'',0,-178,15,'#62301e');
-        this.passView=new PassView(this.pages[6],s,this.save,art,this.info,this.note);
+        this.passView=new PassView(this.pages[6],s,this.save,art,this.info,this.note,()=>{
+            if(this.openAccount){this.menu.active=false;this.openAccount();}
+        });
         this.back=btn(p,'GuideBack','返回农场',0,-222,196,43,()=>this.menu.active=false);
         this.encounter = mask(dialogs,'Encounter');
         const event = board(this.encounter,art,'EncounterBoard','encounter',0,0,820,432);

@@ -75,6 +75,7 @@ type Receipt struct {
 	Result Result `json:"result"`
 }
 type Player struct {
+	Account FarmLedger  `json:"account"`
 	Ledger  ArenaLedger `json:"arenaLedger"`
 	Retired *ArenaState `json:"retiredArena,omitempty"`
 	Arena   *ArenaState `json:"arena,omitempty"`
@@ -166,6 +167,9 @@ func (m Move) valid() bool {
 	}
 	if m.Trail != "" {
 		return false
+	}
+	if farmMove(m.Action) {
+		return *m.Target != ""
 	}
 	switch m.Action {
 	case "raid":
