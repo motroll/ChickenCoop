@@ -1,4 +1,5 @@
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
+import { crown } from './ArenaView';
 import { paintSign } from './FarmBoard';
 import { trialLeft } from './Album';
 import { guardFrame, GuardArt } from './GuardArt';
@@ -41,6 +42,7 @@ export class VillageMap {
     private visit:Node;
     private photo:Sprite;
     private house:Sprite;
+    private regalia:Node;
     private garden:Graphics;
     private guards:Sprite[]=[];
     private hens:Sprite[]=[];
@@ -115,6 +117,8 @@ export class VillageMap {
         }
         this.garden=uiNode('VisitDecor',this.visit,908,511).addComponent(Graphics);
         this.house=art.sprite(this.visit,'VisitCoop',142);this.house.node.setPosition(-231,34);
+        this.regalia=uiNode('ChampionCrest',this.visit);this.regalia.setPosition(-231,100);
+        crown(this.regalia.addComponent(Graphics),0,0,1.15);
         for(let i=0;i<24;i++)this.guards.push(art.sprite(this.visit,'HostGuard'+i,56));
         for(let i=0;i<8;i++)this.hens.push(art.sprite(this.visit,'HostHen'+i,33));
         this.title=text(this.visit,'',468,214,25,gold);
@@ -321,6 +325,7 @@ export class VillageMap {
             pin.name.string=(this.s.album.friends.includes(v.id)?'★ ':'')+v.name+(own&&this.c.online?' · 我家':'');
             const status=own?(v.trap?'已设防':'未设防'):mapState(this.c,v);
             pin.state.string=`${v.hens} 只鸡  ·  ${this.stale?'待同步':v.aid&&status==='未设防'?'援卫驻防':status}`;
+            if(v.champion)crown(g,0,80,.95);
             if(v.aid&&!this.stale){
                 g.fillColor=hexColor('#244962');g.circle(67,59,22);g.fill();
                 g.strokeColor=hexColor('#ffd578');g.lineWidth=3;g.circle(67,59,22);g.stroke();
@@ -346,7 +351,8 @@ export class VillageMap {
         this.support.node.setPosition(own?0:-194,0);
         this.support.string=(y.aid?`${sender?.id===mine.id?'我家':sender?.name||'邻居'}援卫 Lv.${y.aid.level} · 守到零点`:'暂无援卫  ·  可增派一名巡逻哨')+
             (own?`     |     本周 ${y.likes||0} 赞   ·   守住 ${y.stops||0} 次`:'');
-        this.title.string=own?'我的庄园':y.name;
+        this.regalia.active=!!y.champion;
+        this.title.string=(y.champion?'擂主 · ':'')+(own?'我的庄园':y.name);
         this.stats.string=pic?`农场 Lv.${p.level}  ·  ${pic.birds} 只鸡\n${pic.guards.length} 位护卫  ·  ${pic.decor?.filter(Boolean).length||0} 件布置`:'尚未同步庄园\n仅展示默认鸡舍';
         const helping=!this.stale&&y.aid?.from===mine.id;
         const defense=this.stale?'待同步':y.aid?(y.trap?'双重设防':'援卫驻防'):y.trap?'已设防':'未设防';

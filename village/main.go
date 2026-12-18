@@ -37,6 +37,7 @@ type request struct {
 	Page     int       `json:"page"`
 }
 type response struct {
+	Arena         ArenaBoard `json:"arena"`
 	SocialVersion int        `json:"socialVersion"`
 	ServerTime    int64      `json:"serverTime"`
 	SneakVersion  int        `json:"sneakVersion"`
@@ -84,6 +85,9 @@ func loadFile(file string) (database, error) {
 func validate(users database) error {
 	ids := map[string]bool{}
 	for k, p := range users {
+		if p != nil && p.Arena != nil && !p.Arena.Entry.valid() {
+			return errors.New("invalid arena lineup")
+		}
 		if len(k) != 64 || p == nil || p.Farm.ID == "" || ids[p.Farm.ID] || p.Farm.Hens < 1 {
 			return errors.New("invalid village record")
 		}
@@ -167,6 +171,10 @@ func (s *server) handle(req request) (any, error) {
 	dirty := false
 	for k, p := range s.users {
 		tmp := *p
+		if p.Arena != nil {
+			a := *p.Arena
+			tmp.Arena = &a
+		}
 		tmp.Farm.Tracks = append([]string(nil), p.Farm.Tracks...)
 		tmp.Farm.Visited = append([]string{}, p.Farm.Visited...)
 		// Upgrade stored layouts too. A changed route invalidates outstanding attempts.
@@ -184,6 +192,9 @@ func (s *server) handle(req request) (any, error) {
 		}
 		data[k] = &tmp
 		farms[tmp.Farm.ID] = &tmp.Farm
+	}
+	if closeArenaSeason(data, seasonNumber(day)) {
+		dirty = true
 	}
 	if token == "" {
 		if req.Move != nil || len(data) >= 200 {
@@ -221,6 +232,13 @@ func (s *server) handle(req request) (any, error) {
 	var result *Result
 	if m := req.Move; m != nil {
 		stamp := fmt.Sprintf("%d:%s:%s:%d", m.Seq, m.Action, *m.Target, *m.Revision)
+		if m.Arena != nil {
+			payload, err := json.Marshal(m.Arena)
+			if err != nil {
+				return nil, err
+			}
+			stamp += ":" + digest(string(payload))
+		}
 		if m.Hot {
 			stamp += ":hot"
 		}
@@ -232,7 +250,9 @@ func (s *server) handle(req request) (any, error) {
 				return fail("鸡栏已更新，请刷新后重试")
 			}
 			var outcome Result
-			if m.Action == "raid" {
+			if m.Arena != nil {
+				outcome = user.compete(data, *m, day, now, s.roll)
+			} else if m.Action == "raid" {
 				outcome = user.strike(data, *m, day)
 			} else {
 				target := farms[*m.Target]
@@ -273,6 +293,7 @@ func (s *server) handle(req request) (any, error) {
 	if req.Postcard != nil {
 		reply.Ranking = standings(data, day)
 	}
+	reply.Arena = arenaBoard(data, user, day)
 	reply.Weekly = user.weekly(data, day)
 	reply.Pursuit = []Neighbor{}
 	for _, id := range user.Farm.Tracks {

@@ -169,6 +169,8 @@ export class Game extends Component {
             else if (key === 'atlas') this.album.openMap();
         };
         this.album.openArenaMap=()=>this.atlas?.openPanel();
+        this.cockfight.bindVillage(this.album.client);
+        this.atlas.openLive=()=>this.cockfight?.openLive();
         this.atlas.challenge=id=>this.cockfight?.openPanel(id);
         this.atlas.backToVillage=()=>this.album.openMap();
         this.cockfight.openLeague=()=>this.atlas?.openPanel();

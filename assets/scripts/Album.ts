@@ -1,3 +1,4 @@
+import { validOrder } from './Arena';
 import { watchPlan } from './Manor';
 import { dayKey, Move, newDay, resolveMove, yard, Yard, Watchmate } from './Village';
 
@@ -100,5 +101,7 @@ export function validAlbum(a: Album): boolean {
             && (a.pending.hot===undefined || (a.pending.hot===true && a.pending.action==='revenge'))
             && (a.pending.trail===undefined || (a.pending.action==='steal' && typeof a.pending.trail==='string'
                 && /^(?:!|[a-q]{1,300})$/.test(a.pending.trail)))
-            && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid', 'like', 'aid'].includes(a.pending.action) && typeof a.pending.target === 'string'));
+            && typeof a.pending.target==='string' && (a.pending.arena!==undefined
+                ? a.pending.seq>0 && validOrder(a.pending.action,a.pending.arena)
+                : ['steal','trap','gift','take','revenge','raid','like','aid'].includes(a.pending.action))));
 }

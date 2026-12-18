@@ -76,12 +76,16 @@ func (c *Postcard) valid() bool {
 func sameCard(a, b *Postcard) bool {
 	return a != nil && slices.Equal(a.Decor, b.Decor) && a.Skin == b.Skin && a.Season == b.Season && a.Points == b.Points && slices.Equal(a.Flock, b.Flock) && a.Rare == b.Rare && a.Scene == b.Scene && a.Birds == b.Birds && a.Chapter == b.Chapter && slices.Equal(a.Guards, b.Guards)
 }
+
+const seasonLength = 28
+
+var seasonEpoch = int(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC).Unix() / 86400)
+
 func seasonNumber(day int) int {
-	start := int(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC).Unix() / 86400)
-	if day < start {
+	if day < seasonEpoch {
 		return 0
 	}
-	return 1 + (day-start)/28
+	return 1 + (day-seasonEpoch)/seasonLength
 }
 func standings(users database, day int) []Standing {
 	season := seasonNumber(day)

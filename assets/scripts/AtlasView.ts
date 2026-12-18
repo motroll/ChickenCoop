@@ -31,6 +31,7 @@ export class AtlasView {
     private enter: UIButton;
     private card: Node;
     public challenge?:(id:number)=>void;
+    public openLive?:()=>void;
     public backToVillage?:()=>void;
     private challengeBtn:UIButton;
     private schedule:Label;
@@ -103,8 +104,12 @@ export class AtlasView {
         uiButton(panel,'AtlasClose',140,44,'回村庄','#276952',()=>{this.close();this.backToVillage?.();},paintSign).node.setPosition(-481,-291);
         uiButton(panel,'AtlasHome',143,44,'我的庄园','#3d5c52',()=>{this.centerOn(true);this.pick(this.plots[0]);},paintSign).node.setPosition(-328,-291);
         uiButton(panel,'AtlasTop',164,44,'本轮积分榜','#8a5a20',()=>this.showBoard(),paintSign).node.setPosition(-163,-291);
-        uiButton(panel,'AtlasMatch',236,48,'前往擂台  ·  备战','#9a4224',()=>this.go(0),paintSign).node.setPosition(57,-291);
-        uiButton(panel,'AtlasOut',78,44,'缩小','#3d5c52',()=>this.zoomBy(-.1),paintSign).node.setPosition(234,-291);
+        uiButton(panel,'AtlasMatch',118,46,'备战室','#276952',()=>this.go(0),paintSign).node.setPosition(-11,-291);
+        uiButton(panel,'AtlasLive',133,46,'真人擂台','#9a4224',()=>{
+            if(farmAccess(this.sim)<UNLOCK.cock){this.schedule.string=`农场 Lv.${UNLOCK.cock} 开放对战`;return;}
+            if(this.openLive){this.close();this.openLive();}
+        },paintSign).node.setPosition(121,-291);
+        uiButton(panel,'AtlasOut',78,44,'缩小','#3d5c52',()=>this.zoomBy(-.1),paintSign).node.setPosition(236,-291);
         uiButton(panel,'AtlasIn',78,44,'放大','#3d5c52',()=>this.zoomBy(.1),paintSign).node.setPosition(322,-291);
         uiButton(panel,'AtlasExit',158,44,'回农场','#276952',()=>this.close(),paintSign).node.setPosition(460,-291);
 

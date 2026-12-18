@@ -1,8 +1,9 @@
+import type { ArenaAction, ArenaOrder } from './Arena';
 import { END, replay } from './Sneak';
 // 同一份结算规则供本机练习场和邻里服务使用，只依赖标准 JS。
 export const dayKey = (now: number) => Math.floor((now + 8 * 3600000) / 86400000);
-export type Action = 'steal' | 'trap' | 'gift' | 'take' | 'revenge' | 'like' | 'aid' | 'raid';
-export type Social = Exclude<Action, 'raid'>;
+export type Action = ArenaAction | 'steal' | 'trap' | 'gift' | 'take' | 'revenge' | 'like' | 'aid' | 'raid';
+export type Social = Exclude<Action, 'raid'|ArenaAction>;
 export interface Watchmate {from:string;kind:number;level:number;}
 export interface Incident {
     aid?:Watchmate;
@@ -15,13 +16,14 @@ export function freshSeconds(me:Yard,id:string,now:number) {
     return Math.max(0,Math.min(midnight,event.at+1800)-now);
 }
 export interface Yard {
+    champion?:number;
     aid?:Watchmate; likes?:number; stops?:number; heists?:number; harvest?:number; festivalPaid?:boolean;
     incidents?:Incident[];
     id: string; name: string; hens: number; watch?: number; rice: number; trap: boolean;
     day: number; losses: number; tracks?: string[]; visited: string[]; logs: string[]; revision: number;
 }
-export type Neighbor = Pick<Yard, 'id' | 'name' | 'hens' | 'trap' | 'losses' | 'revision' | 'watch' | 'aid' | 'likes' | 'stops' | 'heists' | 'harvest'>;
-export interface Move { action: Action; target: string; revision: number; seq: number; trail?: string; hot?:boolean; }
+export type Neighbor = Pick<Yard, 'champion' | 'id' | 'name' | 'hens' | 'trap' | 'losses' | 'revision' | 'watch' | 'aid' | 'likes' | 'stops' | 'heists' | 'harvest'>;
+export interface Move { arena?:ArenaOrder; action: Action; target: string; revision: number; seq: number; trail?: string; hot?:boolean; }
 export interface Result { ok: boolean; text: string; }
 export function yard(id: string, name: string, day: number): Yard {
     return { id, name, hens: 3, rice: 30, trap: false, day, losses: 0, visited: [], logs: [], revision: 0 };

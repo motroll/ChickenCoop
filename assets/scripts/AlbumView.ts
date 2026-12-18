@@ -56,7 +56,7 @@ export class AlbumView {
     private timeline=false;
     private timelineButton:UIButton;
     private milestones: Label;
-    private client: VillageClient;
+    public readonly client: VillageClient;
     private map: VillageMap;
     private sneak?:SneakView;
     private boardNode: Node;

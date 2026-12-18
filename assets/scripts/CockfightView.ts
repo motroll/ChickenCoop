@@ -1,4 +1,7 @@
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
+import { ArenaView } from './ArenaView';
+import { arenaEntry } from './Arena';
+import { VillageClient } from './VillageClient';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
 import { GuardArt } from './GuardArt';
@@ -23,6 +26,7 @@ import {
  */
 export class CockfightView {
     private overlay: Node;
+    private live?:ArenaView;
     private state: Label;
     private mats: Label;
     private slots: UIButton[] = [];
@@ -117,10 +121,11 @@ export class CockfightView {
         this.start.node.setPosition(126,-92);
         this.drill=uiButton(panel,'CockPractice',192,44,'免费切磋','#34627a',()=>this.begin(true),paintSign);
         this.drill.node.setPosition(341,-92);
-        uiButton(panel,'CockMap',320,44,'赛区地图 · 选对手 / 看排名','#975222',()=>{
+        uiButton(panel,'CockMap',188,44,'电脑联赛','#975222',()=>{
             if(this.phase==='fight'||!this.openLeague)return;
             this.close();this.openLeague();
-        },paintSign).node.setPosition(-244,-234);
+        },paintSign).node.setPosition(-355,-234);
+        uiButton(panel,'CockLive',203,44,'真人擂台','#973321',()=>this.openLive(),paintSign).node.setPosition(-143,-234);
         this.shout = uiButton(panel, 'CockShout', 268, 38, '叫阵', '#8a4a1c', () => this.callOut(), paintSign);
         this.shout.node.setPosition(240, -140);
         this.turn = uiLabel(panel, '', 16, '#562b18', true); this.turn.node.setPosition(240, -184);
@@ -132,6 +137,16 @@ export class CockfightView {
         this.overlay.active = false;
     }
 
+    public bindVillage(c:VillageClient){
+        this.live=new ArenaView(this.overlay,this.art,c,()=>!!this.sim.album.pending);
+    }
+    public openLive(){
+        if(!this.live||this.phase==='fight')return;
+        if(!this.open)this.openPanel();
+        if(!this.open)return;
+        const bird=this.current();
+        this.live.show(arenaEntry(bird,this.kit,this.preferred),this.preferred);
+    }
     public openPanel(id=0): void {
         if (this.blocked()) return;
         // 跨周期先结算上一轮的改装，再读这一轮的空档。
@@ -254,6 +269,7 @@ export class CockfightView {
     }
     public update(dt: number): void {
         if(!this.open)return;
+        if(this.live?.open){this.live.update(dt);return;}
         if(this.motion>0)this.animate(dt);
         if(this.phase!=='fight'||!this.duel){
             if(this.book.cycle<cycleStart()){this.openPanel();return;}

@@ -1,3 +1,4 @@
+import { ArenaBoard, ArenaEntry, ArenaRow, arenaBlock, validOrder } from './Arena';
 import { HEROES, validLife } from './FarmLife';
 import { validProject } from './Estate';
 import { period, refreshPass } from './HarvestPass';
@@ -26,6 +27,7 @@ export interface Weekly {
     leaders:{id:string; name:string; damage:number}[];
 }
 interface VillageReply {
+    arena?:ArenaBoard;
     sneakVersion?:number;
     socialVersion?:number;
     serverTime?:number;
@@ -145,7 +147,7 @@ export class VillageClient {
     private finish(move: Move, result: Result) {
         if (!result.ok) return;
         if (move.action === 'take') this.sim.addChicken('adult');
-        else if (move.action !== 'revenge' && move.action !== 'raid' && move.action !== 'like' && move.action !== 'aid') {
+        else if (move.action==='steal'||move.action==='trap'||move.action==='gift') {
             if (this.sim.album.bag[move.action] > 0) spend(this.sim.album, move.action);
             else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
         }
@@ -179,6 +181,18 @@ export class VillageClient {
         this.finish(move, result);
         this.save.flush();
         return result.text;
+    }
+    public async compete(attack:number,entry?:ArenaEntry,target?:ArenaRow,revenge=false):Promise<string> {
+        const live=this.online, board=live?.arena;
+        if(!live||!board||this.outdated)return '请先同步真人擂台';
+        const action=entry?'arenaPost':revenge?'arenaReturn':'arenaFight';
+        if(!entry){
+            if(!target||target.id===this.mine.id)return '请选择其他庄主';
+            const why=arenaBlock(board,target.id,revenge);if(why)return why;
+        }
+        const arena={day:live.mine.day,own:board.self?.revision||0,attack,entry};
+        if(!validOrder(action,arena))return '请检查参赛阵容';
+        return this.submit({action,arena,seq:live.seq+1,target:target?.id||'',revision:target?.revision||0});
     }
     public async raid(team: number): Promise<string> {
         const live = this.online, w = live?.weekly;
@@ -255,13 +269,17 @@ export class VillageClient {
         this.busy = true;
         try {
             const reply = await post({token:a.token,page,move:move?.trail?{...move,action:'sneak'}:move,...(move?{}:this.preview())});
-            if (reply.error) return reply.error;
+            if (reply.error) {
+                // A newer receipt on another device superseded this arena order. Never resubmit it as a new fight.
+                if(move?.arena&&reply.error==='鸡栏已更新，请刷新后重试'){a.pending=null;this.save.flush();}
+                return reply.error;
+            }
             if (!reply.mine || !reply.token || !Array.isArray(reply.neighbors) || (move && !reply.result)) throw Error();
             a.token = reply.token;
             // Actions return a receipt, not a fresh farm showcase. Keep the last list for this village.
             if (move && !reply.ranking && this.online?.token===reply.token) reply.ranking=this.online.ranking;
             this.clockOffset=reply.serverTime ? reply.serverTime*1000-Date.now() : 0;
-            const festival=move && !this.online?.mine.festivalPaid && reply.mine.festivalPaid && reply.result?.ok;
+            const festival=move && !move.arena && !this.online?.mine.festivalPaid && reply.mine.festivalPaid && reply.result?.ok;
             this.online = reply;
             if (reply.progress) this.mergeProgress(reply.progress);
             const credited=this.creditRaid(reply.weekly);

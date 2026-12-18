@@ -12,6 +12,7 @@ type Watchmate struct {
 	Level int    `json:"level"`
 }
 type Neighbor struct {
+	Champion int        `json:"champion,omitempty"`
 	Aid      *Watchmate `json:"aid,omitempty"`
 	Likes    int        `json:"likes,omitempty"`
 	Stops    int        `json:"stops,omitempty"`
@@ -57,12 +58,13 @@ type Yard struct {
 	Logs    []string `json:"logs"`
 }
 type Move struct {
-	Hot      bool    `json:"hot,omitempty"`
-	Trail    string  `json:"trail,omitempty"`
-	Action   string  `json:"action"`
-	Target   *string `json:"target"`
-	Revision *int    `json:"revision"`
-	Seq      int     `json:"seq"`
+	Arena    *ArenaOrder `json:"arena,omitempty"`
+	Hot      bool        `json:"hot,omitempty"`
+	Trail    string      `json:"trail,omitempty"`
+	Action   string      `json:"action"`
+	Target   *string     `json:"target"`
+	Revision *int        `json:"revision"`
+	Seq      int         `json:"seq"`
 }
 type Result struct {
 	OK   bool   `json:"ok"`
@@ -73,6 +75,7 @@ type Receipt struct {
 	Result Result `json:"result"`
 }
 type Player struct {
+	Arena *ArenaState `json:"arena,omitempty"`
 	// Lifetime grants survive the weekly reset and lost client responses.
 	RaidOre   int       `json:"raidOre"`
 	RaidCards int       `json:"raidCards"`
@@ -94,6 +97,10 @@ func (p *Player) refresh(day int) {
 		return
 	}
 	p.Plays = 0
+	if p.Arena != nil {
+		p.Arena.Fought = nil
+		p.Arena.Returned = nil
+	}
 	if (y.Day+3)/7 != (day+3)/7 {
 		y.FestivalPaid = false
 		y.Likes, y.Stops, y.Heists, y.Harvest = 0, 0, 0, 0
@@ -144,6 +151,12 @@ func (m Move) valid() bool {
 		return false
 	}
 	if m.Target == nil || m.Revision == nil || *m.Revision < 0 || m.Seq < 1 || len(*m.Target) > 12 {
+		return false
+	}
+	if m.Action == "arenaPost" || m.Action == "arenaFight" || m.Action == "arenaReturn" {
+		return m.Arena != nil && m.Trail == ""
+	}
+	if m.Arena != nil {
 		return false
 	}
 	if m.Action == "sneak" {
