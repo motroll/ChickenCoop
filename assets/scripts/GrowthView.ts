@@ -1,3 +1,4 @@
+import { styleLabel, UI } from './UIKit';
 import { ReportView } from './ReportView';
 import { LifeView } from './LifeView';
 import { FRIENDS, reunionDue, promiseText, nickname } from './FarmLife';
@@ -99,7 +100,8 @@ export class GrowthView {
 
     constructor(parent: Node, private s: Sim, private save: FarmSave, resumed: boolean, private art: GuardArt, dialogs = parent, private restart = (inherited=false) => { if (!inherited) s.init(); }) {
         this.badge = shortcut(parent, art, 'battle_rank', 'FarmLevel', 510, 312, 252, 80, () => this.showProfile(false));
-        this.badge.label.node.setPosition(28, 8);
+        this.badge.label.node.setPosition(32, 8);
+        styleLabel(this.badge.label,UI.font.note);
         this.bar = uiNode('Experience', this.badge.node, 156, 8).addComponent(Graphics);
         this.bar.node.setPosition(28, 0);
         this.overlay = uiNode('GrowthOverlay', dialogs, 1280, 720);
@@ -383,8 +385,7 @@ export class GrowthView {
             const goal = xpFor(f.level);
             const status = this.save.status.includes('失败') || this.save.status.includes('不可用')
                 ? this.save.status : f.level === MAX_LEVEL ? `声望 ${f.reputation}` : `${f.xp}/${goal} 经验`;
-            this.badge.label.fontSize = status.length > 8 || f.level >= 10 ? 13 : 14;
-            this.badge.updateText(`成长 Lv.${f.level}  ${status}`);
+            this.badge.updateText(status===this.save.status ? status : `Lv.${f.level}  ${status.replace(' 经验','')}`);
             const g = this.bar;
             g.clear(); g.fillColor = hexColor('#102d27'); roundRect(g, -78, -15, 156, 7, 2); g.fill();
             const ratio = f.level === MAX_LEVEL ? Math.min(1,f.reputation/LEGACY_COST) : f.xp / goal;

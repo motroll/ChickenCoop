@@ -9,6 +9,53 @@ import { clamp, hexColor, rgba, roundRect } from './Utils';
 
 export const FONT = 'PingFang SC, Microsoft YaHei, Hiragino Sans GB, sans-serif';
 
+// 1280 × 720 设计坐标。控件只使用这两种高度；旧面板可逐页迁移。
+export const UI = {
+    grid: 8,
+    font: { display: 48, title: 36, section: 28, body: 24, note: 20 },
+    height: { compact: 48, normal: 64 },
+    color: {
+        base: '#0f2a24', green: '#1f5a45', deep: '#14382c', wood: '#a55223', ink: '#4a2a12',
+        rim: '#d9a441', text: '#fffdf5', sub: '#e8dcc0', muted: '#b9a888', gold: '#f0b429',
+        danger: '#ef4444', blue: '#315477', success: '#4ca86a',
+    },
+} as const;
+export const ACTION = { primary: UI.color.wood, secondary: UI.color.green, info: UI.color.blue } as const;
+export type TypeSize = typeof UI.font[keyof typeof UI.font];
+export function styleLabel(label: Label, size: TypeSize, color: string = UI.color.text, outline = true) {
+    label.fontSize = size;
+    label.lineHeight = Math.round(size * 1.375);
+    label.color = hexColor(color);
+    label.enableOutline = outline;
+    if (outline) {
+        label.outlineWidth = 2;
+        label.outlineColor = hexColor('#2b1c12');
+    }
+    return label;
+}
+export function gameLabel(parent: Node, value: string, size: TypeSize = UI.font.body,
+    color: string = UI.color.text, bold = true, outline = color !== UI.color.ink) {
+    return styleLabel(uiLabel(parent, value, size, color, bold), size, color, outline);
+}
+// Navigation and ordinary actions have a consistent hit target independent of the caption.
+export function gameButton(parent: Node, name: string, width: number, title: string,
+    role: keyof typeof ACTION, click: () => void, paint: Parameters<typeof uiButton>[7], large = false) {
+    const b = uiButton(parent, name, width, large ? UI.height.normal : UI.height.compact,
+        title, ACTION[role], click, paint);
+    styleLabel(b.label, UI.font.body);
+    return b;
+}
+// Bound mixed Chinese/Latin names and hints without shrinking text below the reading size.
+export function shortText(value: string, units: number) {
+    let used = 0, prefix = '';
+    for (const ch of value) {
+        used += /[ -~]/.test(ch) ? .6 : 1;
+        if (used > units) return Array.from(prefix).slice(0, -1).join('') + '…';
+        prefix += ch;
+    }
+    return value;
+}
+
 /** 基础节点创建 */
 export function uiNode(name: string, parent: Node | null, w = 0, h = 0): Node {
     const n = new Node(name);

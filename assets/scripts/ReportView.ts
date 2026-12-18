@@ -2,10 +2,11 @@ import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc
 import { advice, moment, ranking, WatchStats } from './BattleReport';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
-import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // Reuse the same sheet for the chest receipt and voluntarily revisiting a watch.
+const {font:F,color:C}=UI;
 export class ReportView {
     readonly node:Node;
     private title:Label;
@@ -36,28 +37,28 @@ export class ReportView {
     private cardData:{v:WatchStats;end:number;level:number;caption:string}|null=null;
 
     constructor(parent:Node,private art:GuardArt,close:()=>void,toggle:()=>void) {
-        const n=this.node=board(parent,art,'BossChest','oak',0,0,936,640);
-        const text=(x:number,y:number,size:number,color:string,str='')=>{
-            const l=uiLabel(n,str,size,color,true);l.node.setPosition(x,y);return l;
+        const n=this.node=board(parent,art,'BossChest','oak',0,0,1120,672);
+        const text=(x:number,y:number,size:TypeSize,color:string,str='')=>{
+            const l=gameLabel(n,str,size,color,true);l.node.setPosition(x,y);return l;
         };
-        this.title=text(0,255,25,'#ffe495');
+        this.title=text(0,272,F.title,C.text);
         const frame=uiNode('ReportInk',n).addComponent(Graphics);
-        frame.fillColor=rgba('#102f27',.47);
-        for (const x of [-402,14]) {roundRect(frame,x,-72,388,216,14);frame.fill();}
+        frame.fillColor=rgba(C.deep,.85);
+        for (const x of [-480,8]) {roundRect(frame,x,-72,472,232,16);frame.fill();}
         this.bars=uiNode('DamageBars',n).addComponent(Graphics);
-        this.totals=text(0,178,18,'#fff0c3');
-        text(-208,115,17,'#ffd67e','护卫输出前三  ·  同类合计');
-        text(208,115,17,'#ffd67e','鸡舍损失耐久  ·  按来袭方向');
+        this.totals=text(0,192,F.body,C.text);
+        text(-248,128,F.section,C.gold,'护卫输出前三');
+        text(248,128,F.section,C.gold,'鸡舍受损来源');
         for (let i=0;i<3;i++) {
-            const y=65-i*51, icon=art.sprite(n,'ReportGuard'+i,45);icon.node.setPosition(-363,y);
-            text(70,y,16,'#d4eadc',['左路','右路','空中'][i]);
-            this.rows.push({icon,name:text(-296,y,15,'#fff4cd'),amount:text(-76,y,16,'#abf3d2'),loss:text(344,y,16,'#ffd7a1')});
+            const y=72-i*56, icon=art.sprite(n,'ReportGuard'+i,48);icon.node.setPosition(-448,y);
+            text(72,y,F.body,C.sub,['左路','右路','空中'][i]);
+            this.rows.push({icon,name:text(-360,y,F.note,C.text),amount:text(-80,y,F.note,C.text),loss:text(400,y,F.body,C.text)});
         }
-        this.story=text(0,-93,17,'#ffdc98');this.hint=text(0,-123,16,'#daf5dc');
-        this.loot=text(0,-178,16,'#67341a');
-        this.action=uiButton(n,'ClaimChest',228,46,'开启全部宝箱','#187656',close,paintSign);
-        this.toggle=uiButton(n,'SwitchReport',204,46,'上一段战报','#315477',toggle,paintSign);
-        this.shareBtn=uiButton(n,'ShareReport',168,46,'分享战报 ›','#8a5a2b',()=>{
+        this.story=text(0,-96,F.body,C.text);this.hint=text(0,-136,F.note,C.sub);
+        this.loot=text(0,-192,F.note,C.ink);
+        this.action=gameButton(n,'ClaimChest',224,'开启全部宝箱','primary',close,paintSign);
+        this.toggle=gameButton(n,'SwitchReport',200,'上一段战报','info',toggle,paintSign);
+        this.shareBtn=gameButton(n,'ShareReport',184,'分享战报','secondary',()=>{
             if (!this.cardData) return;
             this.card.active=true;
         },paintSign);
@@ -66,70 +67,70 @@ export class ReportView {
         const card=this.card=uiNode('ShareCard',n,420,600);
         card.addComponent(BlockInputEvents);
         const paper=card.addComponent(Graphics);
-        paper.fillColor=rgba('#08150f',.52);roundRect(paper,-208,-298,416,600,18);paper.fill();
-        paper.fillColor=hexColor('#7a4a2a');roundRect(paper,-204,-294,408,592,16);paper.fill();
-        paper.fillColor=hexColor('#fff4d7');roundRect(paper,-196,-286,392,576,12);paper.fill();
-        paper.fillColor=hexColor('#184539');roundRect(paper,-196,172,392,118,12);paper.fill();
-        paper.fillColor=hexColor('#e9c56d');paper.rect(-196,169,392,4);paper.fill();
-        paper.fillColor=hexColor('#d9b877');paper.rect(-196,-2,392,3);paper.fill();
-        paper.fillColor=hexColor('#d9b877');paper.rect(-196,-140,392,3);paper.fill();
-        const ct=(x:number,y:number,size:number,color:string,str='')=>{
-            const l=uiLabel(card,str,size,color,true);l.node.setPosition(x,y);return l;
+        paper.fillColor=rgba(C.base,.52);roundRect(paper,-208,-298,416,600,18);paper.fill();
+        paper.fillColor=hexColor(C.ink);roundRect(paper,-204,-294,408,592,16);paper.fill();
+        paper.fillColor=hexColor(C.sub);roundRect(paper,-196,-286,392,576,12);paper.fill();
+        paper.fillColor=hexColor(C.green);roundRect(paper,-196,172,392,118,12);paper.fill();
+        paper.fillColor=hexColor(C.rim);paper.rect(-196,169,392,4);paper.fill();
+        paper.fillColor=hexColor(C.rim);paper.rect(-196,-2,392,3);paper.fill();
+        paper.fillColor=hexColor(C.rim);paper.rect(-196,-140,392,3);paper.fill();
+        const ct=(x:number,y:number,size:TypeSize,color:string,str='')=>{
+            const l=gameLabel(card,str,size,color,true);l.node.setPosition(x,y);return l;
         };
-        ct(0,266,17,'#ffe495','我的鸡窝  ·  守夜战报');
-        this.cardWave=ct(0,216,48,'#fff4cd','');
-        this.cardCaption=ct(0,186,14,'#c7e6d5','');
-        ct(-138,146,14,'#8a5a34','护卫输出前三  ·  同类合计');
+        ct(0,266,F.note,C.text,'我的鸡窝  ·  守夜战报');
+        this.cardWave=ct(0,224,F.display,C.text,'');
+        this.cardCaption=ct(0,184,F.note,C.text,'');
+        ct(0,146,F.note,C.ink,'护卫输出前三  ·  同类合计');
         this.cardBars=uiNode('CardBars',card).addComponent(Graphics);
         for (let i=0;i<3;i++) {
             const y=112-i*41;
             const icon=art.sprite(card,'CardGuard'+i,32);icon.node.setPosition(-168,y);
             this.cardIcons.push(icon);
-            this.cardNames.push(ct(-126,y,14,'#5b3b25',''));
-            this.cardAmounts.push(ct(166,y,15,'#1c7250',''));
+            this.cardNames.push(ct(-112,y,F.note,C.ink,''));
+            this.cardAmounts.push(ct(144,y,F.note,C.ink,''));
         }
-        this.cardStory=uiLabel(card,'',16,'#7a4a2a',true);
+        this.cardStory=gameLabel(card,'',F.note,C.ink,true);
         this.cardStory.node.setPosition(0,-40);
         this.cardStory.overflow=Label.Overflow.RESIZE_HEIGHT;
         this.cardStory.node.getComponent(UITransform)!.setContentSize(344,56);
-        this.cardStats=ct(0,-88,15,'#5b3b25','');
-        this.cardLoss=ct(0,-114,14,'#8a5a34','');
-        this.cardFoot=ct(0,-170,14,'#8a5a34','');
-        uiButton(card,'CardCopy',154,40,'复制战绩','#1c7250',()=>this.copyText(),paintSign)
+        this.cardStats=ct(0,-88,F.note,C.ink,'');
+        this.cardLoss=ct(0,-114,F.note,C.ink,'');
+        this.cardFoot=ct(0,-170,F.note,C.ink,'');
+        gameButton(card,'CardCopy',160,'复制战绩','primary',()=>this.copyText(),paintSign)
             .node.setPosition(-84,-225);
-        uiButton(card,'CardBack',154,40,'返回战报','#7a4a2a',()=>{this.card.active=false;},paintSign)
+        gameButton(card,'CardBack',160,'返回战报','secondary',()=>{this.card.active=false;},paintSign)
             .node.setPosition(84,-225);
-        this.cardFeedback=ct(0,-268,12,'#8a5a34','截图保存，分享给朋友');
+        this.cardFeedback=ct(0,-268,F.note,C.ink,'截图保存，分享给朋友');
         card.active=false;
     }
     display(v:WatchStats,end:number,caption:string,receipt:string,canToggle:boolean,previous:boolean,level:number,missing:boolean) {
         const list=ranking(v),loss=v.loss.reduce((a,b)=>a+b,0);
         this.title.string=`${caption}  ·  第 ${v.from===end?end:v.from+'–'+end} 波${v.partial?'（接续存档）':''}`;
-        this.totals.string=`击退 ${v.kills} 只    ·    打断蓄力 ${v.interrupts} 次    ·    失守护卫 ${v.fallen} 位    ·    鸡舍受损 ${loss}`;
-        if (v.decoys) this.totals.string+=`    ·    误击鹰影 ${v.decoys} 次`;
+        this.totals.string=`击退 ${v.kills}   ·   打断 ${v.interrupts}   ·   失守 ${v.fallen}   ·   受损 ${loss}`;
+        if (v.decoys) this.totals.string+=`   ·   误击 ${v.decoys}`;
         if (missing) {
             this.title.string=`首领宝箱  ·  第 ${end} 波`;
             this.totals.string='旧存档没有记录这一段战况';
         }
         const g=this.bars;g.clear();
         const bar=(x:number,y:number,w:number,f:number,color:string)=>{
-            g.fillColor=hexColor('#102e27');roundRect(g,x,y-5,w,10,5);g.fill();
+            g.fillColor=hexColor(C.base);roundRect(g,x,y-5,w,10,5);g.fill();
             if (f>0) {g.fillColor=hexColor(color);roundRect(g,x,y-5,Math.max(10,w*f),10,5);g.fill();}
         };
         this.rows.forEach(({icon,name,amount,loss},i)=>{
-            const row=list[i],y=65-i*51;icon.node.active=!!row;
+            const row=list[i],y=72-i*56;icon.node.active=!!row;
             if (row) this.art.show(icon,guardFrame(row.type,1));
-            name.string=row?.name || '—';amount.string=row?String(row.damage):'';
+            name.string=row?.name || '—';amount.string=row?row.damage>=1000000?Math.floor(row.damage/10000)+'万':String(row.damage):'';
             loss.string=missing?'—':String(v.loss[i]);
-            bar(-248,y,110,row?row.damage/list[0].damage:0,'#76ddb6');
-            bar(112,y,174,v.loss[i]/Math.max(1,...v.loss),'#ffa269');
+            bar(-296,y,144,row?row.damage/list[0].damage:0,C.success);
+            bar(128,y,208,v.loss[i]/Math.max(1,...v.loss),C.gold);
         });
-        this.story.string=missing?'从下一波开始记录战况':moment(v);
-        this.hint.string=missing?'可以正常领取本次奖励':advice(v,level);
+        this.story.string=missing?'从下一波开始记录战况':shortText(moment(v),38);
+        this.hint.string=missing?'可以正常领取本次奖励':shortText(advice(v,level),46);
         this.loot.string=receipt || '只统计实际扣除的耐久与生命值，治疗和修理不会抵消受损记录';
-        this.action.updateText(receipt?'开启全部宝箱':'返回');this.action.node.setPosition(0,-229);
-        this.toggle.node.active=canToggle;this.toggle.node.setPosition(-235,-229);
-        this.shareBtn.node.setPosition(235,-229);
+        this.action.updateText(receipt?'开启全部宝箱':'返回');this.action.node.setPosition(0,-240);
+        this.toggle.node.active=canToggle;this.toggle.node.setPosition(-256,-240);
+        this.shareBtn.node.setPosition(256,-240);
         this.cardData=missing?null:{v,end,level,caption};
         this.shareBtn.node.active=!missing;
         this.card.active=false;
@@ -155,10 +156,10 @@ export class ReportView {
             if (!row) {this.cardNames[i].string='—';this.cardAmounts[i].string='';continue;}
             this.art.show(this.cardIcons[i],guardFrame(row.type,1));
             this.cardNames[i].string=row.name;
-            this.cardAmounts[i].string=String(row.damage);
-            bg.fillColor=hexColor('#e3d3ae');roundRect(bg,-74,y-5,148,10,5);bg.fill();
-            bg.fillColor=hexColor('#3fae82');
-            roundRect(bg,-74,y-5,Math.max(10,148*row.damage/Math.max(1,list[0].damage)),10,5);bg.fill();
+            this.cardAmounts[i].string=row.damage>=1000000?Math.floor(row.damage/10000)+'万':String(row.damage);
+            bg.fillColor=hexColor(C.muted);roundRect(bg,-56,y-5,128,10,5);bg.fill();
+            bg.fillColor=hexColor(C.success);
+            roundRect(bg,-56,y-5,Math.max(10,128*row.damage/Math.max(1,list[0].damage)),10,5);bg.fill();
         }
     }
     private copyText() {

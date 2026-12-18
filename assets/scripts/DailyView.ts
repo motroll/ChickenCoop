@@ -7,10 +7,11 @@ import { dayInPass, OPEN_DAY } from './HarvestPass';
 import { GuardArt } from './GuardArt';
 import { medallion, meter } from './MarketArt';
 import { Sim } from './Sim';
-import { onReveal, uiButton, uiLabel, uiNode, UIButton } from './UIKit';
+import { onReveal, gameButton, gameLabel, uiNode, UIButton, UI, TypeSize } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import type { VillageClient } from './VillageClient';
 
+const { color: C, font: F, grid } = UI;
 export class DailyView {
     private overlay: Node;
     private streak: Label;
@@ -31,67 +32,66 @@ export class DailyView {
         this.overlay = uiNode('DailyOverlay', parent, 1280, 720);
         this.overlay.addComponent(BlockInputEvents);
         const shade = this.overlay.addComponent(Graphics);
-        shade.fillColor = rgba('#091e23', .68); shade.rect(-640, -360, 1280, 720); shade.fill();
-        const panel = board(this.overlay, art, 'DailyBoard', 'oak', 0, 0, 936, 640);
-        const text = (parent: Node, value: string, x: number, y: number, size: number, color: string, bold = true) => {
-            const label = uiLabel(parent, value, size, color, bold);
+        shade.fillColor = rgba(C.base, .68); shade.rect(-640, -360, 1280, 720); shade.fill();
+        const panel = board(this.overlay, art, 'DailyBoard', 'oak', 0, 0, 1136, 672);
+        const text = (parent: Node, value: string, x: number, y: number, size: TypeSize, color: string, bold = true) => {
+            const label = gameLabel(parent, value, size, color, bold);
             label.node.setPosition(x, y);
             return label;
         };
-        text(panel, '今日农场', -324, 255, 27, '#ffe3a0');
-        this.streak = text(panel, '', 0, 254, 18, '#fff1bd');
-        uiButton(panel, 'DailyClose', 148, 44, '回农场', '#276952', () => this.close(), paintSign)
-            .node.setPosition(323, 254);
+        text(panel, '今日农场', -376, 272, F.title, C.text);
+        this.streak = text(panel, '', 0, 272, F.body, C.sub);
+        gameButton(panel, 'DailyClose', 168, '回农场', 'secondary', () => this.close(), paintSign)
+            .node.setPosition(400, 272);
 
         const lines = uiNode('Ruling', panel).addComponent(Graphics);
-        lines.strokeColor = rgba('#efc878', .65); lines.lineWidth = 3;
-        lines.moveTo(-336, 161); lines.lineTo(336, 161); lines.stroke();
+        lines.strokeColor = rgba(C.rim, .8); lines.lineWidth = 3;
+        lines.moveTo(-408, 168); lines.lineTo(408, 168); lines.stroke();
         STREAK.forEach((prize, i) => {
             const n = uiNode('DailyTile' + i, panel);
-            n.setPosition((i - 3) * 112, 161);
+            n.setPosition((i - 3) * 17 * grid, 168);
             const ring = uiNode('Today', n);
             const g = ring.addComponent(Graphics);
-            g.fillColor = hexColor('#ffce56'); g.circle(0, 0, 30); g.fill();
-            medallion(n, 0, 0, 26, '#6c3d27');
+            g.fillColor = hexColor(C.gold); g.circle(0, 0, 30); g.fill();
+            medallion(n, 0, 0, 26, C.ink);
             art.show(art.sprite(n, 'Prize', 44), prize.icon);
-            const day = text(n, '', 0, 39, 14, '#ffe799');
-            text(n, prize.note, 0, -39, 15, '#ffefc5');
+            const day = text(n, '', 0, 40, F.note, C.gold);
+            text(n, prize.note, 0, -40, F.note, C.text);
             onReveal(n, .8, .035 * i);
             this.tiles.push({ ring, day });
         });
-        this.login = uiButton(panel, 'DailyLogin', 758, 44, '', '#b15523', () => this.claim('login'), paintSign);
-        this.login.node.setPosition(0, 83);
-        this.login.label.fontSize = 17;
-        this.receipt = text(panel, '', 0, 83, 18, '#ffe599');
-        this.focus = text(panel, '', -274, 39, 17, '#ffda80');
-        text(panel, '进度可同时累计，奖励依次领取', 227, 39, 14, '#cfddba', false);
+        this.login = gameButton(panel, 'DailyLogin', 944, '', 'primary', () => this.claim('login'), paintSign);
+        this.login.node.setPosition(0, 80);
+        this.receipt = text(panel, '', 0, 80, F.body, C.gold);
+        this.focus = text(panel, '', -320, 32, F.body, C.gold);
+        text(panel, '同时累计，按序领取', 368, 32, F.note, C.sub, false);
         const icons = ['board_icon_fortify', 'board_icon_hatch', 'board_icon_barn'];
         CONTRACTS.forEach((c, i) => {
-            const y = -i * 52;
-            lines.strokeColor = rgba('#ffdf9f', .25); lines.lineWidth = 1;
-            lines.moveTo(-389, y + 25); lines.lineTo(389, y + 25); lines.stroke();
-            const row = uiNode('DailyRow' + i, panel, 780, 50);
+            const y = -16 - i * 56;
+            lines.strokeColor = rgba(C.sub, .25); lines.lineWidth = 1;
+            lines.moveTo(-480, y + 28); lines.lineTo(480, y + 28); lines.stroke();
+            const row = uiNode('DailyRow' + i, panel, 960, 56);
             row.setPosition(0, y);
-            const icon = art.sprite(row, 'Task', 41);
-            icon.node.setPosition(-362, 0);
+            const icon = art.sprite(row, 'Task', 48);
+            icon.node.setPosition(-448, 0);
             art.show(icon, 'yard/' + icons[i]);
-            text(row, c.name, -267, 9, 17, '#ffefca');
-            text(row, c.note, -267, -10, 14, '#ccdbb9', false);
+            text(row, c.name, -320, 0, F.body, C.text);
+            text(row, c.note, -152, 0, F.note, C.sub, false);
             const bar = uiNode('Progress', row).addComponent(Graphics);
-            bar.node.setPosition(-100, 0);
-            const counter = text(row, '', 14, 0, 16, '#ffeec2');
-            text(row, rewardText(c), 151, 0, 16, '#ffd378');
-            const action = uiButton(row, 'DailyClaim' + i, 132, 41, '领取', '#aa5023', () => this.claim(i), paintSign);
-            action.node.setPosition(316, 0);
-            const state = text(row, '', 316, 0, 16, '#cee0bc');
+            bar.node.setPosition(0, 0);
+            const counter = text(row, '', 96, 0, F.note, C.text);
+            text(row, rewardText(c), 216, 0, F.note, C.gold);
+            const action = gameButton(row, 'DailyClaim' + i, 144, '领取', 'primary', () => this.claim(i), paintSign);
+            action.node.setPosition(392, 0);
+            const state = text(row, '', 392, 0, F.note, C.sub);
             this.rows.push({ bar, counter, action, state });
         });
         ['斗鸡擂台', '丰收赛季', '待反击脚印', '明日连签'].forEach((name, i) => {
-            const x = (i - 1.5) * 195;
-            text(panel, name, x, -174, 15, '#8e4a22');
-            this.brief.push(text(panel, '', x, -200, 16, '#502b1a'));
+            const x = (i - 1.5) * 240;
+            text(panel, name, x, -184, F.note, C.ink);
+            this.brief.push(text(panel, '', x, -216, F.note, C.ink));
         });
-        text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -238, 14, '#774521', false);
+        text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -256, F.note, C.ink, false);
         this.overlay.active = false;
     }
 
@@ -145,7 +145,7 @@ export class DailyView {
         this.tiles.forEach(({ ring, day }, i) => {
             ring.active = today === i;
             day.string = i === today ? '今天' : `第 ${i + 1} 天`;
-            day.color = hexColor(today === i ? '#ffda65' : '#c9dbbf');
+            day.color = hexColor(today === i ? C.gold : C.sub);
         });
         const prize = streakPrize(d.streak);
         this.login.node.active = !d.login;
@@ -155,7 +155,7 @@ export class DailyView {
         this.focus.string = d.got === CONTRACTS.length ? '今日契约已全部完成' : `今日契约   ·   已领 ${d.got} / ${CONTRACTS.length}`;
         this.rows.forEach(({ bar, counter, action, state }, i) => {
             const c = CONTRACTS[i], have = Math.min(c.need, d[c.key]);
-            meter(bar, have / c.need, 142, have === c.need ? '#8bdb8e' : '#f6bb58');
+            meter(bar, have / c.need, 112, have === c.need ? C.success : C.gold);
             counter.string = `${have} / ${c.need}`;
             action.node.active = d.got === i && have === c.need;
             state.node.active = !action.node.active;
