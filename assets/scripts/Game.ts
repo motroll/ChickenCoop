@@ -1,0 +1,271 @@
+import { threatenedByTiger } from './BeastKings';
+import { indoors } from './Orchard';
+import { FRIENDS } from './FarmLife';
+import { waitingForFirstMove } from './Rookie';
+import { AdventureView } from './AdventureView';
+import { WorkshopView } from './WorkshopView';
+/**
+ * 鸡舍塔防游戏 - 主控制器组件 (Game Component)
+ * 组装与驱动 Sim 模拟层、WorldView 表现层、Hud 与 Panels UI
+ */
+
+import {
+    _decorator,
+    game, Game as CCGame,
+    Component,
+    EventTouch,
+    EventMouse,
+    Input,
+    input,
+    Node,
+    profiler,
+    UITransform,
+    Vec3,
+} from 'cc';
+import { ErrandView } from './ErrandView';
+import { AlbumView } from './AlbumView';
+import { GrowthView } from './GrowthView';
+import { FarmSave } from './FarmSave';
+import { Hud } from './Hud';
+import { LoginIdentity, LoginView } from './LoginView';
+import { Panels } from './Panels';
+import { Sfx } from './Sfx';
+import { Sim } from './Sim';
+import { uiNode } from './UIKit';
+import { WorldView } from './WorldView';
+
+const { ccclass } = _decorator;
+
+@ccclass('Game')
+export class Game extends Component {
+    private sim!: Sim;
+    private worldView!: WorldView;
+    private hud!: Hud;
+    private panels!: Panels;
+    private loginView: LoginView | null = null;
+    private growth!: GrowthView;
+    private album!: AlbumView;
+    private adventure!: AdventureView;
+    private workshop!: WorkshopView;
+    private errand!: ErrandView;
+    private hidden = false;
+    private hide() { this.hidden = true; Sfx.setHidden(true); this.save?.suspend(); }
+    private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; }
+    private save!: FarmSave;
+    private gameStarted = false;
+
+    onLoad() {
+        // 保证本节点拥有 UITransform，避免 pointerEventProcessor 排序时 trans 为 null
+        let ut = this.node.getComponent(UITransform);
+        if (!ut) {
+            ut = this.node.addComponent(UITransform);
+            ut.setContentSize(1280, 720);
+            ut.setAnchorPoint(0.5, 0.5);
+        }
+
+        // 隐藏 Cocos 调试性能监控 HUD，避免遮挡底部操作面板
+        profiler.hideStats();
+    }
+
+    start() {
+        Sfx.attach(this.node);
+        game.on(CCGame.EVENT_HIDE, this.hide, this);
+        game.on(CCGame.EVENT_SHOW, this.resume, this);
+        this.loginView = new LoginView(this.node, (identity) => this.enterGame(identity));
+    }
+
+    private enterGame(identity: LoginIdentity) {
+        if (this.gameStarted) return;
+        this.gameStarted = true;
+        this.loginView?.destroy();
+        this.loginView = null;
+
+        // 1. 初始化核心模拟器
+        this.sim = new Sim();
+        this.save = new FarmSave(this.sim, identity.mode);
+        const resumed = this.save.load();
+        if (!resumed) {
+            this.sim.rookie.guided = true;
+            this.sim.rookie.accessFloor = 1;
+        }
+
+        // 2. 初始化世界表现层
+        this.worldView = new WorldView(this.node);
+        this.worldView.renderBg(this.sim.region.routes);
+
+        // 3. 初始化顶部 HUD
+        const restart = (inherited=false) => {
+            if (!inherited) {
+                this.sim.init();
+                this.save.flush();
+            }
+            this.worldView.selectedTowerId = null;
+            this.panels.selectTower(null);
+            this.sim.addFloatText(inherited ? `传承成功 · 第 ${this.sim.farm.generation+1} 代` : '鸡舍重建完成，重新开始！', 0, 50, '#22c55e', 22);
+        };
+        this.hud = new Hud(this.node, this.worldView.art, {
+            onRally: () => {
+                if (!this.growth.open && !this.panels.modalOpen) this.sim.rally();
+            },
+            onNextWave: () => {
+                this.sim.startNextWave();
+            },
+            onRestart: restart,
+            onResume: () => { if (this.sim.regrouping) this.errand.launch(); },
+            onSpeed: () => {
+                const speeds = [1, 2, 5, 10];
+                const currentIdx = speeds.indexOf(this.sim.timeScale);
+                const nextSpeed = speeds[(currentIdx + 1) % speeds.length];
+                this.sim.timeScale = nextSpeed;
+            },
+        });
+
+        // 4. 商城与场景共用同一组护卫资源。
+        // Attach the shared modal layer last, above both HUD shortcuts.
+        const dialogs = uiNode('FarmDialogs', null, 1280, 720);
+        this.panels = new Panels(this.node, this.sim, this.worldView.art, dialogs);
+        this.panels.onWipe = () => {
+            this.save.wipe();
+            this.worldView.selectedTowerId = null;
+            this.panels.selectTower(null);
+            this.worldView.renderBg(this.sim.region.routes);
+            this.sim.addFloatText('存档已清空 · 农场回到 Lv.1', 0, 50, '#fbbf24', 22);
+        };
+        this.growth = new GrowthView(this.node, this.sim, this.save, resumed, this.worldView.art, dialogs, restart);
+
+        this.album = new AlbumView(this.node, this.sim, this.save, this.worldView.art,
+            () => this.growth.open || this.panels.modalOpen || this.sim.awaitingReward, dialogs);
+        this.errand = new ErrandView(this.node, dialogs, this.sim, this.save, this.worldView.art,
+            () => this.growth.open || this.panels.modalOpen || this.album.open || this.sim.awaitingReward);
+        this.workshop = new WorkshopView(this.node, dialogs, this.sim, this.save, this.worldView.art,
+            () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open || this.sim.awaitingReward,
+            () => !!this.adventure?.open || this.panels.placing,
+            on => this.hud.dim(on));
+        this.workshop.inspect=(page,id,back)=>this.growth.openLife(page,id,back);
+        this.panels.openGear = id => this.workshop.show(id);
+        this.adventure = new AdventureView(this.node, dialogs, this.sim, this.save, this.worldView.art,
+            () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open || this.workshop.open);
+        // 农场抽屉：底栏不再并排摆六个入口，统一从这里进。
+        this.panels.openMenu = key => {
+            if (key === 'album') this.album.openAt(0);
+            else if (key === 'workshop') this.workshop.show();
+            else if (key === 'errand') this.errand.launch();
+            else if (key === 'adventure') this.adventure.openTab(0);
+            else if (key === 'life') this.growth.openLife(0);
+            else if (key === 'season') this.adventure.openTab(6);
+        };
+        this.node.addChild(dialogs);
+
+        // 5. 监听全局屏幕触摸/鼠标点击（自由建造部署与选中已有装备）
+        input.on(Input.EventType.TOUCH_START, this.onTouchStart, this);
+        input.on(Input.EventType.MOUSE_MOVE, this.onPointerMove, this);
+
+        // 6. 播放轻快乡村背景音乐
+        Sfx.startBgm();
+        if (resumed) this.sim.addFloatText(`欢迎回来，${identity.nickname}`, 0, 110, '#e6c98b', 20);
+    }
+
+    onDestroy() {
+        input.off(Input.EventType.TOUCH_START, this.onTouchStart, this);
+        input.off(Input.EventType.MOUSE_MOVE, this.onPointerMove, this);
+        game.off(CCGame.EVENT_HIDE, this.hide, this);
+        game.off(CCGame.EVENT_SHOW, this.resume, this);
+        if (this.save) {
+            this.album?.dispose();
+            this.save.flush();
+        }
+        this.loginView?.destroy();
+        this.worldView?.dispose();
+        Sfx.stopBgm();
+    }
+
+    private onPointerMove(event: EventMouse) {
+        if (!this.panels.placing) return;
+        const p = event.getUILocation();
+        const pos = this.node.getComponent(UITransform)?.convertToNodeSpaceAR(new Vec3(p.x,p.y,0));
+        this.worldView.placementPoint = pos && pos.x <= 375 && pos.y >= -170 && pos.y <= 265
+            && !this.adventure?.hitsAlarm(pos.x,pos.y) ? pos : null;
+    }
+
+    private onTouchStart(event: EventTouch) {
+        if (this.adventure?.open || this.workshop?.open || this.errand?.open || this.album?.open || this.growth?.open || this.panels.modalOpen || this.sim.waveState === 'over') return;
+        const touchLoc = event.getUILocation();
+        const nodeUiTrans = this.node.getComponent(UITransform);
+        if (!nodeUiTrans) return;
+
+        // 转换成局部世界坐标
+        const localPos = nodeUiTrans.convertToNodeSpaceAR(new Vec3(touchLoc.x, touchLoc.y, 0));
+
+        // 过滤顶部 HUD、地面边界，以及右侧 3x3 商城侧边栏
+        if (this.adventure?.hitsAlarm(localPos.x,localPos.y) || localPos.y > 265 || localPos.y < -170 || localPos.x > 375) {
+            return;
+        }
+
+        if (this.panels.placing) {
+            const moving = this.panels.moving;
+            this.panels.place(localPos.x, localPos.y);
+            if (moving && !this.panels.placing && this.panels.selectedTowerId === moving.id) this.save.flush();
+            return;
+        }
+
+        const clickedTowerId = this.worldView.layout.pick(this.sim.towers, localPos.x, localPos.y);
+
+        if (clickedTowerId !== null) {
+            // 选中已有装备，在农场显现实时射程虚线圈，并在底部面板展开升级/拆除
+            this.worldView.selectedTowerId = clickedTowerId;
+            const guard=this.sim.towers.find(t=>t.id===clickedTowerId);
+            if (guard && threatenedByTiger(this.sim,guard) && this.sim.canMove(guard)) this.panels.beginMove(guard);
+            else this.panels.selectTower(clickedTowerId);
+            Sfx.playButton();
+            return;
+        }
+
+        if (this.sim.arranging && this.sim.farm.level>=FRIENDS && this.panels.selectedTowerId===null) {
+            let closest=Infinity, bird=0;
+            for(const c of this.sim.chickens) {
+                if (indoors(c)) continue;
+                const d=(localPos.x-c.x)**2+(localPos.y-c.y-5)**2;
+                if(d<closest && d<=(c.type==='adult'?21:16)**2) {closest=d;bird=c.id;}
+            }
+            if(bird) {this.growth.openLife(0,bird);return;}
+        }
+        // 2. 点击了草地开阔空地
+        if (this.panels.selectedTowerId !== null) {
+            // 如果之前有选中的装备，点击草地空地则取消选中，返回建造模式
+            this.worldView.selectedTowerId = null;
+            this.panels.selectTower(null);
+        }
+    }
+
+    update(dt: number) {
+        if (this.hidden) return;
+        if (!this.gameStarted) { this.loginView?.update(Math.min(dt,.1)); return; }
+        // 限频与平滑
+        const clampedDt = Math.min(dt, 0.1);
+
+        // 驱动逻辑模拟
+        if (!waitingForFirstMove(this.sim) && !this.panels.modalOpen && !this.growth.open && !this.album.open && !this.errand.open && !this.workshop?.open && !this.adventure?.open) {
+            if (this.sim.playClock(Math.min(dt, .5))) this.save.flush();
+            this.sim.update(clampedDt, this.panels.placing);
+        }
+        this.errand.update(clampedDt);
+        this.album.update();
+        this.workshop?.update();
+        this.save.tick(clampedDt);
+        this.growth.update(clampedDt);
+        this.adventure?.update(clampedDt, this.panels.placing);
+        this.worldView.selectedTowerId = this.panels.selectedTowerId;
+        this.worldView.pendingGuard = this.panels.pendingGuard;
+        this.worldView.movingGuard = this.panels.moving;
+        if (!this.panels.placing || this.adventure?.open || this.workshop?.open || this.errand.open || this.album.open || this.growth.open) {
+            this.worldView.placementPoint = null;
+        }
+
+        // 驱动世界渲染
+        this.worldView.render(this.sim, clampedDt);
+
+        // 驱动 HUD 与面板更新
+        this.hud.update(this.sim, this.panels.placing, clampedDt);
+        this.panels.update();
+    }
+}

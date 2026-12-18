@@ -1,0 +1,1168 @@
+import { AWAKEN, castAwake, RECOVERY, RESIST_WAVE } from './Awakening';
+import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketArt';
+import { skinKey } from './HarvestPass';
+import { onPad } from './Trails';
+import { JOBS } from './Estate';
+import { farmAccess, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
+import { BASE_HP, coverRange, protector, guardHP, repairPrice, salvage } from './Siege';
+import { partners, teamFor, teammate, TEAM_LEVEL, shielded } from './Teamwork';
+import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
+import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
+import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { CONFIG } from './Config';
+import { MenuKey } from './Nav';
+import { pedestal } from './GuardStyle';
+import { GuardArt, guardFrame } from './GuardArt';
+import { Sfx } from './Sfx';
+import { Sim } from './Sim';
+import { Tower, TowerType } from './Types';
+import { onReveal, reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { hexColor, rgba, roundRect } from './Utils';
+import { board, paintSign } from './FarmBoard';
+
+export type PanelTab = 'poultry' | 'defense' | 'tech' | 'farm';
+interface Offer {
+    title: string;
+    detail: string;
+    price?: number;
+    mealWave?: number;
+    eggCost?: number;
+    blocked?: string;
+    guard?: TowerType;
+    batch?: {
+        limit: number;
+        unit: string;
+        effect: (count: number) => string;
+        stock?: ReturnType<Sim['saleStock']>;
+    };
+    action: (count: number) => void;
+}
+const TYPES: TowerType[] = ['trap', 'popcorn', 'slingshot', 'tesla', 'laser', 'frost', 'bull', 'fox'];
+const GOODS = {
+    SellEggs: 'board_market_eggs', Hatch: 'board_market_hatch', SellChicks: 'chick_common', Raise: 'board_market_raise',
+    SellAdult: 'hen_common', Feed: 'board_market_feed', Incubator: 'board_market_incubator', Auto: 'board_market_auto',
+    Repair: 'board_market_repair', Fortify: 'board_market_fortify', TechFeed: 'board_market_feed', ExpandNest: 'board_market_expand',
+} as const;
+
+
+const PAPER='#f8e8c3', SELECTED='#ffcf77';
+
+function sign(n: Node, id: string, w: number, h: number, title: string, color: string, click: () => void) {
+    return uiButton(n, id, w, h, title, color, click, paintSign);
+}
+
+function text(parent: Node, value: string, x: number, y: number, size = 14, color = '#fff3d6', bold = false, left = false): Label {
+    const label = uiLabel(parent, value, size, color, bold);
+    if (left) {
+        label.node.getComponent(UITransform)!.setAnchorPoint(0, .5);
+        label.horizontalAlign = Label.HorizontalAlign.LEFT;
+    }
+    label.node.setPosition(x, y);
+    return label;
+}
+
+/** Hover only inspects. A click runs a free action or opens its quote. */
+export class Panels {
+    public readonly root: Node;
+    public activeTab: PanelTab = 'poultry';
+    public selectedTowerId: number | null = null;
+    private buildType: TowerType | null = null;
+    private moveButton: UIButton;
+    private teamRepair: UIButton;
+    public moving: Tower | null = null;
+    private hovered?: Node;
+    private savedTip: {title: string; detail: string; error: boolean};
+    private pending: { offer: Offer; read: () => Offer; count: number } | null = null;
+    private picker: Node;
+    private amount: Label;
+    private steps: {button: UIButton; x: number; compactX?: number; next: (n: number, max: number) => number}[] = [];
+    private tabs = new Map<PanelTab, UIButton>();
+    private views = new Map<PanelTab, Node>();
+    private rows = new Map<TowerType, { button: UIButton; price: Label }>();
+    private tags=new Map<string,UIButton>();
+    private activeTag?:UIButton;
+    private highlight(key?:string) {
+        const next=key && this.tags.get(key);
+        if (next===this.activeTag) return;
+        this.activeTag?.updateBg(PAPER);
+        this.activeTag=next;
+        next?.updateBg(SELECTED);
+    }
+    private tipTitle: Label;
+    private tipBody: Label;
+    private cancelBuild: UIButton;
+    private dialog: Node;
+    private question: Label;
+    private balance: Label;
+    private instructions: Label;
+    private welcome: Node;
+    private step: Label;
+    private skip: UIButton;
+    private farmNote: Label;
+    private guardNote: Label;
+    private gearButton: UIButton;
+    private awaken:UIButton;
+    private mode:UIButton;
+    private chargeBar:Graphics;
+    private chargeKey='';
+    private stage=0;
+    private access=0;
+    private shelves:Node[];
+    private stockArt=new Map<string,Node>();
+    private receipt:Node;
+    private receiptValue:Label;
+    private receiptCoin:Node;
+    private paidAt=0;
+    private status: Label;
+    private timers: Label;
+    private feedBtn: UIButton;
+    private meal: UIButton;
+    private quoteTitle: Label;
+    private confirm: UIButton;
+    private eggSale: UIButton;
+    private auto: UIButton;
+    private incubator: UIButton;
+    private expansion: UIButton;
+    private nestInfo: Label;
+    public openGear?: (id: number) => void;
+    /** 农场抽屉：一个入口收拢图鉴/工坊/跑腿/冒险/手记/赛季，按等级逐项开放。 */
+    public openMenu?: (key: MenuKey) => void;
+    /** 清空存档（含农场等级与全部元进度），由 Game 提供实现。 */
+    public onWipe?: () => void;
+    private wipeButton?: UIButton;
+    private wipeArmed = 0;
+    private menuStates = new Map<MenuKey, Label>();
+    private menuGate = new Map<MenuKey, () => { open: boolean; state: string }>();
+    private destinations = new Map<MenuKey, Sprite>();
+    private locks = new Map<MenuKey, Node>();
+    private freshTags = new Map<MenuKey, Node>();
+    private freshOpen = new Set<MenuKey>();
+    private menuWasOpen = new Map<MenuKey, boolean>();
+    private hpValue:Label;
+    private farmHP:Graphics;
+    private techHouse:Sprite;
+    private lastHP='';
+    private counters:Label[]=[];
+    private quotePic:Sprite;
+    private inspector: Node;
+    private inspectTitle: Label;
+    private ranks: {pic:Sprite; tag:Label; level:number}[] = [];
+    private inspectStats: Label;
+    private paths:UIButton[]=[];
+    private pathNote:Label;
+    private nextPath=false;
+    private upgrade: UIButton;
+    private sell: UIButton;
+    private repairGuard: UIButton;
+    private costs = new Map<Label, () => number>();
+    private guardPage = 0;
+    private guardPages: UIButton[] = [];
+    private guardGuide: Node;
+    private prevLevel = -1;
+    private prevCount = -1;
+    private prevGold = -1;
+    private prevIncubator = -1;
+    public get modalOpen(): boolean { return this.pending !== null; }
+    public get pendingGuard() { return this.buildType; }
+    public get placing(): boolean { return this.buildType !== null; }
+
+    constructor(parent: Node, private sim: Sim, private art: GuardArt, dialogs = parent) {
+        this.root = board(parent, art, 'Panels', 'stall', 510, -42, 252, 612);
+        const titles: Record<PanelTab, string> = { poultry: '养鸡', defense: '护卫', tech: '科技', farm: '农场' };
+        (Object.keys(titles) as PanelTab[]).forEach((key, i) => {
+            const tab = uiButton(this.root, `Tab_${key}`, 55, 41, titles[key], '#31534a', () => this.switchTab(key),ribbon);
+            tab.node.setPosition((i - 1.5) * 59, 251);
+            this.tabs.set(key, tab);
+            this.views.set(key, uiNode(`View_${key}`, this.root, 242, 464));
+        });
+        this.createGuards(this.views.get('defense')!);
+        this.createFarm(this.views.get('poultry')!);
+        this.createTech(this.views.get('tech')!);
+        this.createDrawer(this.views.get('farm')!);
+        this.createInspector();
+        this.welcome=uiNode('FirstSteps',parent,520,58);
+        this.welcome.setPosition(-120,-300);
+        paintSign(this.welcome.addComponent(Graphics),520,58,'#285847',false);
+        const coach=art.sprite(this.welcome,'Coach',46);
+        coach.node.setPosition(-222,0);art.show(coach,'yard/chick_gold');
+        this.step=text(this.welcome,'',18,0,16,'#fff1cb',true);
+        this.step.lineHeight=22;
+        this.skip=sign(parent,'SkipIntro',138,38,'跳过教学','#5e5842',()=>{
+            this.sim.rookie.guided=false;
+            this.sim.rookie.muted=true;
+            this.update();
+        });
+        this.skip.node.setPosition(-515,-305);
+        this.farmNote=text(this.views.get('poultry')!,'',0,-78,14,'#ffdfa1');
+        this.farmNote.lineHeight=24;
+        this.guardNote=text(this.views.get('defense')!,'',0,-89,14,'#ffdfa1');
+        this.guardNote.lineHeight=24;
+        this.teamRepair = sign(parent,'RepairFormation',216,56,'','#216653',()=>{
+            if (this.modalOpen || this.placing || !this.sim.arranging) return;
+            const before=this.sim.gold;
+            const quote = this.sim.repairQuote();
+            if (quote.cost > this.sim.gold) {
+                this.sim.addFloatText(`还差 ${quote.cost-this.sim.gold}G，可单独抢修`,235,-190,'#ffce88',15);
+            } else if (this.sim.repairFormation()) {
+                this.paid(before);this.update();
+            }
+        });
+        this.teamRepair.node.setPosition(253,-222);
+        this.teamRepair.label.node.setPosition(16,0);
+        const kit = art.sprite(this.teamRepair.node,'RepairKit',34);
+        kit.node.setPosition(-79,0); art.show(kit,'yard/board_icon_repair');
+        const tip = uiNode('Tips', this.root, 222, 120); tip.setPosition(0, -226);
+        this.tipTitle = text(tip, '', 0, 39, 15, '#713519', true);
+        this.tipBody = text(tip, '', 0, -2, 14, '#542e23');
+        this.tipBody.lineHeight = 20;
+        this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', '#885038', () => this.selectTower(this.moving?.id ?? null));
+        this.cancelBuild.node.setPosition(0, -42);
+        // A pooled receipt under the gold counter, away from clickable merchandise and the combo line.
+        this.receipt=uiNode('TradeReceipt',parent,112,29);
+        const face=this.receipt.addComponent(Graphics);
+        face.fillColor=hexColor('#422718');face.roundRect(-56,-14,112,28,13);face.fill();
+        face.strokeColor=hexColor('#f0ba62');face.lineWidth=1.5;face.roundRect(-55,-13,110,26,12);face.stroke();
+        this.receiptCoin=marketImage(this.receipt,art,'coin',-39,0,24,24).node;
+        this.receiptValue=text(this.receipt,'',10,0,16,'#ffdf85',true);
+        this.receipt.active=false;
+        this.createDialog(dialogs);
+        this.switchTab('poultry');
+        this.update();
+    }
+
+    private paid(previous:number) {
+        const delta=this.sim.gold-previous;
+        if (!delta) return;
+        this.paidAt=Date.now();
+        this.receiptValue.string=`${delta>0?'+':'−'}${Math.abs(delta)}G`;
+        this.receiptValue.color=hexColor(delta>0?'#b4ff9b':'#ffdb89');
+        this.receiptValue.fontSize=Math.abs(delta)>=10000?13:16;
+        this.receipt.active=true;
+        this.animateReceipt();
+        reveal(this.receipt,.86);
+    }
+
+    private animateReceipt() {
+        if (!this.receipt.active) return;
+        const age=(Date.now()-this.paidAt)/1000;
+        if (age>=1.1) {this.receipt.active=false;return;}
+        const jump=Math.sin(Math.min(1,age/.36)*Math.PI);
+        this.receiptCoin.setPosition(-39,5*jump);
+        this.receiptCoin.angle=18*jump;
+        this.receipt.setPosition(-535,253+4*jump);
+    }
+
+    private show(title: string, detail: string, error = false): void {
+        this.hovered = undefined;
+        this.savedTip = {title, detail, error};
+        this.paintTip(title, detail, error);
+    }
+
+    private paintTip(title: string, detail: string, error = false): void {
+        this.tipTitle.string = title;
+        this.tipTitle.fontSize=title.length>13?12:title.length>10?13:15;
+        this.tipTitle.color = hexColor(error ? '#ae271d' : '#713519');
+        this.tipBody.string = detail;
+        // 行数多的时候自动收一档字号，别顶到下面的取消按钮
+        this.tipBody.fontSize = detail.length > 34 ? 13 : 14;
+        this.tipBody.node.setPosition(0, this.placing ? 6 : -12);
+        this.cancelBuild.node.active = this.placing;
+    }
+
+    private check(offer: Offer): boolean {
+        const cost = offer.price ?? 0;
+        if (cost > this.sim.gold) {
+            this.show(`金币不足，还差 ${cost - this.sim.gold}G`, `${offer.title} · ${cost}G\n当前余额 ${this.sim.gold}G`, true);
+            return false;
+        }
+        if (offer.blocked || this.sim.waveState === 'over') {
+            this.show(offer.title, offer.blocked || '本局已结束，请重新开始', true);
+            return false;
+        }
+        return true;
+    }
+
+    private offerButton(parent: Node, key: string, w: number, h: number, color: string,
+                        read: () => Offer, paint = paintSign): UIButton {
+        const button = uiButton(parent, key, w, h, '', color, () => this.tap(key, read, parent === this.inspector), paint);
+        button.node.on(Node.EventType.MOUSE_ENTER, () => {
+            if (this.modalOpen || this.placing || !button.node.active) return;
+            const offer = read();
+            this.hovered = button.node;
+            this.highlight(key);
+            const icon=this.stockArt.get(key);
+            if (icon) reveal(icon,.89);
+            this.paintTip(offer.title, offer.detail);
+        });
+        button.node.on(Node.EventType.MOUSE_LEAVE, () => {
+            if (this.hovered !== button.node) return;
+            this.hovered = undefined;
+            this.highlight();
+            const { title, detail, error } = this.savedTip;
+            this.paintTip(title, detail, error);
+        });
+        return button;
+    }
+
+    private tap(key: string, read: () => Offer, direct: boolean): void {
+        if (this.modalOpen) return;
+        this.moving = null;
+        this.buildType = null;
+        const offer = read();
+        this.highlight(key);
+        this.refreshRows();
+        Sfx.playButton();
+        if (!this.check(offer)) return;
+        if (direct || (!offer.batch && !offer.price && offer.eggCost === undefined)) {
+            const before=this.sim.gold;
+            offer.action(1);
+            this.paid(before);
+            if (direct && this.selectedTowerId !== null) this.showBond();
+            this.update();
+            return;
+        }
+        this.pending = { offer, read, count: 1 };
+        this.picker.active = !!offer.batch;
+        this.art.show(this.quotePic,offer.guard?guardFrame(offer.guard,1):'yard/'+(GOODS[key as keyof typeof GOODS] || 'board_icon_eggs'));
+        this.instructions.color=hexColor('#683b22');
+        if (offer.batch) {
+            this.quoteTitle.string = offer.title;
+            this.confirm.updateText(offer.batch.stock ? '确认卖出' : '确认购买');
+            this.changeCount(1);
+        } else if (offer.eggCost !== undefined) {
+            this.quoteTitle.string = '蛋餐助阵';
+            this.confirm.updateText('确认开餐');
+            this.question.string = `第 ${offer.mealWave} 波 · ${offer.eggCost} 枚普通蛋`;
+            this.balance.string = `普通蛋  ${this.sim.mealEggs}  →  ${this.sim.mealEggs - offer.eggCost}`;
+            this.instructions.string = '本波护卫基础伤害 +10%，与喂蛋取高值。';
+        } else {
+            this.quoteTitle.string = offer.title;
+            this.confirm.updateText('确认购买');
+            this.question.string = `花费  ${offer.price} G`;
+            this.balance.string = `当前 ${this.sim.gold}G     购买后 ${this.sim.gold - offer.price}G`;
+            this.instructions.string = offer.guard ? '确认后点选农场空地，放置成功才扣款。' : key==='ExpandNest' ? `鸡位  ${this.sim.nestCapacity} → ${this.sim.nextNest?.capacity}  ·  重建保留` : offer.detail.split('\n')[0];
+        }
+        this.question.node.setPosition(45,offer.batch?72:65);
+        this.balance.node.setPosition(45,offer.batch?40:29);
+        this.dialog.active = true;
+    }
+
+    private closeDialog(): void {
+        this.pending = null;
+        this.dialog.active = false;
+        this.picker.active = false;
+
+    }
+
+    private changeCount(value: number): void {
+        const order = this.pending;
+        if (!order?.offer.batch) return;
+        const {limit, unit, effect, stock} = order.offer.batch;
+        const n = order.count = Math.max(1, Math.min(limit, value));
+        const compact = limit <= 10;
+        this.amount.node.setPosition(compact ? -42 : -63, 0);
+        this.amount.string = limit === 1 ? `可选 1 ${unit}` : `${n} / ${limit}`;
+        this.amount.fontSize = this.amount.string.length > 9 ? 13 : this.amount.string.length > 7 ? 14 : 17;
+        if (limit === 1) this.amount.node.setPosition(0,0);
+        for (const {button, next, x, compactX} of this.steps) {
+            button.node.active = limit > 1 && (!compact || compactX !== undefined);
+            if (!button.node.active) continue;
+            button.node.setPosition(compact ? compactX : x,0);
+            const target = next(n,limit);
+            const enabled = target !== n && target >= 1 && target <= limit;
+            button.updateBg(enabled ? '#266457' : '#766655');
+            button.label.color = hexColor(enabled ? '#fff7dc' : '#d1c0aa');
+        }
+        const change = stock ? stock.totals[n] : -n * order.offer.price;
+        this.question.string = stock ? `卖出 ${n} ${unit} · 收入 ${change}G` : `${order.offer.price}G × ${n} ${unit} · 共 ${-change}G`;
+        this.balance.string = `金币 ${this.sim.gold}G  →  ${this.sim.gold + change}G`;
+        this.instructions.string = effect(n);
+        this.instructions.color = hexColor(stock && n > stock.ordinary ? '#aa301f' : '#683b22');
+    }
+
+    private buy(): void {
+        const order = this.pending;
+        if (!order) return;
+        this.closeDialog();
+        const current = order.read();
+        const {count, offer} = order;
+        if (!this.check(current)) return;
+        if (offer.batch) {
+            const a = offer.batch, b = current.batch;
+            // Do not substitute a different hen or egg if the inventory changed.
+            if (!b || count > b.limit || a.effect(count) !== b.effect(count) ||
+                a.stock?.totals[count] !== b.stock?.totals[count] ||
+                a.stock?.ids.slice(0,count).some((id,i) => id !== b.stock?.ids[i])) {
+                this.show('数量或库存已变化', '请重新选择数量', true);
+                return;
+            }
+        }
+        if (current.title !== offer.title || current.price !== offer.price || current.mealWave !== offer.mealWave || current.eggCost !== offer.eggCost) {
+            this.show('商品已变化', '请重新选择', true);
+            return;
+        }
+        const before=this.sim.gold;
+        current.action(count);
+        this.paid(before);
+        this.update();
+    }
+
+    private createDialog(parent: Node): void {
+        this.dialog = uiNode('ConfirmPurchase', parent, 1280, 720);
+        this.dialog.addComponent(BlockInputEvents);
+        const g = this.dialog.addComponent(Graphics);
+        g.fillColor = rgba('#061924', .61);
+        g.rect(-640, -360, 1280, 720); g.fill();
+        // 弹窗投影：三层渐深的圆角矩形模拟软阴影，让报价单从面板上浮起来
+        const shade = uiNode('QuoteShadow', this.dialog, 520, 352);
+        const sg = shade.addComponent(Graphics);
+        for (let i = 0; i < 3; i++) {
+            sg.fillColor = rgba('#04120c', .12 + i * .1);
+            roundRect(sg, -246 + i * 3, -172 + i * 2 - 6, 492 - i * 6, 324 - i * 4, 22 - i * 3);
+            sg.fill();
+        }
+        const sheet = board(this.dialog, this.art, 'Quote', 'quote', 0, 0, 492, 324);
+        this.quoteTitle = text(sheet, '', 0, 134, 21, '#ffe39b', true);
+        medallion(sheet,-144,55,43,'#ffde97');
+        this.quotePic=this.art.sprite(sheet,'Product',74);this.quotePic.node.setPosition(-144,56);
+        onReveal(this.quotePic.node,.8,.04);
+        this.question = text(sheet, '', 45, 72, 20, '#ffdf83', true);
+        this.balance = text(sheet, '', 45, 40, 16, '#d9f5d1');
+        const slip=uiNode('OrderSlip',sheet).addComponent(Graphics);
+        slip.fillColor=hexColor('#ffe8b7');roundRect(slip,-209,-72,418,44,9);slip.fill();
+        this.instructions = text(sheet, '', 0, -50, 14, '#683b22',true);
+        this.picker = uiNode('Quantity', sheet, 400, 42);
+        this.picker.setPosition(0, -4);
+        this.amount = text(this.picker, '', -63, 0, 17, '#ffde91', true);
+        const step = (id: string, x: number, width: number, label: string, next: (n: number, limit: number) => number, compactX?: number) => {
+            const button = sign(this.picker, id, width, 38, label, '#266457', () => {
+                const order = this.pending;
+                if (!order?.offer.batch) return;
+                const limit = order.offer.batch.limit, value = next(order.count,limit);
+                if (value >= 1 && value <= limit) this.changeCount(value);
+            });
+            this.steps.push({button,next,x,compactX});
+        };
+        step('MinusTen', -173, 49, '−10', n => Math.max(1,n-10));
+        step('MinusOne', -125, 42, '−', n => n-1, -108);
+        step('PlusOne', 0, 42, '+', n => n+1, 24);
+        step('PlusTen', 49, 49, '+10', (n,max) => Math.min(max,n+10));
+        step('SetTen', 105, 54, '选 10', () => 10);
+        step('SetMax', 167, 60, '最大', (_,max) => max, 99);
+        sign(sheet, 'Cancel', 156, 42, '取消', '#48635c', () => this.closeDialog()).node.setPosition(-90, -109);
+        this.confirm = sign(sheet, 'Confirm', 156, 42, '确认购买', '#13805d', () => this.buy());
+        this.confirm.node.setPosition(90, -109);
+        this.dialog.active = false;
+    }
+
+    private createGuards(view: Node): void {
+        this.guardPages = ['基础护卫', '进阶护卫'].map((title, index) => {
+            const tab = sign(view, 'GuardPage_' + index, 108, 34, title, '#31534a', () => {
+                this.guardPage = index;
+                this.switchTab('defense');
+            });
+            tab.node.setPosition(index ? 56 : -56, 204);
+            return tab;
+        });
+        this.guardGuide = uiNode('Guide', view, 220, 130);
+        this.guardGuide.setPosition(0, -101);
+        text(this.guardGuide, '灰狼冲刺 · 霜羽鸭减速\n猛虎重甲 · 铁角牛破甲\n狮王护群 · 赤尾狐穿透', 0, 18, 14, '#ffe4a8', true).lineHeight = 23;
+        text(this.guardGuide, '农场 5 / 8 级开放 4 / 5 级护卫', 0, -37, 13);
+        const tags = ['对地 · 定身', '对地 · 连发', '对空 · 拦截', '地空 · 落雷', '地空 · 速击', '地空 · 减速', '对地 · 破甲', '地空 · 穿透'];
+        TYPES.forEach((type, i) => {
+            const def = CONFIG.TOWERS[type];
+            const button = this.offerButton(view, `Card_${type}`, 222, 64, PAPER, () => {
+                const price = this.sim.guardCost(type);
+                const locked = this.sim.farm.level < (def.unlock || 1);
+                const full = this.sim.towers.length >= CONFIG.GUARD_LIMIT;
+                const hint = full ? '已满编，可升级或拆除护卫' : locked ? `农场 ${def.unlock} 级解锁 · ${price}G` : `${Number(this.sim.intervalFor(def).toFixed(2))} 秒/次 · 第 4 只起 +25%`;
+                return {
+                    title: def.name, price: locked || full ? undefined : price, guard: type, blocked: locked || full ? hint : '',
+                    detail: `${type==='bull'?'破甲 · 替近邻挡 60% 爪伤':def.desc}\n伤害 ${this.sim.damageFor(def)} · 范围 ${this.sim.rangeFor(def)} · 耐久 ${BASE_HP[type]}\n${hint}`,
+                    action: () => {
+                        this.buildType = type;
+                        const spot=openingSpot(this.sim);
+                        const tip=spot?.type===type?'点金色标记，或自选空地':`靠近${CONFIG.TOWERS[partner(type)].name} · 距离 ≤ ${BOND_RADIUS}`;
+                        this.show(`待放置 · ${def.name}`, `${tip}\n放置成功扣 ${price}G`);
+                    },
+                };
+            }, ink);
+            this.tags.set(`Card_${type}`,button);
+            marketImage(button.node,this.art,'shelf',0,-26,226,14);
+            const stand=uiNode('Enamel',button.node,54,22);stand.setPosition(-78,-14);
+            pedestal(stand.addComponent(Graphics),type,0,0,23);
+            const actor=this.art.create(button.node,type,56);actor.setPosition(-78,6);
+            this.stockArt.set(`Card_${type}`,actor);
+            text(button.node,def.name,-42,12,17,'#fff0c0',true,true);
+            text(button.node,tags[i],-42,-9,13,'#bde6d2',false,true);
+            const price=priceTag(button.node,this.art,'price',72,4,true);
+            this.rows.set(type, { button, price });
+        });
+    }
+
+    private refreshRows(): void {
+        const stage=lessonStage(this.sim);
+        this.guardPages.forEach(b=>b.node.active=stage>=4);
+        this.guardPages.forEach((b, i) => b.updateBg(i === this.guardPage ? '#19775a' : '#763d28'));
+        if (stage<4) this.guardPage=0;
+        this.guardGuide.active = this.guardPage === 1;
+        this.prevLevel = this.sim.farm.level;
+        if (this.prevCount !== this.sim.towers.length && this.savedTip?.title === `护卫 ${this.prevCount}/${CONFIG.GUARD_LIMIT}`) {
+            this.savedTip.title = `护卫 ${this.sim.towers.length}/${CONFIG.GUARD_LIMIT}`;
+            if (!this.hovered) this.tipTitle.string = this.savedTip.title;
+        }
+        this.prevCount = this.sim.towers.length;
+        this.rows.forEach(({ button, price }, type) => {
+            const def = CONFIG.TOWERS[type];
+            // Shelf position is independent of farm level: the wave 3 guide needs Tesla on page 1.
+            const index=TYPES.indexOf(type);
+            button.node.active = Math.floor(index/5) === this.guardPage && (stage>=3 || index<stage+2);
+            button.node.setPosition(0,(stage<4?178:149)-(index%5)*68);
+            const locked = this.sim.farm.level < (def.unlock || 1);
+            const cost = this.sim.guardCost(type);
+            price.string = this.prevCount >= CONFIG.GUARD_LIMIT ? '满编' : locked ? `${def.unlock}级解锁` : `${cost}G`;
+            price.fontSize=locked?13:15;
+            price.color = hexColor(locked || this.prevCount>=CONFIG.GUARD_LIMIT ? '#674932' : this.sim.gold >= cost ? '#653211' : '#b72b20');
+        });
+        this.costs.forEach((cost, label) => {
+            label.color=hexColor(this.sim.gold<cost()?'#b72b20':'#653211');
+        });
+        this.prevGold = this.sim.gold;
+        this.prevIncubator = this.sim.incubatorLevel;
+    }
+
+    public place(x: number, y: number): void {
+        if (!this.buildType || this.activeTab !== 'defense' || this.modalOpen) return;
+        if (this.moving) {
+            const t = this.moving;
+            if (this.sim.moveGuard(t,x,y)) this.selectTower(t.id);
+            else if (!this.sim.canMove(t) || !this.sim.towers.includes(t)) this.switchTab('defense');
+            else this.show('换个位置',this.sim.moveError(t,x,y) + '\n原位保留，点空地移防',true);
+            return;
+        }
+        const before=this.sim.gold;
+        const def = CONFIG.TOWERS[this.buildType];
+        const cost = this.sim.guardCost(this.buildType);
+        if (this.sim.towers.length >= CONFIG.GUARD_LIMIT) {
+            this.switchTab('defense');
+            this.show('已满编', '请先拆除护卫腾出位置', true);
+        } else if (this.sim.gold < cost || this.sim.waveState === 'over') {
+            this.switchTab('defense');
+            this.show('无法放置', '金币不足或本局已结束', true);
+        } else if (this.sim.placeTower(x, y, this.buildType)) {
+            this.paid(before);
+            this.switchTab('defense');
+            const t=this.sim.towers[this.sim.towers.length-1];
+            const active=paired(t,this.sim.towers);
+            const tactic=partners(this.sim,t.type,t,t).length?teamFor(t.type).name:'';
+            this.show(tactic?`配合生效 · ${tactic}`:active?`羁绊激活 · ${bondFor(t.type).name}`:`${def.name}已上岗`, `花费 ${cost}G  ·  余额 ${this.sim.gold}G\n${active?'点击护卫查看羁绊效果':'点击场上护卫可升级或拆除'}`);
+        } else {
+            this.show('这里不能放置', '请换一块空地，尚未扣款', true);
+        }
+    }
+
+    private item(view: Node, key: keyof typeof GOODS, x: number, y: number, label: string, read: () => Offer): UIButton {
+        const wide = view === this.views.get('tech');
+        const button = this.offerButton(view, key, wide ? 222 : 108, wide ? 64 : 62, PAPER, read,
+            ink);
+        this.tags.set(key,button);
+        button.node.setPosition(x, y);
+        if (wide) marketImage(button.node,this.art,'shelf',0,-28,226,15);
+        const actor=key==='SellChicks' || key==='SellAdult';
+        const icon = this.art.sprite(button.node, 'Goods', wide ? 54 : actor ? 49 : 42);
+        icon.node.setPosition(wide ? -78 : -33,wide ? 4 : 1);
+        this.art.show(icon, 'yard/' + GOODS[key]);
+        this.stockArt.set(key,icon.node);
+        button.label.node.setPosition(wide ? -4 : 22,wide ? 12 : 13);
+        button.label.color=hexColor('#ffedc1');button.label.fontSize=wide ? 16 : 13;
+        button.label.lineHeight=20;
+        if (wide) {
+            const caption=key==='Repair'?`耐久 +${CONFIG.REPAIR_HP}`:key==='Fortify'?`上限 +${CONFIG.FORTIFY_HP}`
+                :key==='TechFeed'?'成长加速 1 分钟':'永久增加鸡位';
+            text(button.node,caption,-4,-9,12,'#bde6d2');
+        }
+        const free=key==='Raise'||key==='Auto'||key==='Hatch';
+        const price=priceTag(button.node,this.art,key.startsWith('Sell')?'sell':free?'free':'price',wide?72:20,wide?4:-7,wide);
+        if (key === 'ExpandNest') this.costs.set(price, () => this.sim.nextNest?.price ?? 0);
+        else if (key === 'Incubator') this.costs.set(price, () => CONFIG.INCUBATORS[this.sim.incubatorLevel]?.upgradeCost ?? 0);
+        else if (key === 'Feed' || key === 'TechFeed') this.costs.set(price, () => CONFIG.FEED_PRICE);
+        else if (key === 'Repair') this.costs.set(price, () => CONFIG.REPAIR_PRICE);
+        else if (key === 'Fortify') this.costs.set(price, () => this.sim.fortified ? 0 : CONFIG.FORTIFY_PRICE);
+        let last = '';
+        button.updateText = (value: string) => {
+            if (last === value) return;
+            last = value;
+            const [title, cost] = value.split('\n');
+            button.label.fontSize=wide ? (title.length>=6?14:16) : (title.length>5?12:13);
+            price.fontSize=wide ? 15 : cost?.length>6 ? 11 : cost?.length>4 ? 12 : 13;
+            button.label.string = title; price.string = cost || '';
+        };
+        button.updateText(label);
+        return button;
+    }
+
+    private feed(): Offer {
+        const s = this.sim;
+        return {
+            title: '成长饲料', price: CONFIG.FEED_PRICE, detail: '饲养中的小鸡成长速度翻倍\n每份持续 60 秒，可叠加时间',
+            blocked: s.chickens.some(c => c.type === 'chick' && c.raising) ? '' : '请先选择「饲养小鸡」',
+            batch: { limit: Math.floor(s.gold / CONFIG.FEED_PRICE), unit: '份', effect: n => `成长速度翻倍 · 加速时间增加 ${n} 分钟` },
+            action: n => { if (s.buyGrowthFeed(n)) this.show('已投喂', `成长加速时间增加 ${n} 分钟`); },
+        };
+    }
+
+    private sale(kind: 'egg' | 'chick' | 'adult'): Offer {
+        const s = this.sim, stock = s.saleStock(kind);
+        const egg = kind === 'egg', chick = kind === 'chick';
+        const title = egg ? '卖鸡蛋' : chick ? '卖小鸡' : '卖大鸡';
+        const unit = egg ? '枚' : '只', limit = stock.ids.length;
+        const rule = egg ? '保留入孵中的蛋' : chick ? '保留锁定和饲养中的小鸡' : '保留锁定大鸡，至少留一只';
+        const effect = (n: number) => n > stock.ordinary
+            ? `含 ${n-stock.ordinary} ${unit}${egg ? '特殊蛋' : '稀有鸡'} · ${rule}` : `普通${egg ? '蛋' : '鸡'}优先 · ${rule}`;
+        return {
+            title, detail: `可卖 ${limit} ${unit} · 共 ${stock.totals[limit]}G\n${rule}\n点击选择数量，普通${egg ? '蛋' : '鸡'}优先`,
+            blocked: limit ? '' : `暂无可卖的${title.slice(1)}\n${rule}`,
+            batch: { limit, unit, effect, stock },
+            action: n => {
+                const gold = s.sellBatch(kind,n);
+                if (gold) this.show(title, `卖出 ${n} ${unit}${title.slice(1)} · +${gold}G`);
+            },
+        };
+    }
+
+    private createFarm(view: Node): void {
+        const s = this.sim;
+        this.status = text(view, '', 0, 211, 14, '#ffda84', true);
+        ['hen_common','chick_common','board_icon_egg','board_icon_hatch'].forEach((pic,i)=>{
+            const x=-95+54*i;
+            const icon=this.art.sprite(view,'Stock'+i,28);this.art.show(icon,'yard/'+pic);icon.node.setPosition(x,185);
+            this.counters.push(text(view,'',x+23,185,14,'#fff5ce',true));
+        });
+        this.timers = text(view, '', 0, 161, 13, '#d3ecdc');
+        this.meal = this.offerButton(view, 'Meal', 222, 36, '#975323', () => ({
+            title: '蛋餐助阵', mealWave: s.wave, eggCost: s.mealCost, blocked: s.mealBlock,
+            detail: `本波全体护卫基础伤害 +10%\n可用普通蛋 ${s.mealEggs} 枚 · 用 ${s.mealCost} 枚\n保留入孵、配对、招财和凤凰蛋`,
+            action: () => { if (s.serveMeal()) this.show('蛋餐已上桌', '本波全体护卫基础伤害 +10%\n下一波可再做'); },
+        }));
+        this.meal.node.setPosition(0, 124);
+        this.meal.label.fontSize=14;
+        this.shelves=[0,1,2,3].map(i=>marketImage(view,this.art,'shelf',0,46-65*i,226,14).node);
+        this.eggSale = this.item(view, 'SellEggs', -56, 72, '', () => this.sale('egg'));
+        this.item(view, 'Hatch', 56, 72, '孵化鸡蛋\n能量+3', () => ({
+            title: '孵化鸡蛋', blocked: !s.freeBeds ? s.noBedHint : '',
+            detail: !s.freeBeds ? s.noBedHint : `鸡窝剩余 ${s.freeBeds} 个空位\n每枚需 ${Math.ceil(s.currentIncubator.hatchDuration / s.growthRate)} 秒\n每只出壳 +3 能量，最多 100`,
+            action: () => this.show('孵化鸡蛋', `${s.hatchAllEggs()} 枚鸡蛋入孵\n每只出壳 +3 能量`),
+        }));
+        this.item(view, 'SellChicks', -56, 7, `卖小鸡\n${CONFIG.CHICK_PRICE}G/只`, () => this.sale('chick'));
+        this.item(view, 'Raise', 56, 7, '饲养小鸡\n免费', () => ({
+            title: '饲养小鸡', detail: `将待售小鸡全部转入饲养\n自然长大需要 ${Math.ceil(CONFIG.GROW_BASE_TIME / s.naturalChickRate)} 秒`,
+            action: () => this.show('饲养小鸡', `新加入饲养 ${s.startRaisingAllChicks()} 只`),
+        }));
+        this.item(view, 'SellAdult', -56, -58, `卖大鸡\n${CONFIG.ADULT_PRICE}G/只`, () => this.sale('adult'));
+        this.item(view, 'Feed', 56, -58, `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
+        this.incubator = this.item(view, 'Incubator', -56, -123, '', () => {
+            const next = CONFIG.INCUBATORS[s.incubatorLevel];
+            return { title: '升级孵化器', price: next?.upgradeCost,
+                detail: next ? `${next.name} · ${next.capacity} 个位置\n产蛋 ${next.eggInterval} 秒 · 孵化 ${next.hatchDuration} 秒\n重建鸡舍保留等级` : '已达最高级 · 重建保留',
+                blocked: next ? '' : '已达最高级',
+                action: () => { if (s.upgradeIncubator()) this.show('升级成功', s.currentIncubator.name); },
+            };
+        });
+        this.auto = this.item(view, 'Auto', 56, -123, '', () => ({
+            title: '自动入孵', detail: '开启后，新产的蛋自动进入空位\n再次点击可关闭',
+            action: () => { if (farmAccess(s)<UNLOCK.workshop) return; s.autoHatch = !s.autoHatch; this.show('自动入孵', s.autoHatch ? '已开启' : '已关闭'); },
+        }));
+    }
+
+    private feedGuard(): Offer {
+        const s = this.sim;
+        const t = s.towers.find(t => t.id === this.selectedTowerId);
+        const fed = t?.fed || 0;
+        const room = CONFIG.EGG_FEED_MAX - fed;
+        const stock = s.commonEggs.length;
+        const step = Math.round(CONFIG.EGG_FEED_STEP * 100);
+        if (!t) return { title: '喂蛋强化', detail: '先选中场上的一位护卫', blocked: '未选中护卫', action: () => {} };
+        if (room <= 0) return {
+            title: '蛋液已满',
+            detail: `${CONFIG.EGG_FEED_MAX} 枚蛋液已灌满\n这位护卫本局伤害 +${CONFIG.EGG_FEED_MAX * step}%\n拆除护卫不退蛋`,
+            blocked: '已灌满', action: () => {},
+        };
+        const amount = Math.min(room,stock);
+        const blocked = !stock ? '没有可用普通蛋，已入孵的蛋会保留' : s.awaitingReward || s.regrouping ? '请先回到农场' : '';
+        return {
+            title: '喂蛋强化', blocked,
+            detail: `每枚 +${step}% 伤害 · 本局有效\n点击喂 ${amount} 枚 · 库存 ${stock} 枚\n与蛋餐取高值，拆除不返蛋`,
+            action: () => { s.feedEggs(t); },
+        };
+    }
+
+    private createTech(view: Node): void {
+        const s = this.sim;
+        this.techHouse=this.art.sprite(view,'TechHouse',77);this.techHouse.node.setPosition(-73,189);
+        this.hpValue=text(view,'',38,207,15,'#ffe099',true);
+        this.farmHP=uiNode('Durability',view).addComponent(Graphics);this.farmHP.node.setPosition(38,189);
+        this.nestInfo = text(view, '', 38, 168, 13, '#d3ecdc');
+        this.item(view, 'Repair', 0, 111, `修理鸡舍\n${CONFIG.REPAIR_PRICE}G`, () => ({
+            title: '修理鸡舍', price: CONFIG.REPAIR_PRICE, detail: `每次恢复 ${CONFIG.REPAIR_HP} 点鸡舍耐久\n不会超过当前上限`,
+            blocked: s.coopHp >= s.coopMaxHp ? '鸡舍完好，无需修理' : '',
+            batch: { limit: s.repairLimit, unit: '次', effect: n => `耐久 ${s.coopHp} → ${Math.min(s.coopHp + n*CONFIG.REPAIR_HP, s.coopMaxHp)} / ${s.coopMaxHp}` },
+            action: n => { if (s.repairCoop(n)) this.show('修理完成', `鸡舍耐久 ${s.coopHp}/${s.coopMaxHp}`); },
+        }));
+        this.item(view, 'Fortify', 0, 36, '', () => ({
+            title: '加固鸡舍', price: s.fortified ? undefined : CONFIG.FORTIFY_PRICE,
+            detail: s.fortified ? '本局加固已满，重建后重置' :
+                `每次耐久和上限各增加 ${CONFIG.FORTIFY_HP} 点\n本局已加固 ${s.fortifications}/${CONFIG.FORTIFY_LIMIT} 次\n重建后重置`,
+            blocked: s.fortified ? '本局加固已满，重建后重置' : '',
+            batch: { limit: s.fortifyLimit, unit: '次', effect: n => `耐久和上限各 +${n*CONFIG.FORTIFY_HP} · 本局加固 ${s.fortifications+n}/${CONFIG.FORTIFY_LIMIT} 次` },
+            action: n => { if (s.fortify(n)) this.show('加固完成', `加固 ${n} 次 · 耐久 ${s.coopHp}/${s.coopMaxHp}`); },
+        }));
+        this.item(view, 'TechFeed', 0, -39, `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
+        this.expansion = this.item(view, 'ExpandNest', 0, -114, '', () => {
+            const next = s.nextNest;
+            return { title: '扩建鸡窝', price: next?.price,
+                detail: next ? `容量 ${s.nestCapacity} → ${next.capacity} 只 · 永久保留\n大鸡小鸡都占位，满窝暂停产蛋\n点击确认扩建` : '鸡窝已满级，卖鸡可腾出位置',
+                blocked: next ? '' : '鸡窝已满级',
+                action: () => { if (s.expandNest()) this.show('扩建完成', `鸡窝可养 ${s.nestCapacity} 只鸡\n重建鸡舍也会保留`); },
+            };
+        });
+    }
+
+    private createInspector(): void {
+        const view = this.inspector = uiNode('Inspector', this.root, 234, 390);
+        for (const level of [1,3,5]) {
+            const x=(level-3)*36;
+            const pic=this.art.sprite(view,'Rank_'+level,61);
+            pic.node.setPosition(x,185);
+            this.ranks.push({pic,level,tag:text(view,`Lv.${level}`,x,147,13,'#ffda84',true)});
+        }
+        this.pathNote=text(view,'',0,208,14,'#ffe2a1',true);
+        for (const alt of [false,true]) {
+            const btn=this.offerButton(view,alt?'BranchB':'BranchA',105,48,'#20664c',()=>{
+                const t=this.sim.towers.find(t=>t.id===this.selectedTowerId);
+                if (!t) return {title:'进化路线',detail:'护卫已离场',blocked:'护卫已离场',action:()=>{}};
+                const path=(alt?ALTERNATE:EVOLUTION)[t.type];
+                const tip=alt ? `终阶：${MASTERY_SKILL[t.type]}` : '保留原路线，终阶提升基础属性';
+                return {title:path.name,detail:`${path.skill}\n${tip}`,blocked:t.level>=3 && !this.sim.arranging?'仅备战时可切换路线':'',
+                    action:()=>{if (t.level===2) this.nextPath=alt; else this.sim.specialize(t,alt);}};
+            });
+            btn.node.setPosition(alt?56:-56,166);btn.label.fontSize=14;
+            this.paths.push(btn);
+        }
+        this.inspectTitle = text(view, '', 0, 119, 18, '#ffda84', true);
+        this.inspectStats = text(view, '', 0, 65, 13);
+        this.inspectStats.lineHeight = 19;
+        this.upgrade = this.offerButton(view, 'Upgrade', 216, 39, '#16765d', () => {
+            const id = this.selectedTowerId;
+            const t = this.sim.towers.find(t => t.id === id);
+            const full = !t || t.level >= this.sim.guardCap;
+            const limit = this.sim.guardCap === 5 ? '护卫已满级' : `农场 ${this.sim.guardCap === 3 ? 5 : 8} 级开放下一级`;
+            return { title: '升级护卫', price: full ? undefined : this.sim.towerUpgradeCost(t),
+                detail: full ? limit : t.level >= 3 ? '伤害提高 30%，范围提高 6%\n攻击间隔缩短 6%，最低 0.08 秒' : t.level === 2 ? `进化为${(this.nextPath?ALTERNATE:EVOLUTION)[t.type].name}\n${(this.nextPath?ALTERNATE:EVOLUTION)[t.type].skill}` : '伤害提高 35%，范围提高 15%\n攻击间隔缩短，最低 0.08 秒',
+                blocked: full ? limit : '',
+                action: () => { this.sim.upgradeTower(id,this.nextPath); },
+            };
+        });
+        this.upgrade.node.setPosition(0, 1);
+        const chosen=()=>this.sim.towers.find(t=>t.id===this.selectedTowerId && t.level===5);
+        this.awaken=sign(view,'Awaken',146,41,'','#315477',()=>{
+            const t=chosen();if (!t || this.modalOpen) return;
+            const why=castAwake(this.sim,t);
+            if (why) this.show(AWAKEN[t.type].name,why+'\n'+AWAKEN[t.type].hint,true);
+            else this.show(AWAKEN[t.type].name,'觉醒已释放 · 全队间隔 '+RECOVERY+' 秒');
+            this.update();
+        });
+        this.awaken.node.setPosition(-36,1);this.awaken.label.node.setPosition(0,3);
+        this.awaken.label.fontSize=14;
+        this.chargeBar=uiNode('Charge',this.awaken.node).addComponent(Graphics);
+        this.mode=sign(view,'AwakeMode',65,41,'自动','#25665a',()=>{
+            const t=chosen();if (!t || this.modalOpen) return;
+            t.manual=!t.manual;
+            this.show(t.manual?'手动觉醒':'自动觉醒',t.manual?'蓄满后点技能释放，能量跨波保留':'敌群、强敌或鸡舍告急时施放');this.update();
+        });
+        this.mode.node.setPosition(76,1);this.mode.label.fontSize=14;
+        this.awaken.node.on(Node.EventType.MOUSE_ENTER,()=>{
+            const t=chosen();if (!t || this.modalOpen) return;
+            this.hovered=this.awaken.node;
+            const hint=this.sim.wave>=RESIST_WAVE?'紫盾减伤 55% · 提灯或破甲破解':'攻击和受击蓄能，满后点按释放';
+            this.paintTip(AWAKEN[t.type].name,AWAKEN[t.type].hint+'\n'+hint+'\n全队间隔 '+RECOVERY+' 秒');
+        });
+        this.awaken.node.on(Node.EventType.MOUSE_LEAVE,()=>{
+            if (this.hovered!==this.awaken.node) return;
+            this.hovered=undefined;this.paintTip(this.savedTip.title,this.savedTip.detail,this.savedTip.error);
+        });
+        this.sell = this.offerButton(view, 'SellGuard', 104, 39, '#98533f', () => {
+            const id = this.selectedTowerId;
+            const t = this.sim.towers.find(t => t.id === id);
+            return { title: '拆除护卫', blocked: t ? '' : '护卫已离场',
+                detail: '返还总投入的 70% 减去修理费\n穿戴装备全部退回工坊',
+                action: () => { this.sim.sellTower(id); this.selectTower(null); },
+            };
+        });
+        this.sell.node.setPosition(-56, -87);
+        this.repairGuard = this.offerButton(view, 'RepairGuard', 104, 39, '#16765d', () => {
+            const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
+            return { title: '抢修护卫', price: t ? repairPrice(t) : undefined,
+                blocked: t?.wear ? '' : '耐久已满',
+                detail: `${t?.wear ? `修复 ${t.wear} 点耐久` : '耐久已满'}\n失守退回装备，不返金币`,
+                action: () => { if (t) this.sim.repairGuard(t); },
+            };
+        });
+        this.repairGuard.node.setPosition(56, -87);
+        this.feedBtn = this.offerButton(view, 'FeedGuard', 216, 40, '#8a6a2f', () => this.feedGuard());
+        this.feedBtn.node.setPosition(0, -43);
+        this.gearButton=sign(view, 'GearShortcut', 68, 39, '装备', '#315477', () => {
+            if (this.selectedTowerId !== null) this.openGear?.(this.selectedTowerId);
+        });
+        this.gearButton.node.setPosition(-74,-131);
+        this.moveButton = sign(view,'MoveGuard',68,39,'移防','#25665a',()=>{
+            const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
+            if (t) this.beginMove(t);
+        });
+        this.moveButton.node.setPosition(0,-131);
+        sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null)).node.setPosition(74, -131);
+    }
+
+    public switchTab(tab: PanelTab): void {
+        this.closeDialog();
+        this.activeTab = tab;
+        this.selectedTowerId = null;
+        this.moving = null;
+        this.buildType = null;
+        this.cancelBuild.updateText('取消放置');
+        this.highlight();
+        this.inspector.active = false;
+        this.tabs.forEach((b, key) => {
+            b.updateBg(tab === key ? '#b04926' : '#23594b');
+            b.label.color=hexColor(tab===key?'#fff1a7':'#edf3d2');
+            b.label.fontSize=tab===key?16:14;
+        });
+        this.views.forEach((v, key) => v.active = tab === key);
+        this.refreshRows();
+        if (tab === 'defense') this.show(`护卫 ${this.sim.towers.length}/${CONFIG.GUARD_LIMIT}`, lessonStage(this.sim)<3 ? '点选护卫，确认价格\n再点路边的空地放置' : '第 6 波起，扎堆易被拆台\n怒吼可打断，点护卫可抢修');
+        else if (tab==='farm') this.show(`农场 Lv.${this.sim.farm.level}`,`最高守住 ${this.sim.farm.bestWave} 波\n累计孵化 ${this.sim.farm.hatched} 只`);
+        else if (tab==='tech') this.show('鸡舍养护','修理恢复耐久，扩建增加鸡位\n鸡窝容量重建后保留');
+        else this.show('今日集市','卖蛋换金币，孵蛋添小鸡');
+    }
+
+    public beginMove(t:Tower) {
+        if (!this.sim.canMove(t)) return;
+        this.switchTab('defense');
+        this.moving=t;this.buildType=t.type;
+        this.cancelBuild.updateText('取消移防');
+        this.show(`移防 · ${CONFIG.TOWERS[t.type].name}`, this.sim.arranging?'点空地免费移防，保留装备\n开战后自动取消':'点预警圈外的空地\n本次仅可移防一座');
+    }
+
+    public selectTower(id: number | null): void {
+        this.switchTab(id === null ? this.activeTab : 'defense');
+        if (id === null) return;
+        this.nextPath=false;
+        this.selectedTowerId = id;
+        this.views.get('defense')!.active = false;
+        this.inspector.active = true;
+        this.showBond();
+        this.update();
+    }
+
+    private bondTip?: typeof this.savedTip;
+    private showBond(): void {
+        const t=this.sim.towers.find(v=>v.id===this.selectedTowerId);
+        if (t) {
+            const link=bondFor(t.type), mate=CONFIG.TOWERS[partner(t.type)].name;
+            const team=teamFor(t.type);
+            if (team && this.sim.farm.level>=TEAM_LEVEL) {
+                const active=partners(this.sim,t.type,t,t).length>0;
+                const wall=t.type!=='bull' && shielded(this.sim,t);
+                const title=`${team.name} · ${active?'已激活':t.dazed?'眩晕中':'未激活'}`;
+                const detail=`${CONFIG.TOWERS[teammate(team,t.type)].name} ≤ ${team.radius}${wall?' · 铁壁保护':''}\n${link.name} · ${paired(t,this.sim.towers)?'已激活':mate+' ≤ '+BOND_RADIUS}`;
+                if (this.savedTip.title!==title || this.savedTip.detail!==detail) this.show(title,detail);
+                this.bondTip=this.savedTip;
+                return;
+            }
+            this.show(`${link.name} · ${paired(t,this.sim.towers)?'已激活':'未激活'}`,
+                `搭档 ${mate} · 距离 ≤ ${BOND_RADIUS}\n${link.effect.replace('精英、首领及虎狮','强敌')}`);
+        }
+    }
+
+    /** 农场抽屉：把六个外围系统收成一张清单，未开放的直接写出解锁等级。 */
+    private createDrawer(view: Node): void {
+        const stops: [MenuKey,string][] = [['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
+            ['adventure','冒险与契约'],['life','农场手记'],['season','赛季手册']];
+        const trail=uiNode('Trail',view).addComponent(Graphics);
+        stops.forEach(([key,name],i)=>{
+            const y=188-i*63,side=i%2?1:-1;
+            if(i) for(let j=1;j<11;j++) {
+                const t=j/11;
+                trail.fillColor=rgba('#efc878',.63);trail.circle(side*76*(t*2-1),y+63*(1-t),1.45);trail.fill();
+            }
+            const b=uiButton(view,`Menu_${key}`,218,61,'',PAPER,()=>{
+                if (this.modalOpen || this.placing) return;
+                const gate=this.menuGate.get(key)!();
+                if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
+                else this.show(`${name} · 未开放`,gate.state,true);
+            },ink);
+            b.node.setPosition(0,y);
+            const sign=uiNode('Waypost',b.node,152,48);sign.setPosition(-side*28,0);
+            const g=sign.addComponent(Graphics);
+            for (const [offset,c] of [[-3,'#472617'],[0,'#ba7937'],[2,'#ffdf9f']] as const) {
+                const x=-side*72;
+                g.fillColor=hexColor(c);g.moveTo(-x,21+offset);g.lineTo(x+side*9,21+offset);
+                g.lineTo(x,offset);g.lineTo(x+side*9,-21+offset);g.lineTo(-x,-21+offset);g.close();g.fill();
+            }
+            const badge=uiNode('Stop',b.node);badge.setPosition(side*76,1);
+            medallion(badge,0,0,29,'#794322');
+            const icon=this.art.sprite(badge,'Destination',54);this.art.show(icon,'yard/board_route_'+key);
+            onReveal(badge,.78,.023*i);
+            this.destinations.set(key,icon);
+            // 未开放的路牌挂一把锁，开放瞬间换成金色 NEW，让玩家看得见"按等级在长"。
+            const lock=uiNode('Lock',badge,20,20);lock.setPosition(17,-17);
+            const lg=lock.addComponent(Graphics);
+            lg.fillColor=hexColor('#5b3a22');roundRect(lg,-5.5,-8,11,9,2);lg.fill();
+            lg.strokeColor=hexColor('#5b3a22');lg.lineWidth=2.4;
+            lg.moveTo(-3.5,1);lg.lineTo(-3.5,4);lg.lineTo(3.5,4);lg.lineTo(3.5,1);lg.stroke();
+            lock.active=false;this.locks.set(key,lock);
+            const tag=uiNode('NewTag',badge,34,18);tag.setPosition(13,19);
+            const tg=tag.addComponent(Graphics);
+            tg.fillColor=hexColor('#e9a13b');roundRect(tg,-17,-9,34,18,5);tg.fill();
+            text(tag,'NEW',0,0,10,'#3b1d0c',true);
+            tag.active=false;this.freshTags.set(key,tag);
+            text(b.node,name,-side*33,10,16,'#552b1d',true);
+            this.menuStates.set(key,text(b.node,'',-side*33,-8,12,'#34644a',true));
+        });
+        this.menuGate.set('album', () => ({ open: true, state: `已收录 ${this.sim.album.found.length} / 8` }));
+        this.menuGate.set('workshop', () => {
+            const a = farmAccess(this.sim);
+            return { open: a >= UNLOCK.workshop, state: a >= UNLOCK.workshop ? '装备与育种' : this.lockedNote(UNLOCK.workshop) };
+        });
+        this.menuGate.set('errand', () => {
+            const s = this.sim;
+            return { open: true, state: s.regrouping ? '整备中 · 继续守卫' : s.canRunErrand ? '可出发' : '守波中' };
+        });
+        this.menuGate.set('adventure', () => {
+            const ok = lessonStage(this.sim) >= 4;
+            return { open: ok, state: ok ? `契约 · 技能 ${this.sim.journey.energy}` : '守住第 3 波后开放' };
+        });
+        this.menuGate.set('life', () => {
+            const a = farmAccess(this.sim);
+            return { open: a >= UNLOCK.talents, state: a >= UNLOCK.talents ? '鸡群与天赋' : this.lockedNote(UNLOCK.talents) };
+        });
+        this.menuGate.set('season', () => {
+            const a = farmAccess(this.sim);
+            return { open: a >= UNLOCK.season, state: a >= UNLOCK.season ? '赛季与奖励' : this.lockedNote(UNLOCK.season) };
+        });
+
+        // 清档：抽屉最下面一行，两段确认。不做成常驻大按钮，避免战斗中误点。
+        const wipe=uiButton(view,'Menu_wipe',218,46,'清空存档','#6d3a2c',()=>{
+            if (this.modalOpen || this.placing) return;
+            if (Date.now() < this.wipeArmed) {
+                this.wipeArmed=0;wipe.updateText('清空存档');wipe.updateBg('#6d3a2c');
+                this.onWipe?.();
+            } else {
+                this.wipeArmed=Date.now()+4000;
+                wipe.updateText('再点一次确认');
+                wipe.updateBg('#b23a1f');
+            }
+        },paintSign);
+        wipe.node.setPosition(0,-199);
+        wipe.label.fontSize=13;
+        this.wipeButton=wipe;
+    }
+
+    /** 抽屉底部的清档确认：4 秒内不点第二下就自己收回。 */
+    private resetWipe(): void {
+        if (!this.wipeArmed || Date.now() <= this.wipeArmed) return;
+        this.wipeArmed=0;
+        this.wipeButton?.updateText('清空存档');
+        this.wipeButton?.updateBg('#6d3a2c');
+    }
+
+    /** 未开放的行写出"到哪个等级、还差多少经验"，等级不再是看不见的门。 */
+    private lockedNote(level: number): string {
+        return `Lv.${level} 解锁 · 还差 ${xpToLevel(this.sim, level)} 经验`;
+    }
+
+    private clearFresh(key: MenuKey): void {
+        this.freshOpen.delete(key);
+        this.freshTags.get(key)?.active && (this.freshTags.get(key)!.active = false);
+    }
+
+    private refreshFarm(): void {
+        this.menuGate.forEach((gate,key)=>{
+            const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!,g=gate();
+            // 由锁变开的那一刻打一次 NEW，玩家点过就不再多嘴。
+            const was=this.menuWasOpen.get(key);
+            this.menuWasOpen.set(key,g.open);
+            if (g.open && was===false) this.freshOpen.add(key);
+            this.freshTags.get(key)!.active=this.freshOpen.has(key);
+            this.locks.get(key)!.active=!g.open;
+            if (state.string===g.state) return;
+            state.string=g.state;
+            state.color=hexColor(g.open?'#225843':'#8b4026');
+            icon.color=hexColor(g.open?'#ffffff':'#938878');
+        });
+    }
+
+    private guide() {
+        const s=this.sim, stage=lessonStage(s), access=farmAccess(s);
+        if (stage!==this.stage || access!==this.access) {
+            this.access=access;
+            this.stage=stage;
+            const small=access<UNLOCK.workshop, first=stage===1 && small;
+            this.tabs.get('tech')!.node.active=!first;
+            this.tabs.get('farm')!.node.active=!first;
+            this.tabs.get('poultry')!.node.setPosition(first?-31:-88.5,251);
+            this.tabs.get('defense')!.node.setPosition(first?31:-29.5,251);
+            this.gearButton.node.active=!small;
+            this.feedBtn.node.active=!first;
+            this.repairGuard.node.active=stage>=5;
+            this.meal.node.active=!small;
+            for (const k of ['SellChicks','SellAdult','Feed']) this.tags.get(k)!.node.active=!first;
+            this.incubator.node.active=this.auto.node.active=!small;
+            this.shelves.forEach((node,i)=>{
+                node.active=i<(first?2:small?3:4);
+                node.setPosition(0,first?51-i*72:46-i*65);
+            });
+            this.tags.get('Raise')!.node.setPosition(56,first?77:7);
+            this.eggSale.node.setPosition(-56,first?77:72);
+            this.tags.get('Hatch')!.node.setPosition(first?0:56,first?5:72);
+            this.farmNote.node.active=small && !s.rookie.muted;
+            this.farmNote.node.setPosition(0,first?-84:-125);
+            this.farmNote.string=first?'小鸡长大就会下蛋\n卖蛋赚金币，孵蛋添小鸡\n守住第 1 波开放科技':`农场 Lv.${UNLOCK.workshop} 开放工坊和孵化升级`;
+            this.guardNote.node.active=stage<3 && !s.rookie.muted;
+            this.guardNote.string=first?'玉米仔守地面，藤蔓蛙拦路\n第 2 波有飞鹰，留 45G 补巡空鸮':'巡空鸮和雷云羊能打飞鹰';
+            this.refreshRows();
+        }
+        const show=stage<6 && !s.rookie.muted && !this.placing && !this.modalOpen && !s.awaitingReward && !s.regrouping && s.waveState!=='over';
+        this.skip.node.active=show && !s.album.days && !s.album.pending;
+        this.welcome.active=show && stage<=4 && !s.canRunErrand;
+        if (!this.welcome.active) return;
+        const move=openingMove(s),spot=move?undefined:openingSpot(s);
+        const raise=stage===1 && !(s.rookie.done&1) && this.activeTab==='poultry';
+        if (!this.hovered && s.arranging) this.highlight(raise?'Raise':spot && this.activeTab==='defense'?'Card_'+spot.type:undefined);
+        this.welcome.setPosition(access<UNLOCK.workshop?-110:-120,stage<4 && access<UNLOCK.workshop?-300:-221);
+        if (s.waveState!=='prepare' && s.canRally) this.step.string='守住鸡舍  ·  点顶部「鼓舞」\n全体护卫会在 5 秒内提高伤害';
+        else if (stage===1 && s.waveState!=='prepare') this.step.string='护卫会自动攻击，守住两条土路\n留些金币，下一波要防飞鹰';
+        else if (move) {
+            const name=CONFIG.TOWERS[move.guard.type].name;
+            this.step.string=this.selectedTowerId===move.guard.id ? `${move.reason}  ·  点「移防」\n跟着金色标记走，装备和等级都保留` : `${move.reason}  ·  点金圈里的${name}\n选择「移防」免费换位，不必再买一只`;
+        }
+        else if (raise) this.step.string='第一步  ·  点右侧「饲养小鸡」\n小鸡长大后会下蛋，卖蛋能赚金币';
+        else if (spot) {
+            const title=stage===1?'第二步':spot.type==='popcorn'?'右路缺火力':stage===2?'飞鹰来了':'空地混编';
+            this.step.string=`${title}  ·  在「护卫」选${CONFIG.TOWERS[spot.type].name}  ${s.guardCost(spot.type)}G\n${spot.why}，确认后点金色标记或自选空地`;
+        }
+        else if (stage===1) this.step.string='准备好了  ·  点上方「迎敌」\n提前开战可多拿 10 金币';
+        else if (s.wave<stage) this.step.string='重建后保留农场等级和已开放功能\n点右上角「成长」查看下一级奖励';
+        else if (stage===2 && airCover(s)>=2) this.step.string='防空覆盖鸡舍  ·  点护卫可喂蛋增伤\n也能留蛋孵小鸡，增加长期产量';
+        else if (stage===2 && s.gold<s.guardCost('slingshot')) this.step.string='飞鹰来了  ·  点「养鸡」卖蛋补金币\n备够 45G 再添一只巡空鸮';
+        else if (stage===4 && s.arranging && s.towers.some(t=>t.type==='tesla' && t.level===1 && s.gold>=s.towerUpgradeCost(t))) this.step.string='首领战前  ·  点场上的雷云羊，升级护卫\n下波留 30 能量，用怒吼打断首领蓄力';
+        else if (stage===3 && access<UNLOCK.workshop) this.step.string='守住这波可以选一次强化\n守波、孵蛋和养大鸡都能提升农场等级';
+        else this.step.string=['','','飞鹰来了  ·  到「护卫」补巡空鸮\n鸡舍受伤可到「科技」修理','工坊已开放  ·  给护卫穿上装备\n守住这波可以选一次强化','迎敌后点底部徽章释放技能\n下一波有首领，留 30 能量打断蓄力'][stage];
+    }
+
+    public update(): void {
+        this.animateReceipt();
+        this.guide();
+        this.resetWipe();
+        const s = this.sim;
+        if (this.moving && (!s.canMove(this.moving) || !s.towers.includes(this.moving))) this.switchTab('defense');
+        const service = s.arranging && !this.placing && !this.modalOpen ? s.repairQuote() : null;
+        this.teamRepair.node.active = !!service?.count;
+        if (service?.count) {
+            const short = service.cost > s.gold;
+            this.teamRepair.label.color = hexColor(short ? '#ffca8c' : '#ffffff');
+            this.teamRepair.updateText(`整修 ${service.count} 座 · ${service.cost}G\n${short ? `还差 ${service.cost-s.gold}G` : '一次修满全部护卫'}`);
+        }
+        if (s.waveState === 'over' && (this.placing || this.modalOpen)) this.switchTab(this.activeTab);
+        if (this.prevGold !== s.gold || this.prevLevel !== s.farm.level || this.prevCount !== s.towers.length || this.prevIncubator !== s.incubatorLevel) this.refreshRows();
+        if (this.activeTab === 'farm') this.refreshFarm();
+        if (this.activeTab === 'tech') {
+            const life=`耐久 ${s.coopHp}/${s.coopMaxHp}`;
+            this.art.show(this.techHouse,skinKey(s.pass.skin,s.farm.tier));
+            if(this.lastHP!==life){
+                this.lastHP=this.hpValue.string=life;
+                meter(this.farmHP,s.coopHp/s.coopMaxHp,130,s.coopHp/s.coopMaxHp<.35?'#f9774e':'#84d78d');
+            }
+            this.nestInfo.string=`鸡位 ${s.chickens.length}/${s.nestCapacity}  ${s.nestFull?'停产':'空 '+s.freeBeds}`;
+            this.tags.get('Fortify')?.updateText(`加固 ${s.fortifications}/${CONFIG.FORTIFY_LIMIT}\n${s.fortified ? '已满' : CONFIG.FORTIFY_PRICE + 'G'}`);
+            this.expansion.updateText(s.nextNest ? `扩建至${s.nextNest.capacity}只\n${s.nextNest.price}G` : '鸡窝扩建\n满级');
+        } else if (this.activeTab === 'poultry') {
+            const adults = s.chickens.filter(c => c.type === 'adult');
+            const chicks = s.chickens.filter(c => c.type === 'chick');
+            const eggs = s.eggs.filter(e => e.incubating);
+            const next = CONFIG.INCUBATORS[s.incubatorLevel];
+            const eta = (times: number[]) => times.length ? `${Math.max(0, Math.ceil(Math.min(...times)))}秒` : '—';
+            this.meal.updateText(s.journey.meal ? '已开餐 · 本波伤害 +10%' : `蛋餐助阵 · ${s.mealCost} 蛋换伤害 +10%`);
+            this.eggSale.updateText(`卖鸡蛋\n共${s.eggIncome}G`);
+            this.status.string = `鸡窝  ${s.chickens.length} / ${s.nestCapacity}   ·   饲养中 ${chicks.filter(c=>c.raising).length}`;
+            [adults.length,chicks.length,s.eggs.length-eggs.length,eggs.length].forEach((n,i)=>this.counters[i].string=String(n));
+            this.status.color = hexColor(s.nestFull ? '#ffac78' : '#ffda84');
+            const boost = s.feedBoostTimer > 0 ? ` 加速${Math.ceil(s.feedBoostTimer)}秒` : '';
+            const progress = s.nestFull ? (s.nextNest ? '满窝停产 · 卖鸡或到科技扩建' : '满窝停产 · 卖鸡后恢复')
+                : `产蛋 ${eta(adults.map(a => (s.currentIncubator.eggInterval - a.eggTimer) / s.eggRate(a)))} · 孵化 ${eta(eggs.map(e => (e.incTotalTime - e.incTimer) / s.growthRate))}${boost}`;
+            this.timers.string = progress;
+            this.auto.updateText(`自动入孵\n${s.autoHatch ? '已开启' : '已关闭'}`);
+            this.incubator.updateText(`孵化器${s.incubatorLevel}级\n${next ? `${next.upgradeCost}G` : '已满级'}`);
+        } else if (this.selectedTowerId !== null) {
+            const t = s.towers.find(t => t.id === this.selectedTowerId);
+            if (!t) { this.selectTower(null); return; }
+            if (this.bondTip===this.savedTip && !this.hovered) this.showBond();
+            const def = CONFIG.TOWERS[t.type];
+            const alt=t.level===2?this.nextPath:!!t.alternate;
+            const evolution=t.level>=2 ? (alt?ALTERNATE:EVOLUTION)[t.type] : null;
+            this.pathNote.node.active=t.level>=2;
+            this.pathNote.string=t.level===2?'先选路线，再点进化':s.arranging?'备战 · 可免费切换路线':'战斗中 · 路线已锁定';
+            this.paths.forEach((b,i)=>{
+                b.node.active=t.level>=2;
+                if (!b.node.active) return;
+                const on=alt===!!i,label=(on?'◆ ':'')+(i?ALTERNATE:EVOLUTION)[t.type].name;
+                if (b.label.string!==label) {b.updateText(label);b.updateBg(on?'#a55620':'#246553');}
+            });
+            for (const {pic,tag,level} of this.ranks) {
+                pic.node.active=tag.node.active=t.level<2;
+                if (t.level>=2) continue;
+                const current=t.level>=level && t.level<level+2;
+                this.art.show(pic,guardFrame(t.type,level));
+                pic.color=hexColor(current?'#ffffff':'#a8b5ab');
+                tag.color=hexColor(current?'#ffda66':'#b7cec2');
+                tag.string=current?`◆ ${level}级`:`${level}级`;
+            }
+            const mobile=s.canMove(t);
+            this.moveButton.updateText(s.arranging ? '移防' : mobile ? '紧急移防' : '备战移防');
+            this.moveButton.label.fontSize = s.arranging ? 14 : 12;
+            this.moveButton.label.color = hexColor(mobile ? '#fff7dc' : '#b6c5ba');
+            const job=s.book.training?.type===t.type ? JOBS[s.book.training.job]+'·' : '';
+            this.inspectTitle.string = `${job}${t.level===2?def.name:evolution?.name || def.name} · Lv.${t.level}`;
+            this.inspectTitle.fontSize=job ? 14 : 16;
+            const skill=t.level===5 && alt ? MASTERY_SKILL[t.type] : evolution?.skill || def.desc;
+            const shield=t.type==='bull'?`${coverRange(t)} 内挡${alt?85:60}%`:protector(s.towers,t)?'铁牛保护':'';
+            this.inspectStats.fontSize=skill.length>15 || t.level===2 || t.type==='bull'?12:13;
+            this.inspectStats.string = `${t.level===2?'预览 · ':''}${skill}\n伤害 ${s.damageFor(t)}  ·  ${onPad(s.region.trails,t)?'高台射程':'范围'} ${s.rangeFor(t)}\n攻击间隔 ${s.intervalFor(t).toFixed(2)} 秒\n耐久 ${guardHP(t)-(t.wear||0)} / ${guardHP(t)}${shield?' · '+shield:''}`;
+            const fed = t.fed || 0;
+            const stock = s.commonEggs.length;
+            this.feedBtn.updateText(fed >= CONFIG.EGG_FEED_MAX ? `蛋液已满 · 伤害 +${CONFIG.EGG_FEED_MAX * Math.round(CONFIG.EGG_FEED_STEP * 100)}%`
+                : stock ? `喂 ${Math.min(stock,CONFIG.EGG_FEED_MAX-fed)} 枚蛋 · 强化 ${fed}/${CONFIG.EGG_FEED_MAX}`
+                    : `喂蛋强化 ${fed}/${CONFIG.EGG_FEED_MAX} · 暂无普通蛋`);
+            this.feedBtn.label.fontSize=14;
+            this.upgrade.updateText(t.level >= s.guardCap ? (s.guardCap === 5 ? '已进化 · 满级' : `农场 Lv.${s.guardCap === 3 ? 5 : 8} 解锁升级`) : `${t.level === 2 ? '进化为'+evolution.name : t.level === 4 ? '终阶觉醒' : '升级护卫'} · ${s.towerUpgradeCost(t)}G`);
+            this.upgrade.label.fontSize=t.level===2?14:16;
+            this.upgrade.node.active=t.level!==5;
+            this.awaken.node.active=this.mode.node.active=t.level===5;
+            if (t.level===5) {
+                const ability=AWAKEN[t.type],amount=Math.floor(t.charge||0),busy=s.towers.find(p=>p.volley)?.volley;
+                const status=busy?`${(RECOVERY-busy.elapsed).toFixed(1)}s`:t.dazed?'眩晕':amount===100?'释放':amount+'%';
+                const title=ability.name+' '+status,mode=t.manual?'手动':'自动';
+                const key=t.type+title+amount;
+                if (this.chargeKey!==key) {
+                    this.chargeKey=key;
+                    this.awaken.updateText(title);this.awaken.updateBg(status==='释放'?'#ae4d18':'#334867');
+                    const g=this.chargeBar;g.clear();g.fillColor=hexColor('#231e2e');g.rect(-57,-13,114,4);g.fill();
+                    if (amount) {g.fillColor=hexColor(ability.color);g.rect(-57,-13,1.14*amount,4);g.fill();}
+                }
+                if (this.mode.label.string!==mode) {this.mode.updateText(mode);this.mode.updateBg(t.manual?'#814520':'#25665a');}
+            }
+            this.sell.updateText(`拆除 +${salvage(t)}G`);
+            this.repairGuard.updateText(t.wear ? `抢修 ${repairPrice(t)}G` : '耐久已满');
+            this.sell.label.fontSize = this.repairGuard.label.fontSize = 14;
+        }
+    }
+}

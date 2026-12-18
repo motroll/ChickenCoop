@@ -1,0 +1,37 @@
+
+#///////////////////////////
+# Cocos Creator 3D Project
+#///////////////////////////
+library/
+temp/
+local/
+build/
+profiles/
+native
+#//////////////////////////
+# NPM
+#//////////////////////////
+node_modules/
+
+#//////////////////////////
+# VSCode
+#//////////////////////////
+.vscode/
+
+#//////////////////////////
+# WebStorm
+#//////////////////////////
+.idea/
+# 本地工具与中间产物
+/output/
+/.creator/
+/.workbuddy/
+/.wbapp_*.genie
+*.log
+*.pdb
+
+# Local Go village storage and build outputs
+/village/village-data.json*
+/village/.village-*.tmp
+/village/village.exe
+/village/village

@@ -1,0 +1,176 @@
+import { HEROES, validLife } from './FarmLife';
+import { validProject } from './Estate';
+import { period, refreshPass } from './HarvestPass';
+import { CARDS, spend } from './Album';
+import { CONFIG } from './Config';
+import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
+import { FarmSave } from './FarmSave';
+import { Sim } from './Sim';
+import { Social, blocked, Move, Neighbor, neighbor, resolveMove, Yard, Result } from './Village';
+
+// 网页预览默认与游戏同主机；微信/正式服可在这里填写独立的 HTTPS 地址。
+const location = (globalThis as any).location;
+const host = location?.hostname === 'localhost' ? '127.0.0.1' : location?.hostname;
+export const VILLAGE_URL = location?.protocol === 'https:' ? location.origin + '/village'
+    : 'http://' + (host || '127.0.0.1') + ':8787/village';
+export const GUARD_KEYS = HEROES;
+export interface Standing {
+    id:string; name:string; best:number; level:number; nest:number; value?:number; power?:number; score?:number; prosperity?:number;
+    preview:{chapter:number;birds:number;skin?:number;season?:number;scene?:number;guards:number[][]};
+}
+export interface Weekly {
+    base?:number[]; boosts?:number[]; ore?:number; cards?:number;
+    day:number; week:number; kind:number; weak:number; hits:number[]; left:number;
+    damage:number; total:number; health:number;
+    leaders:{id:string; name:string; damage:number}[];
+}
+interface VillageReply {
+    weekly?:Weekly;
+    pursuit?:Neighbor[];
+    ranking?: Standing[];
+    token: string; seq: number; mine: Yard; neighbors: Neighbor[]; page: number; pages: number;
+    progress?: Farm;
+    result?: Result; error?: string;
+}
+function post(body: object): Promise<VillageReply> {
+    return new Promise((ok, fail) => {
+        const wx = (globalThis as any).wx;
+        if (wx?.request) {
+            wx.request({ url: VILLAGE_URL, method: 'POST', data: body, timeout: 5000,
+                success: (r: any) => r.statusCode === 200 ? ok(r.data) : fail(), fail });
+            return;
+        }
+        const req = new XMLHttpRequest();
+        req.open('POST', VILLAGE_URL, true);
+        req.timeout = 5000;
+        req.setRequestHeader('Content-Type', 'application/json');
+        req.onerror = req.ontimeout = req.onabort = () => fail();
+        req.onload = () => {
+            if (req.status !== 200) return fail();
+            try { ok(JSON.parse(req.responseText)); } catch { fail(); }
+        };
+        req.send(JSON.stringify(body));
+    });
+}
+export class VillageClient {
+    public online: VillageReply | null = null;
+    public busy = false;
+    public get mine() { return this.online?.mine || this.sim.album.mine; }
+    public get neighbors() { return this.online?.neighbors || this.sim.album.bots.map(neighbor); }
+    public get pursuit(): Neighbor[] {
+        if (this.online) return this.online.pursuit || [];
+        return this.neighbors.filter(y => this.mine.tracks?.includes(y.id));
+    }
+    constructor(private sim: Sim, private save: FarmSave) {}
+    public why(action: Social, other?: Neighbor): string {
+        if (this.busy) return '正在结算';
+        if (this.sim.album.pending) return '请先连接真人鸡栏，确认上次结果';
+        if (action === 'take' && this.sim.waveState === 'over') return '请先重建鸡舍';
+        if (action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint;
+        if (action !== 'take' && action !== 'revenge' && !this.sim.album.bag[action]) return '缺少' + CARDS[action].name;
+        return blocked(this.mine, action, other);
+    }
+    private finish(move: Move, result: Result) {
+        if (!result.ok) return;
+        if (move.action === 'take') this.sim.addChicken('adult');
+        else if (move.action !== 'revenge' && move.action !== 'raid') spend(this.sim.album, move.action);
+    }
+    public async play(action: Social, other?: Neighbor): Promise<string> {
+        const why = this.why(action, other);
+        if (why) return why;
+        const a = this.sim.album;
+        const move = { action, target: other?.id || '', revision: other?.revision || 0, seq: (this.online?.seq || 0) + 1 };
+        if (this.online) return this.submit(move);
+        const result = resolveMove(a.mine, a.bots.find(y => y.id === move.target), move, Math.random);
+        this.finish(move, result);
+        this.save.flush();
+        return result.text;
+    }
+    public async raid(team: number): Promise<string> {
+        const live = this.online, w = live?.weekly;
+        if (!live || !w || this.sim.album.pending) return '请先刷新真人鸡栏';
+        if (!w.left || !w.hits[team]) return '当前无法派出这支小队';
+        return this.submit({action:'raid',target:String(team),revision:w.day,seq:live.seq+1});
+    }
+    private async submit(move: Move): Promise<string> {
+        if (this.busy || this.sim.album.pending) return '正在结算';
+        // 先落盘，再发送；响应丢失时以原序号重试。
+        const a = this.sim.album;
+        a.pending = move;
+        if (!this.save.flush()) { a.pending = null; return '存档失败，未发起操作'; }
+        return this.connect(this.online!.page);
+    }
+    private mergeProgress(p: Farm) {
+        const f = this.sim.farm;
+        const incubator = p.incubatorLevel === undefined ? 1 : p.incubatorLevel;
+        if (![p.level, p.xp, p.nestLevel, incubator, p.hatched, p.bosses, p.bestWave].every(n => Number.isSafeInteger(n) && n >= 0)
+            || p.level < 1 || p.level > MAX_LEVEL || p.xp >= xpFor(p.level) || !CONFIG.NESTS[p.nestLevel - 1] || !CONFIG.INCUBATORS[incubator - 1]
+            || !Array.isArray(p.discovered) || !p.discovered.every(k => BREED_KEYS.includes(k))) return;
+        const nursery=p.nursery===undefined ? 0 : p.nursery, pasture=p.pasture===undefined ? 0 : p.pasture;
+        if (!validProject('nursery',nursery,p.level) || !validProject('pasture',pasture,p.level) || (p.level===MAX_LEVEL && p.xp!==0)) return;
+        const {legacyXP=0,generation=0,path=0,bestLove=0,service=HEROES.map(()=>0)}=p;
+        if (!validLegacy(p.level,p.bestWave,legacyXP,generation,path) || !validLife(p.level,bestLove,service)) return;
+        f.bestLove=Math.max(f.bestLove,bestLove);
+        f.service=f.service.map((xp,i)=>Math.max(xp,service[i]));
+        f.legacyXP=Math.max(f.legacyXP,legacyXP);
+        if (generation>=f.generation) {f.generation=generation; f.path=path;}
+        f.nursery=Math.max(f.nursery,nursery);
+        f.pasture=Math.max(f.pasture,pasture);
+        if (p.level > f.level) {
+            const extra = (p.level - f.level) * 30;
+            this.sim.coopMaxHp += extra;
+            if (this.sim.coopHp > 0) this.sim.coopHp += extra;
+            f.level = p.level; f.xp = p.xp;
+        } else if (p.level === f.level) f.xp = Math.max(p.xp, f.xp);
+        f.nestLevel = Math.max(f.nestLevel, p.nestLevel);
+        f.incubatorLevel = Math.max(f.incubatorLevel, incubator);
+        f.bestWave = Math.max(f.bestWave, p.bestWave);
+        f.hatched = Math.max(f.hatched, p.hatched);
+        f.bosses = Math.max(f.bosses, p.bosses);
+        for (const k of p.discovered) if (!f.discovered.includes(k)) f.discovered.push(k);
+    }
+    private creditRaid(w?:Weekly): string {
+        const a=this.sim.album, {ore=0,cards=0}=w || {};
+        if (![ore,cards].every(n=>Number.isSafeInteger(n) && n>=0)) return '';
+        const dust=Math.max(0,ore-a.raidOre), gold=Math.max(0,cards-a.raidCards);
+        this.sim.watch.ore+=dust; a.raidOre+=dust;
+        if (gold) {
+            a.raidCards+=gold; a.bag.golden+=gold; a.unread+=gold;
+            if (!a.found.includes('golden')) a.found.push('golden');
+        }
+        return [dust && `星砂 +${dust}`,gold && `金羽卡 +${gold}`].filter(Boolean).join(' · ');
+    }
+    private preview() {
+        const flock = Array(8).fill(0);
+        for (const c of this.sim.chickens) flock[BREED_KEYS.indexOf(c.breed) + (c.type === 'adult' ? 0 : 4)]++;
+        refreshPass(this.sim);
+        const pass=this.sim.pass;
+        const postcard = {skin:pass.skin,season:period(pass.day)+1,points:pass.points,flock, rare:this.sim.chickens.filter(c => c.mutation).length, chapter:this.sim.region.index, scene:this.sim.journal.scene, birds:this.sim.chickens.length,
+            guards:this.sim.towers.slice(0,24).map(t => [GUARD_KEYS.indexOf(t.type),Math.round(t.x),Math.round(t.y),t.level])};
+        return {progress:this.sim.farm,postcard};
+    }
+    public async connect(page = 0): Promise<string> {
+        if (this.busy) return '正在连接';
+        const a = this.sim.album, move = a.pending;
+        // A lost response may be retried long after the farm resumed hatching.
+        if (move?.action === 'take' && !this.sim.freeBeds) return this.sim.noBedHint + '，有空位后重连';
+        this.busy = true;
+        try {
+            const reply = await post({token:a.token,page,move,...(move?{}:this.preview())});
+            if (reply.error) return reply.error;
+            if (!reply.mine || !reply.token || !Array.isArray(reply.neighbors) || (move && !reply.result)) throw Error();
+            a.token = reply.token;
+            // Actions return a receipt, not a fresh farm showcase. Keep the last list for this village.
+            if (move && !reply.ranking && this.online?.token===reply.token) reply.ranking=this.online.ranking;
+            this.online = reply;
+            if (reply.progress) this.mergeProgress(reply.progress);
+            const credited=this.creditRaid(reply.weekly);
+            if (move) { this.finish(move, reply.result!); a.pending = null; }
+            if (!this.save.flush()) return '连接成功，本机未能保存，请刷新重试';
+            if (credited && move?.action!=='raid') return (reply.result?.text || '世界首领奖励已补发')+' · '+credited;
+            return reply.result?.text || (reply.neighbors.length ? '已同步真人鸡栏' : '还没有其他玩家加入，等好友连接同一个村庄');
+        } catch {
+            return move ? '结算待确认 · 重连后自动核对，勿重复出牌' : '暂时连不上邻里服务，可在练习场和电脑邻居玩';
+        } finally { this.busy = false; }
+    }
+}

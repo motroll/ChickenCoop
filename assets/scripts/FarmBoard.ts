@@ -1,0 +1,79 @@
+import { Graphics, Node, UITransform } from 'cc';
+import { GuardArt } from './GuardArt';
+import { onReveal, uiButton, uiNode } from './UIKit';
+import { hexColor, rgba, roundRect } from './Utils';
+
+// Keep a solid underlay while the timber and linen textures load.
+export function board(n: Node, art: GuardArt, id: string, key: string, x: number, y: number, w: number, h: number) {
+    const p = uiNode(id, n, w, h); p.setPosition(x, y);
+    const g = p.addComponent(Graphics);
+    g.fillColor = hexColor(key === 'ledger' || key.startsWith('yard_') ? '#ffeab6' : '#184539');
+    // Keep loading underlays inside the shaped plaques, clear of the ropes and scalloped edges.
+    if (key.startsWith('battle_')) g.roundRect(-w/2+22,-h/2+13,w-44,h-31,10);
+    else g.rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
+    g.fill();
+    if (key === 'welcome') {
+        g.fillColor=hexColor('#ffeab6');g.rect(-199,80,397,127);g.fill();
+    } else if (key === 'encounter') {
+        g.fillColor=hexColor('#ffeabb'); g.rect(-384,-131,768,264); g.fill();
+    } else if (key === 'oak') {
+        g.fillColor = hexColor('#ffeab6'); g.rect(-416, -260, 832, 112); g.fill();
+    } else if (key === 'progress') {
+        g.fillColor = hexColor('#ffeab6');
+        g.rect(-340, -270, 680, 109); g.rect(-340, -53, 680, 261); g.fill();
+    } else if (key === 'counter' || key === 'stall') {
+        g.fillColor = hexColor('#ffeab6');
+        if (key === 'counter') g.rect(-484, -28, 372, 56);
+        else g.rect(-110, -286, 220, 116);
+        g.fill();
+    } else if (key.startsWith('yard_')) {
+        g.fillColor = hexColor('#633125'); g.rect(-78, 2, 156, 34); g.fill();
+    }
+    const picture = art.sprite(p, 'Illustration', w);
+    picture.node.getComponent(UITransform)!.setContentSize(w, h);
+    const skin=key==='oak'?'timber':key==='draft' || key==='quote'?'inlay':key;
+    art.show(picture, 'yard/board_' + skin);
+    if (['oak','draft','quote','progress','encounter'].includes(key)) onReveal(p,.973);
+    return p;
+}
+export function paintSign(g: Graphics, w: number, h: number, color: string, pressed: boolean) {
+    const x=w/2, y=h/2, drop=pressed?2:0;
+    const bevel=Math.min(11,y*.43,x*.28);
+    // Faceted enamel set in a wooden lip. Small controls are round brass studs.
+    const face=(inset:number,dy:number,c:string)=>{
+        const a=x-inset,b=y-inset,k=Math.max(2,bevel-inset*.55);
+        g.fillColor=hexColor(c);
+        if (w<=h*1.18 && w<=84) g.ellipse(0,dy,a,b);
+        else {
+            g.moveTo(-a+k,b+dy);g.lineTo(a-k,b+dy);g.lineTo(a,b-k+dy);
+            g.lineTo(a,-b+k+dy);g.lineTo(a-k,-b+dy);g.lineTo(-a+k,-b+dy);
+            g.lineTo(-a,-b+k+dy);g.lineTo(-a,b-k+dy);g.close();
+        }
+        g.fill();
+    };
+    face(0,-1,'#351f17');face(1.6,-.6,'#94522a');face(2.5,1-drop,'#efbd67');face(4,1-drop,color);
+    if (pressed) {
+        g.fillColor=rgba('#211311',.23);roundRect(g,-x+5,-y+4,w-10,h-10,Math.min(y-6,8));g.fill();return;
+    }
+    if (w<=h*1.18 && w<=84) return;
+    g.lineWidth=1.6;g.strokeColor=rgba('#fff2b8',.54);
+    g.moveTo(-x+bevel+1,y-5);g.lineTo(x-bevel-1,y-5);g.stroke();
+    g.lineWidth=2;g.strokeColor=rgba('#321824',.34);
+    g.moveTo(-x+bevel,-y+7);g.lineTo(x-bevel,-y+7);g.stroke();
+    if (w>=148 && h>=38 && h<70) for (const side of [-1,1]) {
+        const u=side*(x-11);
+        g.fillColor=hexColor('#f4c574');g.moveTo(u-2.5,1);g.lineTo(u,5);g.lineTo(u+2.5,1);g.lineTo(u,-3);g.close();g.fill();
+    }
+}
+
+/** The wood and enamel are baked into the plaque; only paint its pressed state. */
+export function shortcut(parent: Node, art: GuardArt, key: string, id: string, x: number, y: number, w: number, h: number, click: () => void) {
+    const plank = board(parent, art, id + 'Sign', key, x, y, w, h);
+    const btn = uiButton(plank, id, w, h, '', '#184539', click, (g, width, height, _, pressed) => {
+        if (!pressed) return;
+        g.fillColor = rgba('#381e14', .35);
+        g.rect(-width / 2 + 6, -height / 2 + 6, width - 12, height - 12); g.fill();
+    });
+    btn.label.color = hexColor('#ffefbc');
+    return btn;
+}

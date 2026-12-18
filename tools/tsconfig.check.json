@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "module": "ES2020",
+    "moduleResolution": "node",
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "forceConsistentCasingInFileNames": true,
+    "lib": ["ES2017", "DOM", "DOM.Iterable"],
+    "isolatedModules": false,
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["../assets/scripts/**/*.ts"],
+  "files": [
+    "C:/ProgramData/cocos/editors/Creator/3.8.8/resources/resources/3d/engine/bin/.declarations/cc.d.ts"
+  ]
+}

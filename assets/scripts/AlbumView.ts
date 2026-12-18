@@ -1,0 +1,457 @@
+import { visitGarden } from './Landscapes';
+import { LANDMARKS, VILLAGE } from './FarmLife';
+import { lessonStage } from './Rookie';
+import { NAV } from './Nav';
+import { SCENES } from './Journal';
+import { CHAPTERS } from './Adventure';
+import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { Card, CARDS, KEYS, LIMIT, rank, title } from './Album';
+import { FarmSave } from './FarmSave';
+import { GuardArt, guardFrame } from './GuardArt';
+import { Sim } from './Sim';
+import { period, rankOf, RANKS, skinKey, THEMES } from './HarvestPass';
+import { COOPS, coopTier } from './Growth';
+import { Social, Neighbor, odds } from './Village';
+import { GUARD_KEYS, Standing, VillageClient } from './VillageClient';
+import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { hexColor, rgba } from './Utils';
+import { board, paintSign, shortcut } from './FarmBoard';
+
+function text(n: Node, value: string, x: number, y: number, size = 16, color = '#fff3d9', bold = false) {
+    const l = uiLabel(n, value, size, color, bold);
+    l.lineHeight = size + 7; l.node.setPosition(x, y); return l;
+}
+function button(n: Node, id: string, value: string, x: number, y: number, w: number, fn: () => void, color = '#237657', h = 40) {
+    const b = uiButton(n, id, w, h, value, color, fn, paintSign); b.node.setPosition(x, y); return b;
+}
+const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + ('0' + Math.floor(seconds % 60)).slice(-2);
+const cream = '#fff1c4', gold = '#ffdf8c';
+
+export class AlbumView {
+    private badge: UIButton;
+    private overlay: Node;
+    private pages: Node[] = [];
+    private tabs: UIButton[] = [];
+    private header: Label;
+    private note: Label;
+    private status: Label;
+    private confirm: UIButton;
+    private counts: Label[] = [];
+    private cards: UIButton[] = [];
+    private neighbors: Node[] = [];
+    private names: Label[] = [];
+    private actions: UIButton[];
+    private bells: Node[] = [];
+    private details: Label[] = [];
+    private connection: UIButton;
+    private nextPage: UIButton;
+    private report: Label;
+    private milestones: Label;
+    private client: VillageClient;
+    private last = '';
+    private alive = true;
+    private action: (() => void) | null = null;
+    public get open() { return this.overlay.active; }
+    /** Drawer entrance: same path as the yard badge. */
+    public openAt(page = 0) {
+        if (this.client.busy) return;
+        this.s.album.unread = 0;
+        this.overlay.active = true; this.show(page);
+    }
+    public dispose() { this.alive = false; }
+    constructor(parent: Node, private s: Sim, private save: FarmSave, private art: GuardArt, private blocked: () => boolean, dialogs = parent) {
+        this.client = new VillageClient(s, save);
+        this.badge = shortcut(parent, art, 'album', 'AlbumBadge', -498, -310, 264, 64, () => {
+            if (this.open || this.blocked()) return;
+            s.album.unread = 0;
+            this.overlay.active = true; this.show(0);
+        });
+        this.badge.label.node.setPosition(21, 0);
+        this.badge.node.active = !NAV.drawer;
+        const mask = this.overlay = uiNode('AlbumOverlay', dialogs, 1280, 720);
+        mask.addComponent(BlockInputEvents);
+        const shade = mask.addComponent(Graphics);
+        shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
+        const panel = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
+        ['技能卡册', '邻里鸡栏', '成长足迹', '农场榜', '世界首领'].forEach((name, i) => {
+            this.tabs.push(button(panel, 'AlbumTab_' + i, name, -374 + i * 110, 253, 106, () => this.show(i)));
+            this.pages.push(uiNode('AlbumPage_' + i, panel));
+        });
+        this.header = text(panel, '', 213, 253, 14, gold, true);
+        button(panel, 'AlbumBack', '返回农场', 366, 253, 114, () => this.close(), '#536761');
+        this.note = text(panel, '', 0, 194, 16, cream);
+        KEYS.forEach((key, i) => {
+            const def = CARDS[key];
+            const b = button(this.pages[0], 'Skill_' + key, def.name, (i % 4 - 1.5) * 215, i < 4 ? 98 : -54, 200,
+                () => this.select(key), def.color, 137);
+            this.cards.push(b);
+            b.label.node.setPosition(26, 33); b.label.fontSize = 20; b.label.lineHeight = 24;
+            const icon = uiNode('Portrait', b.node); icon.setPosition(-58, 31);
+            const g = icon.addComponent(Graphics); g.fillColor = rgba('#ffefc0', .18); g.circle(0, 0, 29); g.fill();
+            art.show(art.sprite(icon, 'CardArt_' + key, 56), 'yard/card_' + key);
+            text(b.node, def.tip, 0, -14, 14);
+            this.counts.push(text(b.node, '', 0, -50, 14, gold, true));
+        });
+        this.createVillage(this.pages[1], art);
+        this.buildRanking(this.pages[3]);
+        this.buildRaid(this.pages[4]);
+        const book = board(this.pages[2], art, 'FarmBook', 'ledger', 0, 21, 848, 292);
+        this.milestones = text(book, '', -210, 0, 16, '#522d21');
+        this.report = text(book, '', 210, 0, 15, '#522d21');
+        for (let i = 0; i < 2; i++) this.tracks.push(button(book, 'Revenge_'+i, '', 115+i*190, -93, 184,
+            () => this.quote('revenge', this.client.pursuit[i]), '#973f24'));
+        const tray = uiNode('Letter', panel, 848, 124); tray.setPosition(0, -202);
+        this.status = text(tray, '', 0, 20, 15, '#522d21');
+        this.confirm = button(tray, 'PlayCard', '', 0, -20, 236, () => {
+            const go = this.action; this.action = null; this.confirm.node.active = false;
+            if (go && !this.client.busy) go();
+        }, '#b36125');
+        mask.active = false;
+        this.update();
+    }
+    private tracks: UIButton[] = [];
+    private metric: 'best'|'value'|'power'|'score'|'prosperity' = 'best';
+    private metrics: UIButton[] = [];
+    private rankRows: UIButton[] = [];
+    private filter!: UIButton;
+    private follow!: UIButton;
+    private prevFarm!: UIButton;
+    private nextFarm!: UIButton;
+    private photo!: Sprite;
+    private visitingGarden:Graphics;
+    private house!: Sprite;
+    private guards: Sprite[] = [];
+    private caption!: Label;
+    private offset = 0;
+    private favorites = false;
+    private visiting: Sprite[]=[];
+    private viewing?: Standing;
+    private buildRanking(n:Node) {
+        (['best','value','power','score','prosperity'] as const).forEach((key,i) => {
+            this.metrics.push(button(n,'Metric_'+key,['最高波次','鸡群价值','守卫战力','赛季积分','农场繁荣'][i],-362+102*i,190,99,()=>{
+                this.offset=0;this.metric=key;this.paintRank();
+            }));
+        });
+        this.filter = button(n,'FilterRank','全村',-340,128,136,()=>{this.offset=0;this.favorites=!this.favorites;this.paintRank();});
+        for (let i=0;i<4;i++) this.rankRows.push(button(n,'Visit_'+i,'',-265,71-i*51,276,()=>this.paintRank(i),'#276751',44));
+        this.prevFarm = button(n,'RankPrev','上页',-228,128,72,()=>{this.offset=Math.max(0,this.offset-4);this.paintRank();},'#38577b');
+        this.nextFarm = button(n,'RankNext','下页',-148,128,72,()=>{this.offset+=4;this.paintRank();},'#38577b');
+        this.photo=this.art.sprite(n,'FarmPhoto',476);this.photo.node.setPosition(152,4);
+        this.photo.node.getComponent(UITransform)!.setContentSize(476,252);
+        for (const x of [-510,235]) {
+            const pic=this.art.sprite(n,'VisitScene_'+x,66);pic.node.setPosition(152+x*.372,-57);
+            pic.node.getComponent(UITransform)!.setContentSize(66,44);this.visiting.push(pic);
+        }
+        this.visitingGarden=uiNode('VisitGarden',n,476,252).addComponent(Graphics);
+        this.visitingGarden.node.setPosition(152,4);
+        this.house=this.art.sprite(n,'VisitHouse',75);this.house.node.setPosition(115,11);
+        for(let i=0;i<24;i++) this.guards.push(this.art.sprite(n,'VisitGuard_'+i,28));
+        this.caption=text(n,'',162,148,15,cream,true);
+        this.follow=button(n,'FollowFarm','加为好友',125,-222,180,()=>{
+            const v=this.viewing; if (!v || v.id===this.client.mine.id) return;
+            const ids=this.s.album.friends, i=ids.indexOf(v.id);
+            if (i<0) ids.push(v.id); else ids.splice(i,1);
+            this.save.flush();this.paintRank();
+        });
+        button(n,'SyncRank','连接并刷新',-116,-222,200,()=>void this.syncRank(),'#365370');
+    }
+    private async syncRank() {
+        if(this.client.busy) return;
+        this.status.string='正在同步…';
+        const result=await this.client.connect();
+        if(!this.alive) return;
+        this.paintRank();this.status.string=this.client.online && !this.client.online.ranking ? '当前服务版本没有排行榜，请启动新版 Go 邻里服务' : result;
+    }
+    private ranked() {
+        const ids=this.s.album.friends;
+        return (this.client.online?.ranking || []).filter(row => !this.favorites || ids.includes(row.id) || row.id===this.client.mine.id)
+            .sort((a,b)=>(b[this.metric]||0)-(a[this.metric]||0) || b.level-a.level || a.id.localeCompare(b.id));
+    }
+    private paintRank(index=0) {
+        const rows=this.ranked();
+        this.offset=Math.min(this.offset,Math.max(0,Math.floor((rows.length-1)/4)*4));
+        this.filter.updateText(this.favorites?'好友榜 · 切换':'全村榜 · 切换');
+        this.prevFarm.node.active=this.offset>0;this.nextFarm.node.active=this.offset+4<rows.length;
+        this.metrics[4].node.active=this.s.farm.level>=VILLAGE;
+        this.metrics.forEach((b,i)=>b.updateBg(this.metric===['best','value','power','score','prosperity'][i]?'#a75221':'#38577b'));
+        this.note.node.setPosition(261,190);
+        this.note.string=rows.length ? `${rows.length} 家 · 本机成绩展示 · 点名字参观` : '连接真人鸡栏后，可参观同村农场';
+        this.rankRows.forEach((b,i)=>{
+            const k=this.offset+i, row=rows[k];b.node.active=!!row;
+            if(!row)return;
+            b.label.fontSize=15;
+            const score=row[this.metric];
+            b.updateText(`${k+1}   ${row.name}${row.id===this.client.mine.id?'（我）':''}   ${score===undefined?'待同步':score+(this.metric==='best'?' 波':' 分')}`);
+            b.updateBg(i===index?'#a75221':'#266353');
+        });
+        const row=this.viewing=rows[this.offset+index];
+        this.visitingGarden.node.active=this.photo.node.active=this.house.node.active=!!row;
+        this.follow.node.active=!!row && row.id!==this.client.mine.id;
+        this.visiting.forEach(pic=>pic.node.active=false);
+        this.guards.forEach(pic=>pic.node.active=false);
+        this.caption.string='';this.message('同步最高波数、鸡群数量、院景和前 24 位护卫站位，加入村庄排行。');
+        this.status.node.setPosition(0,25);
+        if(!row) return;
+        const p=row.preview;
+        const scene=Number.isInteger(p.scene) && SCENES[p.scene!] ? p.scene! : 0;
+        if (scene) for (const pic of this.visiting) {pic.node.active=true;this.art.show(pic,'yard/scenery_'+scene);}
+        visitGarden(this.visitingGarden,row.prosperity || 0,p.chapter,scene);
+        const tier=coopTier(row.level), skin=p.skin||0;
+        this.caption.string=`${row.name} · ${CHAPTERS[p.chapter].name} · ${THEMES[skin-1]?.house || COOPS[tier].name} Lv.${row.level}`;
+        this.follow.updateText(this.s.album.friends.includes(row.id)?'取消好友':'加为好友');
+        this.art.show(this.photo,'weather/'+(p.chapter?'chapter_'+p.chapter:'sunny'));
+        this.art.show(this.house,skinKey(skin,tier));
+        p.guards.slice(0,24).forEach(([type,x,y,level],i)=>{
+            const pic=this.guards[i]; pic.node.active=true;pic.node.setPosition(152+x*.372,9+y*.35);
+            pic.node.setScale(level>=3?1.2:1,level>=3?1.2:1,1);this.art.show(pic,guardFrame(GUARD_KEYS[type],level));
+        });
+        this.status.string=this.metric==='prosperity' ? row.prosperity===undefined ? '连接新版邻里服务后可查看繁荣榜' : `繁荣 ${row.prosperity}/100  ·  ${LANDMARKS.filter(l=>row.prosperity>=l.score).map(l=>l.name).join('、') || '农场 Lv.5 开放建设'}`
+            : this.metric==='score' ? `第 ${period(this.s.pass.day)+1} 赛季 · ${RANKS[rankOf(row.score||0)]} · 以本季最近同步积分排名，换季重新计分`
+            : this.metric==='best' ? `鸡窝 Lv.${row.nest} · ${p.birds} 只鸡 · ${SCENES[scene]} · 好友仅本机收藏`
+            : this.metric==='value' ? `共 ${p.birds} 只 · 田园 / 金 / 彩虹 / 钻石分别计 10 / 30 / 60 / 100 分，小鸡减半，变异另加 50`
+            : `上阵 ${p.guards.length} 位 · 按前 24 位护卫的基础造价计分，每升一级增加基础分的 50%`;
+    }
+    private raidBoss: Sprite;
+    private raidBar: Graphics;
+    private raidRunner: Sprite;
+    private raidHit: Label;
+    private strikeStart: number | null = null;
+    private raidTitle: Label;
+    private raidHealth: Label;
+    private raidLeaders: Label;
+    private raidReward: Label;
+    private raidSync: UIButton;
+    private squads: UIButton[]=[];
+    private teamNames=['突击','巡空','牵制'];
+    private buildRaid(n: Node) {
+        const scene=board(n,this.art,'RaidVista','raid',-196,66,432,202);
+        this.raidBoss=this.art.sprite(scene,'RaidBoss',126);
+        this.raidBoss.node.setPosition(0,5);
+        this.raidRunner=this.art.sprite(scene,'Raider',68);
+        this.raidHit=text(scene,'',108,14,22,'#fff5b1',true);
+        this.raidRunner.node.active=this.raidHit.node.active=false;
+        this.raidTitle=text(scene,'',0,76,18,cream,true);
+        this.raidBar=uiNode('RaidHealth',scene).addComponent(Graphics);
+        this.raidHealth=text(scene,'',0,-73,15,'#fff9df',true);
+        this.raidLeaders=text(n,'',210,104,16,cream,true);
+        this.raidReward=text(n,'',210,12,15,gold);
+        this.raidSync=button(n,'RaidSync','连接真人鸡栏',210,-43,208,()=>void this.syncRaid(),'#356b86');
+        this.teamNames.forEach((name,i)=>{
+            const b=button(n,'RaidTeam_'+i,'',(i-1)*278,-99,265,()=>this.chooseTeam(i),'#237657',51);
+            b.label.fontSize=15;
+            this.squads.push(b);
+        });
+    }
+    private paintRaid() {
+        const w=this.client.online?.weekly, kind=w?.kind || 0;
+        this.raidSync.updateText(this.s.album.pending?'重连并确认结果':w?'刷新全村战况':'连接真人鸡栏');
+        this.art.show(this.raidBoss,'yard/'+['lion','eagle_boss','tiger'][kind]);
+        const g=this.raidBar;g.clear();
+        g.fillColor=hexColor('#47261c');g.roundRect(-188,-86,376,26,9);g.fill();
+        this.squads.forEach((b,i)=>{
+            b.node.active=!!w;
+            if(!w)return;
+            b.updateBg(!w.left || !w.hits[i]?'#56615b':i===w.weak?'#a04825':'#237657');
+            const boost=w.boosts?.[i] || 0;
+            const tactic=i===w.weak?'弱点':boost?['连击','夹击','追击'][kind]:'';
+            b.updateText(`${this.teamNames[i]}队${w.hits[i] && tactic?' · '+tactic+(boost?' +'+boost+'%':''):''}   ${w.hits[i]?w.hits[i]+' 伤害':'未布阵'}`);
+        });
+        if (!w) {
+            this.note.string='全村合力守护农场   ·   每周一北京时间零点轮换';
+            this.raidTitle.string='村庄召集令';this.raidHealth.string='等待同步战况';
+            this.raidLeaders.string='召集农场里的护卫\n与同村玩家合力击退首领';
+            this.raidReward.string='每日 3 次 · 贡献满 300 送 1 只鸡';
+            this.message(this.client.online?'需要新版 Go 邻里服务，连接后刷新战况。':'连接真人鸡栏，查看本周首领与全村贡献榜。\n每次出战按伤害奖励米，全村首次击退首领，参战者再得 1 只鸡。');return;
+        }
+        const hp=w.health-w.total%w.health;
+        const width=370*hp/w.health;
+        g.fillColor=hexColor('#a83c22');g.roundRect(-185,-83,width,20,Math.min(7,width/2));g.fill();
+        this.raidHealth.string=`剩余 ${hp} / ${w.health}`;
+        this.raidTitle.string=['赤鬃狮王','风暴鹰王','霜牙猛虎'][kind]+'   ·   第 '+(1+Math.floor(w.total/w.health))+' 轮';
+        this.note.string=`今日还可出战 ${w.left}/3 次    ·    我的贡献 ${w.damage}    ·    全村伤害 ${w.total}    ·    周一零点换首领`;
+        this.raidLeaders.string='全村贡献榜   ·   '+w.leaders.length+' 家参战\n'+(w.leaders.slice(0,3).map((r,i)=>`${i+1}    ${r.name}${r.id===this.client.mine.id?'（我）':''}    ${r.damage}`).join('\n')||'等待第一支小队');
+        this.raidReward.string=`个人 ${w.damage>=300?'已领 1 鸡':w.damage+'/300'}    ·    首胜 ${w.total>=w.health?(w.damage?'已领 1 鸡':'参战即领'):w.total+'/'+w.health}`;
+        if (w.boosts) {
+            const tactic=['同队连击 +40%','换队夹击 +25%','击中弱点后，下次打非弱点 +60%'][kind];
+            this.note.string=`今日 ${w.left}/3 次  ·  贡献 ${w.damage}  ·  全村 ${w.total}  ｜  弱点 +50%  ·  ${tactic}（不叠加）`;
+            this.raidReward.string+=`\n${w.damage>=600?'已得星砂':'600 送星砂'}   ·   ${w.damage>=1200?'已得金羽卡':'1200 送金羽卡'}`;
+        }
+        const rule=w.base?'村庄统一派队，每日轮换战力，与本机护卫等级无关。':'选择已布阵的小队出战。';
+        this.message(rule+'每次出战后弱点轮换，周一重置贡献。\n每 20 伤害得 1 米，个人贡献达 300 和全村首次击退各得 1 只鸡，自动送到鸡栏。');
+    }
+    private chooseTeam(i:number) {
+        const w=this.client.online?.weekly;
+        if(!w || this.client.busy) return;
+        if(this.s.album.pending) return this.message('请重连并确认上次结果');
+        if(!w.left) return this.message('今日已出战 3 次，北京时间零点恢复。');
+        const team=['玉米仔、铁角牛、赤尾狐','巡空鸮、雷云羊、晶光兔','藤蔓蛙、霜羽鸭'][i];
+        if(!w.hits[i]) return this.message(`先在主农场布置${team}中的任一护卫，再刷新战况。`);
+        const source=w.base?`村庄${this.teamNames[i]}队 · 基础 ${w.base[i]} · 加成 ${w.boosts?.[i]||0}%`:team;
+        this.message(`${source}   ·   预计造成 ${w.hits[i]} 伤害，获得 ${Math.floor(w.hits[i]/20)} 米。`,
+            '派出'+this.teamNames[i]+'队',()=>void this.syncRaid(i));
+    }
+    private async syncRaid(team?:number) {
+        if(this.client.busy)return;
+        this.message(team===undefined?'正在同步战况…':'护卫出战中…');
+        const before=this.client.online?.weekly;
+        const result=await (team===undefined?this.client.connect():this.client.raid(team));
+        if(!this.alive)return;
+        this.show(4);
+        const after=this.client.online?.weekly;
+        if (team!==undefined && before && after && before.day===after.day && after.damage>before.damage) {
+            const group=[['popcorn','bull','fox'],['slingshot','tesla','laser'],['trap','frost']][team];
+            const guard=this.s.towers.slice(0,24).find(t=>group.includes(t.type));
+            if (before.base || guard) {
+                const frame=before.base?guardFrame((['bull','slingshot','frost'] as const)[team],3):guardFrame(guard!.type,guard!.level,guard!.alternate);
+                this.art.show(this.raidRunner,frame);
+                this.raidHit.string='−'+(after.damage-before.damage);
+                this.strikeStart=Date.now();
+            }
+        }
+        if(this.client.online?.weekly || !this.client.online) this.message(result);
+    }
+    private createVillage(n: Node, art: GuardArt) {
+        for (let i = 0; i < 3; i++) {
+            const p = board(n, art, 'Neighbor_' + i, 'yard_' + i, (i - 1) * 282, 58, 268, 216);
+            this.neighbors.push(p);
+            this.names.push(text(p, '', 0, 19, 18, '#fff1bd', true));
+            const bell = art.sprite(p, 'DoorBell', 46);
+            bell.node.setPosition(96, 70);
+            art.show(bell, 'yard/card_trap');
+            this.bells.push(bell.node);
+            this.details.push(text(p, '', 0, -22, 15, '#543021'));
+            button(p, 'Steal_' + i, '偷鸡', -58, -71, 108, () => this.quote('steal', this.client.neighbors[i]), '#a34429');
+            button(p, 'Gift_' + i, '拜访', 58, -71, 108, () => this.quote('gift', this.client.neighbors[i]));
+        }
+        this.connection = button(n, 'ConnectVillage', '', 0, -94, 174, () => void this.sync(), '#356b86');
+        const practice = button(n, 'PracticeYard', '电脑练习场', 0, -94, 142, () => {
+            if (!this.client.busy) { this.client.online = null; this.show(1); }
+        }, '#4d645b');
+        const guard = button(n, 'GuardYard', '布置逮贼卡', 0, -94, 144, () => this.quote('trap'));
+        const take = button(n, 'TakeHen', '接鸡回家', 0, -94, 132, () => this.quote('take'));
+        this.nextPage = button(n, 'NextNeighbors', '换一批', 0, -94, 138, () => void this.sync((this.client.online?.page || 0) + 1), '#356b86');
+        this.actions = [this.connection, practice, guard, take, this.nextPage];
+    }
+    private layoutActions(paged: boolean) {
+        this.nextPage.node.active = paged;
+        const step = paged ? 168 : 192;
+        this.actions.forEach((b, i) => b.node.setPosition((i - (paged ? 2 : 1.5)) * step, -94));
+    }
+    private message(value: string, buttonText = '', fn?: () => void) {
+        this.status.string = value;
+        this.status.node.setPosition(0, fn ? 24 : 0);
+        this.confirm.node.active = !!fn;
+        this.confirm.updateText(buttonText);
+        this.action = fn || null;
+    }
+    private select(key: Card) {
+        const a = this.s.album, def = CARDS[key];
+        this.cards.forEach((b, i) => b.updateBg(KEYS[i] === key ? '#ad6624' : CARDS[KEYS[i]].color));
+        const social = key === 'steal' || key === 'trap' || key === 'gift';
+        const info = def.name + ' · ' + def.tip + '    常规掉落 ' + def.weight + '%    持有 ' + a.bag[key] + ' 张';
+        if (social) return this.message(info, '前往邻里鸡栏', () => this.show(1));
+        if (!a.bag[key]) return this.message(info + '\n每天玩满 10 分钟后有机会获得');
+        this.message(info, '使用 1 张' + def.name, () => {
+            const error = this.s.playCard(key);
+            if (error) this.message(error); else this.close();
+        });
+    }
+    private quote(action: Social, other?: Neighbor) {
+        if (this.client.busy) return;
+        const why = this.client.why(action, other);
+        if (why) return this.message(why);
+        const risk = odds(!!other?.trap, action === 'revenge');
+        const info = action === 'trap' ? '下次被偷时自动生效，拦截率 80%，抓住对方得 16 米。'
+            : action === 'take' ? '将鸡栏中的一只田园鸡接到本局产蛋。重建只保留选定的种鸡。'
+            : action === 'gift' ? `给${other!.name}送 12 米，你获得 8 米回礼。`
+            : action === 'revenge' ? `追到${other!.name} · ${risk.chance}% 夺回 1 只鸡，失手赔 ${risk.cost} 米。不耗卡，仅此一次。`
+            : `去${other!.name}偷鸡 · ${risk.chance}% 得 1 只鸡，失手赔 ${risk.cost} 米。无论成败都消耗卡片。`;
+        this.message(info, action === 'take' ? '确认接回' : action === 'revenge' ? '确认反击' : '使用 1 张' + CARDS[action].name,
+            () => void this.sync(0, action, other));
+    }
+    private async sync(page = 0, action?: Social, other?: Neighbor) {
+        if (this.client.busy) return;
+        this.message('正在同步鸡栏…');
+        const result = await (action ? this.client.play(action, other) : this.client.connect(page));
+        if (this.alive) { this.show(action === 'revenge' ? 2 : 1); this.message(this.client.online ? result + '\n真人鸡栏 · ' + this.client.mine.name + '    刷新可查看最新来访' : result); }
+    }
+    private show(page: number) {
+        if (this.client.busy) return;
+        this.pages.forEach((n, i) => { n.active = i === page; this.tabs[i].updateBg(i === page ? '#227a59' : '#6b3926'); });
+        const a = this.s.album, me = this.client.mine, live = this.client.online;
+        this.header.string = `${title(a)}  ·  声望 Lv.${rank(a)}`;
+        this.note.node.setPosition(0,194);
+        this.tabs[2].updateText(this.client.pursuit.length ? '足迹反击' : '成长足迹');
+        if (page === 3) { this.paintRank(); return; }
+        if (page === 4) { this.paintRaid(); return; }
+        if (page === 0) {
+            const time = a.drops === LIMIT ? '今日已集齐' : a.drops === 0 ? '距首抽 ' + clock(Math.ceil(a.next - a.seconds)) : '下次判定 ' + clock(Math.ceil(a.next - a.seconds));
+            this.note.string = `今日已玩 ${clock(a.seconds)}     ${time}     已获 ${a.drops}/${LIMIT} 张     图鉴 ${a.found.length}/8`;
+            this.counts.forEach((l, i) => {
+                const k = KEYS[i]; this.cards[i].updateBg(CARDS[k].color);
+                l.string = CARDS[k].tag + '   ·   ' + (a.found.includes(k) ? '持有 × ' + a.bag[k] : '未收集');
+            });
+            this.message('每天玩满 10 分钟抽 2 张，至少 1 张偷鸡卡或逮贼卡。点卡片查看用法。\n之后每 2 分钟有 45% 概率得卡，连续 2 次落空后必得。北京时间零点刷新，卡片保留。');
+        } else if (page === 1) {
+            const rows = this.client.neighbors;
+            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : '未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}`;
+            this.neighbors.forEach((panel, i) => {
+                const y = rows[i]; panel.active = !!y;
+                if (!y) return;
+                const risk = odds(y.trap);
+                this.names[i].string = y.name;
+                this.bells[i].active = y.trap;
+                const state = y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `成功 ${risk.chance}% · 失手赔 ${risk.cost} 米`;
+                this.details[i].color = hexColor(y.trap ? '#942e1d' : '#543021');
+                this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : '未设防'}\n${state}`;
+            });
+            this.connection.updateText(a.pending ? '重连并确认结果' : live ? '刷新真人鸡栏' : '连接真人鸡栏');
+            this.layoutActions(!!live && live.pages > 1);
+            this.message(a.pending ? '上一次操作尚未确认，请重连真人鸡栏。' :
+                (live ? '刷新同步农场等级、鸡窝、图鉴和守关记录，查看最新来访。' : '电脑邻居在第 12、20、28 分钟来访。连接同步成长与布阵，加入村庄榜。') +
+                '\n每家每天限偷 1 次，每天最多被偷 2 只，最后 1 只受保护。主农场的鸡不会被偷。');
+        } else {
+            this.note.string = `累计活跃 ${a.days} 天    ·    已用 ${a.used} 张卡    ·    图鉴 ${a.found.length}/8    ·    总声望 ${a.fame}`;
+            this.milestones.string = `声望 Lv.${rank(a)}  ·  ${title(a)}\n\n${rank(a) === 20 ? '已达最高等级' : '距升级还差 ' + (100 - a.fame % 100) + ' 声望'}\n重建加成：${rank(a)-1} 金币 · ${(rank(a)-1)*5} 耐久\n\n每日满 10 分钟 +10   ·   获卡 +5\n首次收集额外 +10   ·   用卡 +4\n每级永久增加 1 开局金币和 5 耐久`;
+            const targets=this.client.pursuit;
+            this.tracks.forEach((b,i)=>{
+                b.node.active=!!targets[i];
+                if (targets[i]) {
+                    b.node.setPosition(targets.length===1 ? 210 : 115+i*190,-93);
+                    b.updateText('反击 · '+targets[i].name);
+                }
+            });
+            this.report.node.setPosition(210,targets.length?29:0);
+            this.report.string = (live ? '真人鸡栏' : '电脑练习场') + ' · 最近足迹\n\n' + (me.logs.slice(0, targets.length?5:8).map(t=>t.length>23?t.slice(0,22)+'…':t).join('\n') || '暂时没有来访记录');
+            if (targets.length) return this.message('偷鸡贼留下了脚印！点击反击查看胜算。每条脚印可用一次，北京时间零点消失。\n反击不消耗偷鸡卡，不留下新脚印。最后一只鸡和每日损失上限仍受保护。');
+            this.message('每 100 声望升一级，达到 5、10、15、20 级解锁新称号。\n重建保留卡册、声望和邻里鸡栏。每日鸡栏补充 10 米，少于 5 只鸡时再补 1 只。');
+        }
+    }
+    private close() {
+        if (this.client.busy) return;
+        this.overlay.active = false; this.save.flush(); this.update();
+    }
+    public update() {
+        // 图鉴入口已经在农场抽屉里，左下角的旧木牌不再重复挂一块空板子。
+        this.badge.node.parent.active = !NAV.drawer && (lessonStage(this.s)>=6 || !!this.s.album.days || !!this.s.album.pending);
+        if (this.strikeStart!==null) {
+            const t=Math.max(0,Date.now()-this.strikeStart)/1000;
+            const active=this.open && this.pages[4].active && t<1.05;
+            const jump=Math.sin(Math.PI*Math.min(t/.64,1));
+            this.raidRunner.node.active=active && t<.64;
+            this.raidHit.node.active=active && t>.27;
+            this.raidRunner.node.setPosition(-164+106*jump,-16+17*jump);
+            this.raidHit.node.setPosition(108,4+36*t);
+            this.raidBoss.node.setPosition(active && t>.27 && t<.48?12:0,5);
+            if(!active)this.strikeStart=null;
+        }
+        const a = this.s.album;
+        const count = KEYS.reduce((n, k) => n + a.bag[k], 0);
+        const tracks=this.client.mine.tracks?.length || 0;
+        const hint = tracks ? `可反击 ${tracks} 次` : a.unread ? '新卡 +' + a.unread : a.drops ? '持有 ' + count + ' 张' : '首抽 ' + clock(Math.ceil(a.next - a.seconds));
+        const value = '卡册与邻里   ·   ' + hint;
+        if (this.last !== value) {
+            this.last = value; this.badge.updateText(value); this.badge.label.color = hexColor(tracks || a.unread ? '#ffca4d' : '#ffefbc');
+        }
+    }
+}

@@ -1,0 +1,691 @@
+import { BREEDS, Breed } from './Growth';
+/**
+ * 鸡舍塔防游戏 - 纯代码高清晰矢量绘图与UI渲染器
+ * 无需外部模糊位图，全部通过 cc.Graphics 与 cc.Label 高清绘制
+ */
+
+import { Color, Component, Graphics, Label, Layers, Node, UITransform, tween, Tween, Vec3 } from 'cc';
+import { clamp, hexColor, rgba, roundRect } from './Utils';
+
+export const FONT = 'PingFang SC, Microsoft YaHei, Hiragino Sans GB, sans-serif';
+
+/** 基础节点创建 */
+export function uiNode(name: string, parent: Node | null, w = 0, h = 0): Node {
+    const n = new Node(name);
+    n.layer = Layers.Enum.UI_2D;
+    const ut = n.addComponent(UITransform);
+    ut.setContentSize(w, h);
+    ut.setAnchorPoint(0.5, 0.5);
+    if (parent) parent.addChild(n);
+    return n;
+}
+
+/** 文本组件 */
+export function uiLabel(
+    parent: Node,
+    text: string,
+    fontSize = 16,
+    color = '#ffffff',
+    bold = false
+): Label {
+    const n = uiNode('Label', parent);
+    const lbl = n.addComponent(Label);
+    lbl.string = text;
+    lbl.fontSize = fontSize;
+    lbl.lineHeight = fontSize + 4;
+    lbl.color = hexColor(color);
+    lbl.isBold = bold;
+    lbl.fontFamily = FONT;
+    return lbl;
+}
+
+/** 交互按钮 - 纯矢量高清按钮，带立体轻质阴影与高光边框 */
+export interface UIButton {
+    node: Node;
+    label: Label;
+    bg: Graphics;
+    updateText: (text: string) => void;
+    updateBg: (color: string) => void;
+}
+
+/** 彻底安全销毁节点及其子节点，注销所有事件监听，防止 PointerEventDispatcher 出现 cameraPriority of null 异常 */
+export function destroySafe(node: Node | null): void {
+    if (!node || !node.isValid) return;
+    node.off(Node.EventType.TOUCH_START);
+    node.off(Node.EventType.TOUCH_MOVE);
+    node.off(Node.EventType.TOUCH_END);
+    node.off(Node.EventType.TOUCH_CANCEL);
+    for (let i = node.children.length - 1; i >= 0; i--) {
+        destroySafe(node.children[i]);
+    }
+    node.destroy();
+}
+
+/** 交互按钮 - 纯矢量高清按钮，带立体轻质阴影与高光边框 */
+// Only UI nodes created at unit scale opt in. Stop the previous motion on rapid re-entry.
+const motions = new WeakMap<Node,Tween<Node>>();
+export function reveal(n:Node, from=.96, delay=0) {
+    motions.get(n)?.stop();
+    n.setScale(from,from,1);
+    const motion=tween(n).delay(delay).to(.19,{scale:new Vec3(1,1,1)},{easing:'backOut'});
+    motions.set(n,motion);motion.start();
+}
+export function onReveal(n:Node, from=.96, delay=0) {
+    n.on(Node.EventType.ACTIVE_IN_HIERARCHY_CHANGED,()=>{
+        if (n.activeInHierarchy) reveal(n,from,delay);
+        else {motions.get(n)?.stop(); n.setScale(1,1,1);}
+    });
+}
+export function uiButton(
+    parent: Node,
+    name: string,
+    w: number,
+    h: number,
+    text: string,
+    bgColor = '#3b82f6',
+    onClick?: () => void,
+    paint?: (bg: Graphics, width: number, height: number, color: string, pressed: boolean) => void
+): UIButton {
+    const n = uiNode(name, parent, w, h);
+    const bg = n.addComponent(Graphics);
+    let currentColor = bgColor, pressed=false;
+
+    const drawBtn = (isPressed = false) => {
+        bg.clear();
+        if (paint) return paint(bg, w, h, currentColor, isPressed);
+
+        // 底部微暗投影 (增强立体层次)
+        bg.fillColor = rgba('#000000', 0.35);
+        roundRect(bg, -w / 2, -h / 2 - 2, w, h, 6);
+        bg.fill();
+
+        // 按钮主底色
+        bg.fillColor = isPressed ? rgba(currentColor, 0.75) : hexColor(currentColor);
+        roundRect(bg, -w / 2, -h / 2, w, h, 6);
+        bg.fill();
+
+        // 顶部高光边线
+        bg.strokeColor = rgba('#ffffff', isPressed ? 0.2 : 0.45);
+        bg.lineWidth = 1.2;
+        roundRect(bg, -w / 2, -h / 2, w, h, 6);
+        bg.stroke();
+    };
+
+    drawBtn();
+
+    const lbl = uiLabel(n, text, 14, '#ffffff', true);
+
+    if (onClick) {
+        // Press feedback stays local; no camera or layout movement.
+        const press=(down:boolean)=>{
+            pressed=down;
+            drawBtn(down);
+            motions.get(n)?.stop();
+            const scale=down?.965:1;
+            const motion=tween(n).to(down?.065:.12,{scale:new Vec3(scale,scale,1)},{easing:down?'quadOut':'backOut'});
+            motions.set(n,motion);motion.start();
+        };
+        n.on(Node.EventType.TOUCH_START, () => press(true));
+        n.on(Node.EventType.TOUCH_END, () => {
+            press(false);
+            onClick();
+        });
+        n.on(Node.EventType.TOUCH_CANCEL, () => press(false));
+    }
+
+    return {
+        node: n,
+        label: lbl,
+        bg,
+        updateText: (t: string) => {
+            lbl.string = t;
+        },
+        updateBg: (c: string) => {
+            if (currentColor===c) return;
+            currentColor = c;
+            drawBtn(pressed);
+        },
+    };
+}
+/* ========================================================================= */
+/*                              角色与实体矢量绘制                           */
+/* ========================================================================= */
+
+/** 绘制母鸡 / 小鸡 */
+export function drawChicken(
+    g: Graphics,
+    x: number,
+    y: number,
+    scale: number,
+    isAdult: boolean,
+    isPecking: boolean,
+    facingLeft: boolean,
+    breed: Breed = 'common'
+): void {
+    const dir = facingLeft ? -1 : 1;
+
+    if (isAdult) {
+        // --- 成年母鸡 ---
+        g.fillColor = rgba('#000000', 0.25);
+        g.ellipse(x, y - 2, 14 * scale, 5 * scale);
+        g.fill();
+
+        // 鸡爪
+        g.strokeColor = hexColor('#f59e0b');
+        g.lineWidth = 2 * scale;
+        g.moveTo(x - 4 * scale * dir, y + 2 * scale);
+        g.lineTo(x - 4 * scale * dir, y - 4 * scale);
+        g.moveTo(x + 4 * scale * dir, y + 2 * scale);
+        g.lineTo(x + 4 * scale * dir, y - 4 * scale);
+        g.stroke();
+
+        // 白色羽毛身躯
+        g.fillColor = hexColor(breed === 'common' ? '#d7c4a1' : BREEDS[breed].color);
+        g.ellipse(x, y + 10 * scale, 15 * scale, 12 * scale);
+        g.fill();
+
+        // 翅膀
+        g.fillColor = hexColor(breed === 'common' ? '#9f8060' : BREEDS[breed].wing);
+        g.ellipse(x - 3 * dir * scale, y + 9 * scale, 9 * scale, 7 * scale);
+        g.fill();
+
+        if (breed === 'rainbow') {
+            for (let i = 0; i < 3; i++) {
+                g.fillColor = hexColor(['#39c5c3', '#ffdc58', '#fa7586'][i]);
+                g.circle(x - (4+i*4)*dir*scale, y+(8+i*3)*scale, 3*scale); g.fill();
+            }
+        }
+        // 尾羽
+        g.fillColor = hexColor(breed === 'common' ? '#6f5946' : BREEDS[breed].wing);
+        g.circle(x - 12 * dir * scale, y + 15 * scale, 6 * scale);
+        g.fill();
+
+        // 头部
+        const headX = x + 10 * dir * scale;
+        const headY = y + 18 * scale - (isPecking ? 6 * scale : 0);
+        g.fillColor = hexColor(breed === 'common' ? '#cdb58f' : BREEDS[breed].color);
+        g.circle(headX, headY, 8 * scale);
+        g.fill();
+
+        // 红色鸡冠
+        g.fillColor = hexColor('#ef4444');
+        g.circle(headX - 3 * dir * scale, headY + 8 * scale, 4 * scale);
+        g.circle(headX + 2 * dir * scale, headY + 9 * scale, 4.5 * scale);
+        g.circle(headX + 6 * dir * scale, headY + 7 * scale, 3.5 * scale);
+        g.fill();
+
+        // 红色肉垂
+        g.fillColor = hexColor('#ef4444');
+        g.ellipse(headX + 4 * dir * scale, headY - 6 * scale, 2.5 * scale, 4 * scale);
+        g.fill();
+
+        // 尖嘴
+        g.fillColor = hexColor('#f59e0b');
+        g.moveTo(headX + 7 * dir * scale, headY + 2 * scale);
+        g.lineTo(headX + 14 * dir * scale, headY);
+        g.lineTo(headX + 7 * dir * scale, headY - 3 * scale);
+        g.close();
+        g.fill();
+
+        // 灵动黑眼
+        g.fillColor = hexColor('#111827');
+        g.circle(headX + 3 * dir * scale, headY + 2 * scale, 1.8 * scale);
+        g.fill();
+    } else {
+        // --- 黄色小鸡 ---
+        g.fillColor = rgba('#000000', 0.22);
+        g.ellipse(x, y - 1, 9 * scale, 3.5 * scale);
+        g.fill();
+
+        // 细爪
+        g.strokeColor = hexColor('#d97706');
+        g.lineWidth = 1.5 * scale;
+        g.moveTo(x - 2 * dir * scale, y + 1);
+        g.lineTo(x - 2 * dir * scale, y - 3 * scale);
+        g.moveTo(x + 2 * dir * scale, y + 1);
+        g.lineTo(x + 2 * dir * scale, y - 3 * scale);
+        g.stroke();
+
+        // 金黄身体
+        g.fillColor = hexColor(breed === 'common' ? '#c9a85b' : BREEDS[breed].color);
+        g.circle(x, y + 7 * scale, 9 * scale);
+        g.fill();
+
+        // 头
+        const headX = x + 5 * dir * scale;
+        const headY = y + 12 * scale - (isPecking ? 4 * scale : 0);
+        g.fillColor = hexColor(breed === 'common' ? '#dcc37b' : BREEDS[breed].color);
+        g.circle(headX, headY, 6.5 * scale);
+        g.fill();
+
+        // 萌嘴
+        g.fillColor = hexColor('#f97316');
+        g.moveTo(headX + 4 * dir * scale, headY + 1 * scale);
+        g.lineTo(headX + 9 * dir * scale, headY);
+        g.lineTo(headX + 4 * dir * scale, headY - 2 * scale);
+        g.close();
+        g.fill();
+
+        // 大黑眼
+        g.fillColor = hexColor('#1f2937');
+        g.circle(headX + 2 * dir * scale, headY + 1.5 * scale, 1.5 * scale);
+        g.fill();
+    }
+}
+
+/** 绘制鸡蛋 */
+export function drawEgg(g: Graphics, x: number, y: number, scale = 1, breed: Breed = 'common'): void {
+    g.fillColor = rgba('#000000', 0.25);
+    g.ellipse(x, y - 1, 8 * scale, 3.5 * scale);
+    g.fill();
+
+    g.fillColor = hexColor(BREEDS[breed].color);
+    g.ellipse(x, y + 6 * scale, 7 * scale, 9.5 * scale);
+    g.fill();
+
+    g.strokeColor = rgba('#d4a373', 0.7);
+    g.lineWidth = 1 * scale;
+    g.ellipse(x, y + 6 * scale, 7 * scale, 9.5 * scale);
+    g.stroke();
+
+    g.fillColor = rgba('#ffffff', 0.85);
+    g.circle(x - 2 * scale, y + 9 * scale, 1.8 * scale);
+    g.fill();
+}
+
+/** 绘制具体清晰的地面敌人：黄鼠狼 (带朝向、利爪、蓬松尾尖、长身躯、机警黑红眼与胡须) */
+export function drawWeasel(
+    g: Graphics,
+    x: number,
+    y: number,
+    scale: number,
+    angle: number,
+    isBoss: boolean,
+    stun: boolean
+): void {
+    // 依据行进角度判断左右朝向
+    const facingRight = Math.cos(angle) >= 0;
+    const dir = facingRight ? 1 : -1;
+
+    // 地面软阴影
+    g.fillColor = rgba('#000000', 0.28);
+    g.ellipse(x, y - 2, 22 * scale, 7 * scale);
+    g.fill();
+
+    // 蓬松长尾巴（从臀部向上向后翘起，深色尾尖）
+    const tailBaseX = x - 14 * dir * scale;
+    const tailBaseY = y + 6 * scale;
+    g.fillColor = isBoss ? hexColor('#33271e') : hexColor('#664735');
+    g.moveTo(tailBaseX, tailBaseY);
+    g.lineTo(tailBaseX - 12 * dir * scale, tailBaseY + 12 * scale);
+    g.lineTo(tailBaseX - 18 * dir * scale, tailBaseY + 18 * scale);
+    g.lineTo(tailBaseX - 14 * dir * scale, tailBaseY + 6 * scale);
+    g.close();
+    g.fill();
+
+    // 尾巴尖端深黑棕色
+    g.fillColor = hexColor('#1c1917');
+    g.moveTo(tailBaseX - 12 * dir * scale, tailBaseY + 12 * scale);
+    g.lineTo(tailBaseX - 18 * dir * scale, tailBaseY + 18 * scale);
+    g.lineTo(tailBaseX - 14 * dir * scale, tailBaseY + 16 * scale);
+    g.close();
+    g.fill();
+
+    // 后肢与爪子
+    g.fillColor = isBoss ? hexColor('#443225') : hexColor('#624536');
+    g.ellipse(x - 8 * dir * scale, y + 4 * scale, 5 * scale, 6 * scale);
+    g.fill();
+    g.strokeColor = hexColor('#292524');
+    g.lineWidth = 1.5 * scale;
+    g.moveTo(x - 10 * dir * scale, y);
+    g.lineTo(x - 6 * dir * scale, y - 2 * scale);
+    g.stroke();
+
+    // 细长拱背流线身躯
+    g.fillColor = isBoss ? hexColor('#443225') : hexColor('#765541');
+    g.ellipse(x, y + 9 * scale, 17 * scale, 8 * scale);
+    g.fill();
+
+    // 背部毛发高光纹理
+    g.fillColor = isBoss ? hexColor('#5a4230') : hexColor('#8d6b52');
+    g.ellipse(x - 2 * dir * scale, y + 12 * scale, 12 * scale, 4 * scale);
+    g.fill();
+
+    // 浅乳白/鹅黄腹部与颈项
+    g.fillColor = hexColor('#c9b99d');
+    g.ellipse(x + 4 * dir * scale, y + 6 * scale, 10 * scale, 4 * scale);
+    g.fill();
+
+    // 前肢奔跑爪
+    g.fillColor = isBoss ? hexColor('#443225') : hexColor('#624536');
+    g.ellipse(x + 10 * dir * scale, y + 3 * scale, 4.5 * scale, 5.5 * scale);
+    g.fill();
+    g.strokeColor = hexColor('#292524');
+    g.lineWidth = 1.5 * scale;
+    g.moveTo(x + 8 * dir * scale, y - 1 * scale);
+    g.lineTo(x + 13 * dir * scale, y - 2 * scale);
+    g.stroke();
+
+    // 头部 (黄鼠狼特有三角形狡黠头部)
+    const headX = x + 15 * dir * scale;
+    const headY = y + 12 * scale;
+    g.fillColor = isBoss ? hexColor('#443225') : hexColor('#765541');
+    g.circle(headX, headY, 7.5 * scale);
+    g.fill();
+
+    // 圆润小耳朵与粉色耳廓
+    g.fillColor = hexColor('#7c2d12');
+    g.circle(headX - 4 * dir * scale, headY + 6 * scale, 3 * scale);
+    g.fill();
+    g.fillColor = hexColor('#fecdd3');
+    g.circle(headX - 4 * dir * scale, headY + 6 * scale, 1.5 * scale);
+    g.fill();
+
+    // 尖锐嘴鼻锥体 (乳白色口鼻部)
+    g.fillColor = hexColor('#fef3c7');
+    g.moveTo(headX + 2 * dir * scale, headY + 3 * scale);
+    g.lineTo(headX + 11 * dir * scale, headY);
+    g.lineTo(headX + 3 * dir * scale, headY - 3 * scale);
+    g.close();
+    g.fill();
+
+    // 黑色光泽小鼻头
+    g.fillColor = hexColor('#09090b');
+    g.circle(headX + 11 * dir * scale, headY, 1.8 * scale);
+    g.fill();
+
+    // 白色胡须
+    g.strokeColor = rgba('#ffffff', 0.85);
+    g.lineWidth = 1;
+    g.moveTo(headX + 6 * dir * scale, headY);
+    g.lineTo(headX + 14 * dir * scale, headY + 3 * scale);
+    g.moveTo(headX + 6 * dir * scale, headY - 1 * scale);
+    g.lineTo(headX + 14 * dir * scale, headY - 4 * scale);
+    g.stroke();
+
+    // 凶狠狡诈红色眼睛 (黑眼圈+红眼珠+小白高光)
+    g.fillColor = hexColor('#18181b');
+    g.circle(headX + 2 * dir * scale, headY + 3 * scale, 2.8 * scale);
+    g.fill();
+    g.fillColor = hexColor(isBoss ? '#b77a32' : '#29231f');
+    g.circle(headX + 2 * dir * scale, headY + 3 * scale, 1.8 * scale);
+    g.fill();
+
+    // Boss 专属金色皇冠
+    if (isBoss) {
+        g.fillColor = hexColor('#625b50');
+        g.moveTo(headX - 5 * dir * scale, headY + 9 * scale);
+        g.lineTo(headX - 3 * dir * scale, headY + 16 * scale);
+        g.lineTo(headX, headY + 11 * scale);
+        g.lineTo(headX + 3 * dir * scale, headY + 16 * scale);
+        g.lineTo(headX + 5 * dir * scale, headY + 9 * scale);
+        g.close();
+        g.fill();
+        g.strokeColor = hexColor('#282522');
+        g.lineWidth = 1;
+        g.stroke();
+    }
+
+    // 眩晕标志
+    if (stun) {
+        g.strokeColor = hexColor('#f59e0b');
+        g.lineWidth = 2;
+        g.arc(x, y + 26 * scale, 8 * scale, 0, Math.PI * 1.5, false);
+        g.stroke();
+    }
+}
+
+/** 绘制具体清晰的空中敌人：猛禽老鹰 (白头海雕特征，扇形翼羽，弯钩金喙，利爪，振翅动画) */
+export function drawEagle(
+    g: Graphics,
+    x: number,
+    y: number,
+    scale: number,
+    angle: number,
+    wingPhase: number,
+    isBoss: boolean
+): void {
+    // 地面俯冲投影（随着飞行动画微微伸展）
+    const shadowR = (20 + Math.sin(wingPhase) * 4) * scale;
+    g.fillColor = rgba('#000000', 0.22);
+    g.ellipse(x, y - 42 * scale, shadowR, shadowR * 0.4);
+    g.fill();
+
+    // 振翅高度偏移
+    const wingFlap = Math.sin(wingPhase) * 12 * scale;
+    const wingSpan = 26 * scale;
+
+    // 扇形白色尾羽
+    g.fillColor = hexColor('#4b3b2d');
+    g.moveTo(x - 7 * scale, y - 10 * scale);
+    g.lineTo(x, y - 24 * scale);
+    g.lineTo(x + 7 * scale, y - 10 * scale);
+    g.close();
+    g.fill();
+    g.strokeColor = hexColor('#241f1b');
+    g.lineWidth = 1;
+    g.stroke();
+
+    // 左大翼（深褐底色 + 层次初级飞羽齿）
+    g.fillColor = isBoss ? hexColor('#171717') : hexColor('#451a03');
+    g.moveTo(x - 5 * scale, y + 2 * scale);
+    g.lineTo(x - wingSpan, y + 10 * scale + wingFlap);
+    g.lineTo(x - wingSpan - 6 * scale, y + 2 * scale + wingFlap);
+    g.lineTo(x - wingSpan + 2 * scale, y - 8 * scale + wingFlap * 0.5);
+    g.lineTo(x - 8 * scale, y - 6 * scale);
+    g.close();
+    g.fill();
+
+    // 右大翼
+    g.moveTo(x + 5 * scale, y + 2 * scale);
+    g.lineTo(x + wingSpan, y + 10 * scale + wingFlap);
+    g.lineTo(x + wingSpan + 6 * scale, y + 2 * scale + wingFlap);
+    g.lineTo(x + wingSpan - 2 * scale, y - 8 * scale + wingFlap * 0.5);
+    g.lineTo(x + 8 * scale, y - 6 * scale);
+    g.close();
+    g.fill();
+
+    // 翅膀内侧深金棕渐变毛羽
+    g.fillColor = isBoss ? hexColor('#262626') : hexColor('#78350f');
+    g.ellipse(x - 12 * scale, y + 1 * scale + wingFlap * 0.4, 9 * scale, 5 * scale);
+    g.ellipse(x + 12 * scale, y + 1 * scale + wingFlap * 0.4, 9 * scale, 5 * scale);
+    g.fill();
+
+    // 老鹰强健深色躯干
+    g.fillColor = isBoss ? hexColor('#18181b') : hexColor('#5c2b14');
+    g.ellipse(x, y + 3 * scale, 10 * scale, 15 * scale);
+    g.fill();
+
+    // 俯冲伸出的黄金利爪与黑色弯钩趾刃
+    g.strokeColor = hexColor('#eab308');
+    g.lineWidth = 2.5 * scale;
+    g.moveTo(x - 5 * scale, y - 4 * scale);
+    g.lineTo(x - 8 * scale, y - 14 * scale);
+    g.moveTo(x + 5 * scale, y - 4 * scale);
+    g.lineTo(x + 8 * scale, y - 14 * scale);
+    g.stroke();
+
+    // 爪钩
+    g.strokeColor = hexColor('#09090b');
+    g.lineWidth = 1.8 * scale;
+    g.moveTo(x - 8 * scale, y - 14 * scale);
+    g.lineTo(x - 11 * scale, y - 18 * scale);
+    g.moveTo(x + 8 * scale, y - 14 * scale);
+    g.lineTo(x + 11 * scale, y - 18 * scale);
+    g.stroke();
+
+    // 白头海雕标志性雪白头颈
+    const headY = y + 16 * scale;
+    g.fillColor = hexColor('#9a7953');
+    g.circle(x, headY, 8.5 * scale);
+    g.fill();
+
+    // 凶狠威严深色眉弓骨
+    g.strokeColor = hexColor('#3f3f46');
+    g.lineWidth = 2 * scale;
+    g.moveTo(x - 6 * scale, headY + 3 * scale);
+    g.lineTo(x - 1 * scale, headY + 1 * scale);
+    g.moveTo(x + 6 * scale, headY + 3 * scale);
+    g.lineTo(x + 1 * scale, headY + 1 * scale);
+    g.stroke();
+
+    // 锐利金黄猛禽鹰眼
+    g.fillColor = hexColor('#b88a42');
+    g.circle(x - 3.5 * scale, headY + 2 * scale, 2.2 * scale);
+    g.circle(x + 3.5 * scale, headY + 2 * scale, 2.2 * scale);
+    g.fill();
+    g.fillColor = hexColor('#000000');
+    g.circle(x - 3.5 * scale, headY + 2 * scale, 1.2 * scale);
+    g.circle(x + 3.5 * scale, headY + 2 * scale, 1.2 * scale);
+    g.fill();
+
+    // 致命巨大黄金弯钩巨喙
+    g.fillColor = hexColor('#b77a32');
+    g.moveTo(x - 3 * scale, headY + 2 * scale);
+    g.lineTo(x, headY + 13 * scale);
+    g.lineTo(x + 3 * scale, headY + 2 * scale);
+    g.close();
+    g.fill();
+    g.strokeColor = hexColor('#b45309');
+    g.lineWidth = 1;
+    g.stroke();
+
+    // Boss 专属羽冠
+    if (isBoss) {
+        g.fillColor = hexColor('#ef4444');
+        g.moveTo(x - 4 * scale, headY + 8 * scale);
+        g.lineTo(x, headY + 18 * scale);
+        g.lineTo(x + 4 * scale, headY + 8 * scale);
+        g.close();
+        g.fill();
+    }
+}
+
+/** 绘制温馨红色大鸡舍大木屋 */
+export function drawCoop(g: Graphics, x: number, y: number, hp: number, maxHp: number, tier = 0): void {
+    // 地基麦草堆
+    g.fillColor = hexColor('#e2be74');
+    g.ellipse(x, y - 25, 75, 22);
+    g.fill();
+
+    // The annexes sit behind the live house. Keep the centre and roof line fixed for snow.
+    if (tier >= 2) {
+        for (const side of [-1, 1]) {
+            const u = x + side * 64;
+            g.fillColor = hexColor('#7c412b');
+            roundRect(g, u - 19, y - 18, 38, 60, 5); g.fill();
+            g.fillColor = hexColor(tier === 3 ? '#ffe4a1' : '#ffc56f');
+            roundRect(g, u - 16, y - 14, 32, 53, 3); g.fill();
+            g.fillColor = hexColor('#33686f');
+            roundRect(g, u - 9, y, 18, 25, 7); g.fill();
+            g.fillColor = hexColor('#ffdd67');
+            roundRect(g, u - 6, y + 3, 12, 19, 5); g.fill();
+            g.strokeColor = hexColor('#946038'); g.lineWidth = 2;
+            g.moveTo(u, y + 3); g.lineTo(u, y + 22); g.moveTo(u - 7, y + 12); g.lineTo(u + 7, y + 12); g.stroke();
+            g.fillColor = hexColor(tier === 3 ? '#275777' : '#b34333');
+            g.moveTo(u - 24, y + 35); g.lineTo(u, y + 62); g.lineTo(u + 24, y + 35); g.close(); g.fill();
+            g.fillColor = hexColor('#ffcf55'); g.circle(u, y + 62, 4); g.fill();
+            if (tier === 3) {
+                g.strokeColor = hexColor('#784731'); g.lineWidth = 2;
+                g.moveTo(u, y + 65); g.lineTo(u, y + 86); g.stroke();
+                g.fillColor = hexColor('#ed5552');
+                g.moveTo(u, y + 86); g.lineTo(u + 18 * side, y + 80); g.lineTo(u, y + 74); g.close(); g.fill();
+            }
+        }
+    }
+
+    // 木屋主墙体
+    g.fillColor = hexColor('#d97706');
+    roundRect(g, x - 55, y - 20, 110, 65, 6);
+    g.fill();
+
+    // 木板木纹横线
+    g.strokeColor = rgba('#92400e', 0.5);
+    g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+        const lineY = y - 10 + i * 14;
+        g.moveTo(x - 52, lineY);
+        g.lineTo(x + 52, lineY);
+        g.stroke();
+    }
+
+    // 拱形鸡舍木门
+    g.fillColor = hexColor('#451a03');
+    roundRect(g, x - 18, y - 20, 36, 42, 10);
+    g.fill();
+
+    // 门内温暖金光
+    g.fillColor = rgba('#fef08a', 0.35);
+    roundRect(g, x - 14, y - 18, 28, 36, 8);
+    g.fill();
+
+    // 暖色透光小窗户
+    g.fillColor = hexColor('#fef08a');
+    roundRect(g, x + 25, y + 15, 18, 18, 4);
+    g.fill();
+    g.strokeColor = hexColor('#78350f');
+    g.lineWidth = 2;
+    g.moveTo(x + 34, y + 15);
+    g.lineTo(x + 34, y + 33);
+    g.moveTo(x + 25, y + 24);
+    g.lineTo(x + 43, y + 24);
+    g.stroke();
+
+    // 鲜红斜屋顶
+    g.fillColor = hexColor(tier === 3 ? '#226082' : '#dc2626');
+    g.moveTo(x - 70, y + 42);
+    g.lineTo(x, y + 85);
+    g.lineTo(x + 70, y + 42);
+    g.close();
+    g.fill();
+
+    // 屋顶白边缘
+    g.strokeColor = hexColor('#fca5a5');
+    g.lineWidth = 3.5;
+    g.moveTo(x - 70, y + 42);
+    g.lineTo(x, y + 85);
+    g.lineTo(x + 70, y + 42);
+    g.stroke();
+
+    if (tier >= 1) {
+        // White trim, planted window boxes and a gold attic medallion.
+        g.strokeColor = hexColor('#fff0be'); g.lineWidth = 4;
+        for (const side of [-1, 1]) {
+            const u = x + side * 37;
+            g.moveTo(x + 52 * side, y - 17); g.lineTo(x + 52 * side, y + 38); g.stroke();
+            g.fillColor = hexColor('#79422f'); roundRect(g, u-14, y-14, 28, 10, 3); g.fill();
+            g.fillColor = hexColor('#53983d'); g.ellipse(u,y-3,14,6); g.fill();
+            for (let i = -1; i <= 1; i++) {
+                g.fillColor = hexColor(i ? '#ff8890' : '#ffe75c');
+                g.circle(u + i * 9, y + (i ? 0 : 4), 4); g.fill();
+            }
+        }
+        g.fillColor = hexColor('#fce297'); g.circle(x, y + 67, 8); g.fill();
+        g.fillColor = hexColor('#34747c'); g.circle(x, y + 67, 5); g.fill();
+        if (tier === 3) {
+            g.fillColor = hexColor('#ffd048');
+            g.moveTo(x - 10, y + 61); g.lineTo(x - 14, y + 75); g.lineTo(x - 5, y + 69);
+            g.lineTo(x, y + 79); g.lineTo(x + 5, y + 69); g.lineTo(x + 14, y + 75);
+            g.lineTo(x + 10, y + 61); g.close(); g.fill();
+        }
+    }
+
+    drawCoopHealth(g, x, y, hp, maxHp);
+}
+
+export function drawCoopHealth(g: Graphics, x: number, y: number, hp: number, maxHp: number): void {
+    const barW = 100;
+    const barH = 10;
+    const barX = x - barW / 2;
+    const barY = y + 46; // 血条贴在屋檐处，避免遮住屋后的护卫。
+
+    g.fillColor = rgba('#111827', 0.85);
+    roundRect(g, barX - 2, barY - 2, barW + 4, barH + 4, 4);
+    g.fill();
+
+    const hpPct = clamp(hp / maxHp, 0, 1);
+    const hpColor = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#eab308' : '#ef4444';
+    g.fillColor = hexColor(hpColor);
+    roundRect(g, barX, barY, barW * hpPct, barH, 3);
+    g.fill();
+}

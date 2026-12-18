@@ -1,0 +1,81 @@
+import { dayKey, Move, newDay, resolveMove, yard, Yard } from './Village';
+
+export const CARDS = {
+    steal: { name: '偷鸡卡', tag: '邻里', weight: 21, color: '#974735', tip: '偷一只鸡 · 失手赔米' },
+    trap: { name: '逮贼卡', tag: '设防', weight: 18, color: '#315f83', tip: '下次拦截率升至 80%' },
+    gift: { name: '拜访卡', tag: '互助', weight: 12, color: '#805337', tip: '送邻居 12 米 · 回礼 8 米' },
+    purse: { name: '丰收卡', tag: '经营', weight: 13, color: '#80612b', tip: '本局立即获得 45 金币' },
+    mend: { name: '巧匠卡', tag: '救急', weight: 14, color: '#226751', tip: '恢复 180 点鸡舍耐久' },
+    frost: { name: '寒霜卡', tag: '控场', weight: 10, color: '#326582', tip: '当前敌人减速 60% · 8 秒' },
+    rally: { name: '战鼓卡', tag: '反击', weight: 8, color: '#853e55', tip: '本波用完后再获一次鼓舞' },
+    golden: { name: '金羽卡', tag: '珍稀', weight: 4, color: '#70528a', tip: '获得一只会产蛋的金鸡' },
+};
+export type Card = keyof typeof CARDS;
+export const KEYS = Object.keys(CARDS) as Card[];
+export const LIMIT = 8;
+export const TITLES = ['篱笆新客', '田园熟客', '鸡舍管家', '金羽庄主', '邻里传奇'];
+export function album(now: number) {
+    const day = dayKey(now);
+    const bots = ['麦穗家', '阿栗家', '风车家'].map((name, i) => yard('bot' + i, name, day));
+    bots[1].trap = true;
+    return { day, seconds: 0, next: 600, drops: 0, misses: 0, days: 0, fame: 0, used: 0,
+        bag: { steal: 0, trap: 0, gift: 0, purse: 0, mend: 0, frost: 0, rally: 0, golden: 0 },
+        found: [] as Card[], mine: yard('home', '我家', day), bots, visits: 0,
+        raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
+}
+export type Album = ReturnType<typeof album>;
+export function rank(a: Album): number { return Math.min(20, 1 + Math.floor(a.fame / 100)); }
+export function title(a: Album): string { return TITLES[Math.floor(rank(a) / 5)]; }
+export function spend(a: Album, key: Card) {
+    a.bag[key]--; a.used++; a.fame += 4;
+}
+function draw(a: Album, random: () => number, social = false): Card {
+    const pool: Card[] = social ? ['steal', 'trap'] : KEYS;
+    let value = random() * pool.reduce((total, k) => total + CARDS[k].weight, 0);
+    const key = pool.find(k => (value -= CARDS[k].weight) < 0) || pool[pool.length - 1];
+    a.bag[key]++; a.drops++; a.unread++; a.misses = 0; a.fame += 5;
+    if (!a.found.includes(key)) { a.found.push(key); a.fame += 10; }
+    return key;
+}
+// 只使用前台实际经过的秒数；战斗倍速、重建和重新登录均不重置这个计时器。
+export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = Math.random): string {
+    const today = dayKey(now);
+    if (today > a.day) {
+        a.day = today; a.seconds = 0; a.next = 600; a.drops = 0; a.misses = 0; a.visits = 0;
+        [a.mine, ...a.bots].forEach(y => newDay(y, today));
+        a.bots[1].trap = true;
+    }
+    a.seconds += seconds;
+    const events: string[] = [];
+    while (a.seconds + 1e-6 >= a.next && a.drops < LIMIT) {
+        if (a.next === 600) {
+            a.days++; a.fame += 10;
+            events.push(CARDS[draw(a, random, true)].name, CARDS[draw(a, random)].name);
+        } else if (a.misses === 2 || random() < .45) events.push(CARDS[draw(a, random)].name);
+        else a.misses++;
+        a.next += 120;
+    }
+    // 练习场来访在第 12、20、28 分钟，和真人鸡栏互不影响。
+    while (a.visits < 3 && a.seconds >= 720 + 480 * a.visits) {
+        const bot = a.bots[a.visits++];
+        const result = resolveMove(bot, a.mine, { action: 'steal', target: a.mine.id, revision: a.mine.revision, seq: 0 }, random);
+        if (result.ok) events.push('练习场 · ' + a.mine.logs[0]);
+    }
+    return events.join('  ');
+}
+const count = (v: number) => Number.isSafeInteger(v) && v >= 0;
+function validYard(y: Yard) {
+    return y && typeof y.name === 'string' && typeof y.id === 'string' && typeof y.trap === 'boolean'
+        && [y.hens, y.rice, y.losses, y.revision, y.day].every(count) && y.hens >= 1
+        && (y.tracks === undefined || (Array.isArray(y.tracks) && y.tracks.length <= 2 && y.tracks.every(id => typeof id === 'string')))
+        && [y.logs, y.visited].every(rows => Array.isArray(rows) && rows.every(k => typeof k === 'string'));
+}
+export function validAlbum(a: Album): boolean {
+    return !!a && Array.isArray(a.friends) && a.friends.every(id => typeof id === 'string') && [a.raidOre, a.raidCards, a.day, a.next, a.drops, a.misses, a.days, a.fame, a.used, a.visits, a.unread].every(count)
+        && a.next >= 600 && a.next <= 2880 && a.drops <= LIMIT && a.misses <= 2 && a.visits <= 3
+        && Number.isFinite(a.seconds) && a.seconds >= 0 && a.bag && KEYS.every(k => count(a.bag[k]))
+        && Array.isArray(a.found) && a.found.every(k => KEYS.includes(k)) && validYard(a.mine)
+        && Array.isArray(a.bots) && a.bots.length === 3 && a.bots.every(validYard) && typeof a.token === 'string'
+        && (a.pending === null || (!!a.pending && count(a.pending.seq) && count(a.pending.revision)
+            && ['steal', 'trap', 'gift', 'take', 'revenge', 'raid'].includes(a.pending.action) && typeof a.pending.target === 'string'));
+}

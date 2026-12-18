@@ -1,0 +1,50 @@
+// node tools/test-journal.cjs [Creator TypeScript module]
+const {assert, Sim, FarmSave, reload, storage, withRoll, enemy, load} = require('./test-workshop.cjs');
+const {claim, collect, consign, refresh, unlocked, orders} = load('./Journal');
+const {bossAction, cast, mutate} = load('./Adventure');
+const realClock=Date.now;
+const hour=3600000;
+let now=Date.UTC(2026,11,13,15,57); // Sunday 23:57 Beijing time
+Date.now=()=>now;
+try {
+    const old=new Sim().snapshot();delete old.journal;
+    storage.set('chicken_coop_v1_old',JSON.stringify({version:1,run:old}));
+    const farm=new Sim();assert.ok(new FarmSave(farm,'old').load());
+    assert.equal(farm.journal.proceeds,0);
+    const f=new FarmSave(farm,'suspend');f.suspend();now+=hour*11;f.resume();f.resume();
+    assert.equal(farm.journal.eggs,32);assert.equal(farm.journal.proceeds,96);
+    assert.equal(farm.album.seconds,0);assert.equal(farm.waveTimer,25);
+    const copy=new Sim();assert.ok(new FarmSave(copy,'suspend').load());assert.equal(copy.journal.proceeds,96);
+    assert.ok(!collect(copy));copy.farm.level=4;
+    assert.ok(collect(copy));assert.ok(!collect(copy));assert.equal(reload(copy).gold,176);
+    const g=new FarmSave(copy,'cold');g.flush();now+=hour;
+    const cold=new Sim();assert.ok(new FarmSave(cold,'cold').load());assert.equal(cold.journal.proceeds,12);
+    const next=new Sim();assert.ok(new FarmSave(next,'cold').load());assert.equal(next.journal.proceeds,12);
+    const full=new Sim();full.hatchAllEggs();assert.equal(full.freeBeds,0);consign(full,hour);assert.equal(full.journal.proceeds,0);
+    full.eggs=[];while (!full.nestFull) full.addChicken('adult');consign(full,hour);assert.equal(full.journal.proceeds,0);
+    const j=next.journal;j.kills=20;assert.ok(claim(next,0,j.day));assert.ok(!claim(next,0,j.day));
+    next.init();assert.equal(next.journal.claimed,1);assert.ok(unlocked(j,1));assert.ok(!unlocked(j,2));
+    const stale=j.day;now+=24*hour;assert.ok(!claim(next,0,stale));assert.equal(j.claimed,0);assert.equal(j.kills,0);
+    assert.equal(orders(j).length,3);assert.equal(j.stamps,1);assert.ok(!refresh(j,now-48*hour));
+    const wolf=new Sim();wolf.wave=8;wolf.setupWave(8);assert.equal(wolf.spawnQueue.filter(q=>q.role==='leader').length,1);
+    assert.ok(reload(wolf).spawnQueue.some(q=>q.role==='leader'));
+    wolf.waveState='fighting';wolf.spawnQueue=[];wolf.journey.energy=80;
+    const king=enemy(wolf,'wolf',-320);king.role='leader';bossAction(wolf,king,.1);
+    assert.ok(cast(wolf,0));assert.equal(king.windup,0);bossAction(wolf,king,3);assert.equal(wolf.enemies.length,1);
+    wolf.applyDamage(king,12000);assert.ok(wolf.journal.trophy);assert.equal(wolf.bag[10],1);
+    const replay=reload(wolf);const leader=enemy(replay,'wolf',-320);leader.role='leader';bossAction(replay,leader,3);
+    assert.equal(replay.enemies.length,4);replay.applyDamage(leader,12000);assert.equal(replay.bag[10],1);
+    now+=7*24*hour;const third=enemy(replay,'wolf');third.role='leader';replay.applyDamage(third,12000);
+    assert.equal(replay.bag[10],2);assert.equal(replay.journal.stamps,4);assert.ok(unlocked(replay.journal,4));
+    const tiger=enemy(replay,'tiger',-250);tiger.role='roar';bossAction(replay,tiger,3);assert.ok(replay.towers[0].dazed);
+    replay.updateTowers(2);assert.equal(replay.towers[0].dazed,0);
+    const lion=enemy(replay,'lion',-250);lion.role='pack';bossAction(replay,lion,3);assert.equal(tiger.sprint,1.5);
+    const combo=new Sim();withRoll(.001,()=>{for(let i=0;i<3;i++)combo.applyDamage(enemy(combo),12000);});
+    assert.equal(combo.combo,3);assert.ok(combo.highlights.some(h=>h.type==='loot'));
+    combo.update(1.8);assert.equal(combo.combo,0);assert.equal(combo.highlights.length,0);
+    withRoll(.0001,()=>{for(const c of combo.chickens.slice(0,2)) mutate(combo,c);});assert.equal(combo.revealQueue.length,1);
+    const rush=new Sim();rush.timeScale=10;rush.waveState='fighting';const bird=enemy(rush,'eagle_boss',75);rush.update(.1);
+    assert.ok(bird.windup>2.35);rush.update(.1);assert.ok(bird.windup>2.25);
+    const last=new Sim();last.waveState='fighting';last.coopHp=60;last.update(.1);assert.ok(last.highlights.some(h=>h.type==='clutch'));
+    console.log('Journal: offline/resume caps, legacy migration, daily and weekly rollover, duplicate claims, enemy tactics, reaction time and effects passed.');
+} finally {Date.now=realClock;}
