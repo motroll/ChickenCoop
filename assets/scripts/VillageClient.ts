@@ -4,6 +4,7 @@ import { validProject } from './Estate';
 import { FarmLedger, deliver, validLedger } from './FarmLedger';
 import { period, refreshPass } from './HarvestPass';
 import { CARDS, spend, trialLeft, useTrial, tickAlbum } from './Album';
+import { noteSocial } from './Daily';
 import { practiceLayout, watchPlan } from './Manor';
 import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
@@ -149,9 +150,13 @@ export class VillageClient {
     private finish(move: Move, result: Result) {
         if (!result.ok) return;
         if (move.action === 'take') this.sim.addChicken('adult');
-        else if (move.action==='steal'||move.action==='trap'||move.action==='gift') {
-            if (this.sim.album.bag[move.action] > 0) spend(this.sim.album, move.action);
-            else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
+        else {
+            if (move.action==='steal'||move.action==='trap'||move.action==='gift') {
+                if (this.sim.album.bag[move.action] > 0) spend(this.sim.album, move.action);
+                else if (move.action === 'steal' && !move.seq && trialLeft(this.sim.album)) useTrial(this.sim.album);
+            }
+            if (move.trail !== '!' && (move.action === 'like' || move.action === 'aid'
+                || move.action === 'steal' || move.action === 'gift' || move.action === 'revenge')) noteSocial(this.sim);
         }
     }
     public async play(action: Social, other?: Neighbor, hot=false): Promise<string> {
@@ -163,6 +168,7 @@ export class VillageClient {
         if(action==='like'||action==='aid'||action==='gift'){
             const bot=a.bots.find(y=>y.id===move.target);
             if(!bot)return '请选择其他鸡舍';
+            const daily={...this.sim.daily};
             const before=JSON.stringify(a),best=action==='aid'?this.postcard().guards.sort((l,r)=>r[3]-l[3])[0]:undefined;
             const result=resolveMove(a.mine,bot,move,Math.random,undefined,best&&{from:a.mine.id,kind:best[0],level:best[3]});
             if(!result.ok)return result.text;
@@ -176,7 +182,11 @@ export class VillageClient {
             this.finish(move,result);
             const paid=a.mine.festivalPaid;
             payFestival([a.mine,...a.bots]);
-            if(!this.save.flush()){Object.assign(a,JSON.parse(before));return '本机存档失败，本次操作已撤回';}
+            if (!this.save.flush()) {
+                Object.assign(a,JSON.parse(before));
+                Object.assign(this.sim.daily,daily);
+                return '本机存档失败，本次操作已撤回';
+            }
             return result.text+reply+(!paid&&a.mine.festivalPaid?' · 丰收节奖励 +12 米':'');
         }
         const result = resolveMove(a.mine, a.bots.find(y => y.id === move.target), move, Math.random);

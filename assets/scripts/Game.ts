@@ -26,6 +26,7 @@ import {
 import { ErrandView } from './ErrandView';
 import { CockfightView } from './CockfightView';
 import { AtlasView } from './AtlasView';
+import { DailyView } from './DailyView';
 import { AlbumView } from './AlbumView';
 import { GrowthView } from './GrowthView';
 import { FarmSave } from './FarmSave';
@@ -54,9 +55,10 @@ export class Game extends Component {
     private errand!: ErrandView;
     private cockfight?: CockfightView;
     private atlas?: AtlasView;
+    private daily?: DailyView;
     private hidden = false;
     private hide() { this.hidden = true; Sfx.setHidden(true); this.save?.suspend(); }
-    private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; }
+    private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; this.daily?.openIfNew(); }
     private save!: FarmSave;
     private gameStarted = false;
 
@@ -138,7 +140,7 @@ export class Game extends Component {
             this.worldView.renderBg(this.sim.region.routes);
             this.sim.addFloatText('存档已清空 · 农场回到 Lv.1', 0, 50, '#fbbf24', 22);
         };
-        this.growth = new GrowthView(this.node, this.sim, this.save, resumed, this.worldView.art, dialogs, restart);
+        this.growth = new GrowthView(this.node, this.sim, this.save, resumed && !!this.sim.daily.seen, this.worldView.art, dialogs, restart);
 
         this.album = new AlbumView(this.node, this.sim, this.save, this.worldView.art,
             () => this.growth.open || this.panels.modalOpen || this.sim.awaitingReward, dialogs);
@@ -157,6 +159,11 @@ export class Game extends Component {
         this.atlas = new AtlasView(this.node, dialogs, this.sim, this.save, this.worldView.art,
             () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open
                 || this.workshop.open || this.cockfight.open || this.adventure.open);
+        this.daily = new DailyView(dialogs, this.sim, this.save, this.worldView.art,
+            () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open
+                || this.workshop.open || this.cockfight.open || this.adventure.open || this.atlas.open
+                || this.panels.placing || !!this.manor?.open || this.sim.awaitingReward
+                || this.sim.regrouping || this.sim.waveState === 'over', this.album.client);
         // 农场抽屉：底栏不再并排摆六个入口，统一从这里进。
         this.panels.openMenu = key => {
             if (key === 'album') this.album.openAt(0);
@@ -167,6 +174,7 @@ export class Game extends Component {
             else if (key === 'season') this.adventure.openTab(6);
             else if (key === 'cock') this.cockfight?.openPanel();
             else if (key === 'atlas') this.album.openMap();
+            else if (key === 'daily') this.daily?.openPanel();
         };
         this.album.openArenaMap=()=>this.atlas?.openPanel();
         this.cockfight.bindVillage(this.album.client);
@@ -191,6 +199,8 @@ export class Game extends Component {
         Sfx.startBgm();
         if (typeof location !== 'undefined' && location.search.includes('atlas')) this.atlas?.openPanel();
         if (resumed) this.sim.addFloatText(`欢迎回来，${identity.nickname}`, 0, 110, '#e6c98b', 20);
+        // 每天第一次进游戏，先把"今天做什么、明天回来拿什么"摆在眼前。
+        this.daily?.openIfNew();
     }
 
     onDestroy() {
@@ -208,7 +218,7 @@ export class Game extends Component {
     }
 
     private onPointerMove(event: EventMouse) {
-        if (!this.panels.placing) return;
+        if (this.daily?.open || !this.panels.placing) return;
         const p = event.getUILocation();
         const pos = this.node.getComponent(UITransform)?.convertToNodeSpaceAR(new Vec3(p.x,p.y,0));
         this.worldView.placementPoint = pos && pos.x <= 375 && pos.y >= -170 && pos.y <= 265
@@ -216,7 +226,7 @@ export class Game extends Component {
     }
 
     private onTouchStart(event: EventTouch) {
-        if(this.manor?.open) return;
+        if(this.daily?.open || this.manor?.open) return;
         if (this.adventure?.open || this.workshop?.open || this.errand?.open || this.album?.open || this.growth?.open || this.panels.modalOpen || this.sim.waveState === 'over') return;
         const touchLoc = event.getUILocation();
         const nodeUiTrans = this.node.getComponent(UITransform);
@@ -271,7 +281,8 @@ export class Game extends Component {
         if (!this.gameStarted) { this.loginView?.update(Math.min(dt,.1)); return; }
         // 限频与平滑
         const clampedDt = Math.min(dt, 0.1);
-        recordFirst(this.sim,dt);
+        this.daily?.update();
+        if (!this.daily?.open) recordFirst(this.sim,dt);
         if(this.manor?.open) {
             this.manor.update();
             this.worldView.render(this.sim,clampedDt);
@@ -279,7 +290,7 @@ export class Game extends Component {
         }
 
         // 驱动逻辑模拟
-        if (!waitingForFirstMove(this.sim) && !this.panels.modalOpen && !this.growth.open && !this.album.open && !this.errand.open && !this.workshop?.open && !this.adventure?.open && !this.cockfight?.open && !this.atlas?.open) {
+        if (!waitingForFirstMove(this.sim) && !this.panels.modalOpen && !this.growth.open && !this.album.open && !this.errand.open && !this.workshop?.open && !this.adventure?.open && !this.cockfight?.open && !this.atlas?.open && !this.daily?.open) {
             if (this.sim.playClock(Math.min(dt, .5))) this.save.flush();
             this.sim.update(clampedDt, this.panels.placing);
         }
@@ -294,7 +305,7 @@ export class Game extends Component {
         this.worldView.selectedTowerId = this.panels.selectedTowerId;
         this.worldView.pendingGuard = this.panels.pendingGuard;
         this.worldView.movingGuard = this.panels.moving;
-        if (!this.panels.placing || this.adventure?.open || this.workshop?.open || this.errand.open || this.album.open || this.growth.open || this.cockfight?.open || this.atlas?.open) {
+        if (!this.panels.placing || this.adventure?.open || this.workshop?.open || this.errand.open || this.album.open || this.growth.open || this.cockfight?.open || this.atlas?.open || this.daily?.open) {
             this.worldView.placementPoint = null;
         }
 

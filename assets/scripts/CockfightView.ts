@@ -3,6 +3,7 @@ import { ArenaView } from './ArenaView';
 import { VillageClient } from './VillageClient';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
+import { noteCock } from './Daily';
 import { GuardArt } from './GuardArt';
 import { meter } from './MarketArt';
 import { tournament, myRank, Plot } from './Atlas';
@@ -261,6 +262,7 @@ export class CockfightView {
         if(bird)bird.love=(bird.love||0)+affection;
         this.feedback=this.feedback.replace('亲密 +6',affection?`亲密 +${affection}`:'亲密已满');
         this.sim.addFloatText(`斗鸡${win ? '胜' : '负'} · +${gold}G`, -100, 118, win ? '#7ef0a1' : '#ff9a76', 17);
+        noteCock(this.sim);
         if(!this.save.flush())this.feedback+=' · 农场未保存';
         Sfx.playSell();
         if(done.plays<COCK_PLAYS)this.selectOpponent(0);

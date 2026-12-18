@@ -21,6 +21,7 @@ import type { Motion } from './HenMotion';
 import { highFlight, highFlightWave, evolve, evolveQueue } from './WildPacks';
 import { armor, power } from './Estate';
 import { dropFromWave } from './CockKit';
+import { makeDaily, noteEgg, noteWave, refreshDaily } from './Daily';
 import { farmAccess, newUnlocks, recordFirst, rookie, UNLOCK } from './Rookie';
 import { CORE_SETS, relicDrop, bonus, Bonus, elite, emptyBag, GEAR, GRADES, loot, rollTalent, Talent, TALENTS, TINTS, worn } from './Workshop';
 /**
@@ -180,6 +181,7 @@ export class Sim {
     public rookie = rookie();
     public journal = journal();
     public pass = makePass();
+    public daily = makeDaily();
     public manor = newManor();
     public revealQueue: {key: Mutation; life:number}[] = [];
     public combo=0;
@@ -203,12 +205,13 @@ export class Sim {
     public playClock(dt: number): boolean {
         if (this.regrouping || this.awaitingReward || this.waveState === 'over') return false;
         refresh(this.journal);
+        const rolled = refreshDaily(this);
         const a = this.album;
         const day = a.day, next = a.next, visits = a.visits;
         const reward = tickAlbum(a, dt,Date.now(),Math.random,this.manor.decor);
         if (a.days) this.rookie.done |= 32;
         if (reward) this.addFloatText('卡册 · ' + reward, -105, 189, '#ffe689', 18);
-        return day !== a.day || next !== a.next || visits !== a.visits;
+        return rolled || day !== a.day || next !== a.next || visits !== a.visits;
     }
     public playCard(key: Card): string {
         if (this.waveState === 'over' || this.awaitingReward) return '请先返回农场完成结算或重建';
@@ -570,7 +573,7 @@ export class Sim {
     // Store only data needed to resume a run. Rendering caches and audio are transient.
     public snapshot() {
         return {
-            reports:this.reports, field:this.field, watch:this.watch, pass:this.pass, manor:this.manor, book:this.book, rookie: this.rookie, journal: this.journal, journey: this.journey, bag: this.bag, foundGear: this.foundGear, phoenixUsed: this.phoenixUsed,
+            reports:this.reports, field:this.field, watch:this.watch, pass:this.pass, daily:this.daily, manor:this.manor, book:this.book, rookie: this.rookie, journal: this.journal, journey: this.journey, bag: this.bag, foundGear: this.foundGear, phoenixUsed: this.phoenixUsed,
             album: this.album, farm: this.farm, perks: this.perks, choices: this.choices, chests: this.chests,
             errandWave: this.errandWave, regrouping: this.regrouping,
             gold: this.gold, coopHp: this.coopHp, coopMaxHp: this.coopMaxHp,
@@ -1573,6 +1576,7 @@ export class Sim {
                     }
                     this.journal.hatch++;
                     advancePass(this,2);
+                    noteEgg(this);
                     if (egg.edition!==undefined) { chick.edition=egg.edition; chick.locked=true; }
                     const energy = Math.min(3, 100 - this.journey.energy);
                     this.journey.energy += energy;
@@ -1637,6 +1641,7 @@ export class Sim {
                 refresh(this.journal);
                 this.journal.waves++;
                 advancePass(this,1);
+                noteWave(this);
                 if (completed>=5) this.rookie.done |= 16;
                 this.combo=this.comboTime=0;
                 const clutch = this.coopHp <= this.coopMaxHp*.2;

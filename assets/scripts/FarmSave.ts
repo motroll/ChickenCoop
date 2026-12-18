@@ -9,6 +9,7 @@ import { guardHP, RAID_TARGETS } from './Siege';
 import { fieldOrders, validOrders } from './FieldTactics';
 import { huntBook, validWatch, watchBook } from './NightWatch';
 import { makePass, refreshPass, validPass, THEMES } from './HarvestPass';
+import { makeDaily, refreshDaily, validDaily } from './Daily';
 import { isAffix, scout } from './Seasons';
 import { flockBook, validBook } from './Orchard';
 import { consign, journal, refresh, validJournal } from './Journal';
@@ -66,7 +67,7 @@ function validAttack(e: Snapshot['enemies'][number], spread: boolean): boolean {
 
 /** Validate a complete candidate before modifying the running farm. */
 function valid(s: Snapshot, defaults: Snapshot): boolean {
-    if (!s || !validReports(s.reports,s.wave) || !validBook(s.book,s.chickens,s.eggs) || !validRookie(s.rookie) || !validJournal(s.journal) || !validAlbum(s.album) || !s.farm || !s.perks || Array.isArray(s.perks)) return false;
+    if (!s || !validReports(s.reports,s.wave) || !validBook(s.book,s.chickens,s.eggs) || !validRookie(s.rookie) || !validJournal(s.journal) || !validAlbum(s.album) || !validDaily(s.daily) || !s.farm || !s.perks || Array.isArray(s.perks)) return false;
     const profile=s.farm;
     if (!validLife(profile.level,profile.bestLove,profile.service)
         || !count(s.book.leader) || typeof s.book.cared!=='boolean' || typeof s.book.ordered!=='boolean'
@@ -225,6 +226,16 @@ export class FarmSave {
             if (run?.watch && run.watch.hunt===undefined) run.watch.hunt=huntBook();
             if (run?.watch && run.watch.evolution===undefined) run.watch.evolution='';
             if (run && run.pass===undefined) run.pass=makePass();
+            if (run && run.daily===undefined) {
+                run.daily=makeDaily();
+                if (run.journal?.day===run.daily.day) {
+                    run.daily.waves=run.journal.waves;
+                    run.daily.eggs=run.journal.hatch;
+                }
+                const yard=run.album?.mine;
+                if (yard?.day===run.daily.day && yard.visited?.some((v:string)=>/^(like:|gift:|aid:)/.test(v)))
+                    run.daily.social=1;
+            }
             if (run && run.manor===undefined) run.manor=newManor();
             if (run && run.journal === undefined) run.journal = journal();
             if (run?.journal && run.journal.reunionDay===undefined && run.journal.reunions===undefined) {
@@ -312,15 +323,18 @@ export class FarmSave {
         this.departure=0;
         const changed=refresh(this.sim.journal,now);
         const rolled=refreshPass(this.sim,now);
+        const dailyChanged=refreshDaily(this.sim,now);
         if (elapsed>=1800000) consign(this.sim,elapsed);
         // Persist the new timestamp and consignment together, even when no beds were free.
-        if (rolled || changed || elapsed>=1800000) this.flush();
+        if (dailyChanged || rolled || changed || elapsed>=1800000) this.flush();
     }
     private signature(): string {
         const s = this.sim;
         const king=s.enemies.find(e=>!e.dead && e.windup && isKing(e));
         const marked=king?.role==='roar' && s.towers.some(t=>t.id===king.markedGuards?.[0] && withinMark(king,t));
-        return [king?.id,marked,...s.watch.relics.map(r=>r.kills),s.watch.hunt.active,s.watch.hunt.last,s.field.resolved,!!s.field.haze,!!s.field.rescue,!!s.field.front,s.field.front?.moved,s.book.answered,s.book.countered,s.towers.map(t=>Number(!!t.alternate)+2*Number(!!t.manual)+4*Number(!!t.volley)+8*Number(t.charge===100)).join(','),s.towers.length, s.towers.reduce((n,t)=>n+(t.wear||0),0), s.watch.trial,s.watch.ore,s.pass.day,s.pass.points,s.pass.claimed,s.pass.skin,Math.sign(s.book.lamp),s.book.hurt,s.book.shield,s.book.cared,s.book.ordered,s.book.leader,s.farm.bestLove,s.journal.reunionDay,s.journal.reunions,s.rookie.guided, s.rookie.accessFloor, s.rookie.muted, s.rookie.done, s.rookie.claimed, s.journey.event, s.journey.fangs, s.journey.quills, s.journey.energy, s.journey.kingMisses, !!s.journey.settlement, s.journey.meal, s.journey.phoenix, s.phoenixUsed, s.farm.nursery, s.farm.pasture, s.book.training?.type, s.book.training?.job, s.farm.nestLevel, s.farm.incubatorLevel, s.fortifications, s.errandWave, s.regrouping, s.album.fame, s.album.drops, s.wave, s.waveState, Math.sign(s.rallySeconds), s.gold, s.farm.level, s.farm.xp, s.farm.legacyXP, s.farm.generation, s.farm.path, s.chests, s.choices.length,
+        const d=s.daily;
+        return [d.day,d.seen,d.login,d.got,d.waves,d.eggs,d.social,d.cock,
+            king?.id,marked,...s.watch.relics.map(r=>r.kills),s.watch.hunt.active,s.watch.hunt.last,s.field.resolved,!!s.field.haze,!!s.field.rescue,!!s.field.front,s.field.front?.moved,s.book.answered,s.book.countered,s.towers.map(t=>Number(!!t.alternate)+2*Number(!!t.manual)+4*Number(!!t.volley)+8*Number(t.charge===100)).join(','),s.towers.length, s.towers.reduce((n,t)=>n+(t.wear||0),0), s.watch.trial,s.watch.ore,s.pass.day,s.pass.points,s.pass.claimed,s.pass.skin,Math.sign(s.book.lamp),s.book.hurt,s.book.shield,s.book.cared,s.book.ordered,s.book.leader,s.farm.bestLove,s.journal.reunionDay,s.journal.reunions,s.rookie.guided, s.rookie.accessFloor, s.rookie.muted, s.rookie.done, s.rookie.claimed, s.journey.event, s.journey.fangs, s.journey.quills, s.journey.energy, s.journey.kingMisses, !!s.journey.settlement, s.journey.meal, s.journey.phoenix, s.phoenixUsed, s.farm.nursery, s.farm.pasture, s.book.training?.type, s.book.training?.job, s.farm.nestLevel, s.farm.incubatorLevel, s.fortifications, s.errandWave, s.regrouping, s.album.fame, s.album.drops, s.wave, s.waveState, Math.sign(s.rallySeconds), s.gold, s.farm.level, s.farm.xp, s.farm.legacyXP, s.farm.generation, s.farm.path, s.chests, s.choices.length,
             s.autoHatch, s.chickens.length, s.eggs.length, s.timeScale,
             s.chickens.reduce((n, c) => n + Number(c.raising), 0),
             s.eggs.reduce((n, e) => n + Number(e.incubating), 0)].join(':');

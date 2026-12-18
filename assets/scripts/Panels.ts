@@ -13,6 +13,7 @@ import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
 import { MenuKey } from './Nav';
+import { readyCount } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sfx } from './Sfx';
@@ -892,54 +893,59 @@ export class Panels {
         }
     }
 
-    /** 农场抽屉：把六个外围系统收成一张清单，未开放的直接写出解锁等级。 */
+    /** 农场抽屉：把外围系统收成一张清单，未开放的直接写出解锁等级。 */
     private createDrawer(view: Node): void {
-        const stops: [MenuKey,string][] = [['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
+        const stops: [MenuKey,string][] = [['daily','今日'],['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
             ['adventure','冒险与契约'],['life','农场手记'],['season','赛季手册'],['cock','斗鸡擂台'],
             ['atlas','村庄地图']];
         const trail=uiNode('Trail',view).addComponent(Graphics);
         stops.forEach(([key,name],i)=>{
-            const y=196-i*47,side=i%2?1:-1;
+            const y=199-i*42,side=i%2?1:-1;
             if(i) for(let j=1;j<11;j++) {
                 const t=j/11;
-                trail.fillColor=rgba('#efc878',.63);trail.circle(side*76*(t*2-1),y+47*(1-t),1.45);trail.fill();
+                trail.fillColor=rgba('#efc878',.63);trail.circle(side*76*(t*2-1),y+42*(1-t),1.45);trail.fill();
             }
-            const b=uiButton(view,`Menu_${key}`,218,46,'',PAPER,()=>{
+            const b=uiButton(view,`Menu_${key}`,218,40,'',PAPER,()=>{
                 if (this.modalOpen || this.placing) return;
                 const gate=this.menuGate.get(key)!();
                 if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
                 else this.show(`${name} · 未开放`,gate.state,true);
             },ink);
             b.node.setPosition(0,y);
-            const sign=uiNode('Waypost',b.node,152,48);sign.setPosition(-side*28,0);
+            const sign=uiNode('Waypost',b.node,152,40);sign.setPosition(-side*28,0);
             const g=sign.addComponent(Graphics);
             for (const [offset,c] of [[-3,'#472617'],[0,'#ba7937'],[2,'#ffdf9f']] as const) {
                 const x=-side*72;
-                g.fillColor=hexColor(c);g.moveTo(-x,21+offset);g.lineTo(x+side*9,21+offset);
-                g.lineTo(x,offset);g.lineTo(x+side*9,-21+offset);g.lineTo(-x,-21+offset);g.close();g.fill();
+                g.fillColor=hexColor(c);g.moveTo(-x,17+offset);g.lineTo(x+side*9,17+offset);
+                g.lineTo(x,offset);g.lineTo(x+side*9,-17+offset);g.lineTo(-x,-17+offset);g.close();g.fill();
             }
             const badge=uiNode('Stop',b.node);badge.setPosition(side*76,1);
-            medallion(badge,0,0,24,'#794322');
-            const icon=this.art.sprite(badge,'Destination',45);
-            this.art.show(icon,key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
+            medallion(badge,0,0,20,'#794322');
+            const icon=this.art.sprite(badge,'Destination',36);
+            this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
             onReveal(badge,.78,.023*i);
             this.destinations.set(key,icon);
             // 未开放的路牌挂一把锁，开放瞬间换成金色 NEW，让玩家看得见"按等级在长"。
-            const lock=uiNode('Lock',badge,20,20);lock.setPosition(17,-17);
+            const lock=uiNode('Lock',badge,20,20);lock.setPosition(15,-13);
             const lg=lock.addComponent(Graphics);
             lg.fillColor=hexColor('#5b3a22');roundRect(lg,-5.5,-8,11,9,2);lg.fill();
             lg.strokeColor=hexColor('#5b3a22');lg.lineWidth=2.4;
             lg.moveTo(-3.5,1);lg.lineTo(-3.5,4);lg.lineTo(3.5,4);lg.lineTo(3.5,1);lg.stroke();
             lock.active=false;this.locks.set(key,lock);
-            const tag=uiNode('NewTag',badge,34,18);tag.setPosition(13,19);
+            const tag=uiNode('NewTag',badge,34,18);tag.setPosition(13,14);
             const tg=tag.addComponent(Graphics);
             tg.fillColor=hexColor('#e9a13b');roundRect(tg,-17,-9,34,18,5);tg.fill();
             text(tag,'NEW',0,0,10,'#3b1d0c',true);
             tag.active=false;this.freshTags.set(key,tag);
-            text(b.node,name,-side*33,10,16,'#552b1d',true);
+            text(b.node,name,-side*33,8,15,'#552b1d',true);
             this.menuStates.set(key,text(b.node,'',-side*33,-8,12,'#34644a',true));
         });
         this.menuGate.set('album', () => ({ open: true, state: `已收录 ${this.sim.album.found.length} / 8` }));
+        this.menuGate.set('daily', () => {
+            const d = this.sim.daily;
+            const claimable = readyCount(d);
+            return { open: true, state: `连签${d.streak}天 · ` + (claimable ? `可领 ${claimable}` : `已领 ${d.got}/3`) };
+        });
         this.menuGate.set('workshop', () => {
             const a = farmAccess(this.sim);
             return { open: a >= UNLOCK.workshop, state: a >= UNLOCK.workshop ? '装备与育种' : this.lockedNote(UNLOCK.workshop) };
@@ -965,7 +971,7 @@ export class Panels {
             const state = isOpenDay() ? '今日开锣' : countdown(opensIn());
             return { open: a >= UNLOCK.cock, state: a >= UNLOCK.cock ? state : this.lockedNote(UNLOCK.cock) };
         });
-        this.menuGate.set('atlas', () => ({ open: true, state: this.sim.album.drillWon?'参观 · 偷鸡 · 擂台榜':'免费潜入 · 首胜得印章' }));
+        this.menuGate.set('atlas', () => ({ open: true, state: this.sim.album.drillWon?'参观 · 偷鸡 · 擂台榜':'免费潜入 · 首胜印章' }));
 
         // 清档：抽屉最下面一行，两段确认。不做成常驻大按钮，避免战斗中误点。
         const manor=sign(view,'Menu_manor',137,41,'布置庄园','#23765a',()=>{
@@ -1001,7 +1007,7 @@ export class Panels {
 
     /** 未开放的行写出"到哪个等级、还差多少经验"，等级不再是看不见的门。 */
     private lockedNote(level: number): string {
-        return `Lv.${level} 解锁 · 还差 ${xpToLevel(this.sim, level)} 经验`;
+        return `Lv.${level} 开 · 差${xpToLevel(this.sim, level)}经验`;
     }
 
     private clearFresh(key: MenuKey): void {
@@ -1032,9 +1038,9 @@ export class Panels {
             this.stage=stage;
             const small=access<UNLOCK.workshop, first=stage===1 && small;
             this.tabs.get('tech')!.node.active=!first;
-            this.tabs.get('farm')!.node.active=!first;
-            this.tabs.get('poultry')!.node.setPosition(first?-31:-88.5,251);
-            this.tabs.get('defense')!.node.setPosition(first?31:-29.5,251);
+            this.tabs.get('farm')!.node.setPosition(first?62:88.5,251);
+            this.tabs.get('poultry')!.node.setPosition(first?-62:-88.5,251);
+            this.tabs.get('defense')!.node.setPosition(first?0:-29.5,251);
             this.gearButton.node.active=!small;
             this.feedBtn.node.active=!first;
             this.repairGuard.node.active=stage>=5;
