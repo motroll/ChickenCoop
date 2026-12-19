@@ -2323,6 +2323,12 @@ export class Sim {
         this.damageCoop(e.damage,e);
         Sfx.playCoopHit();
     }
+    /** 密集拆台的余波会直接传到鸡舍，逼迫玩家在晚波分散阵型。 */
+    public siegeShock(amount:number): void {
+        if (!Number.isSafeInteger(amount) || amount<=0 || this.coopHp<=0) return;
+        this.addFloatText('拆台冲击 -' + amount + '!', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y+82, '#ffb45b', 18);
+        this.damageCoop(amount);
+    }
     /** 鸡舍扣血（去重叠防抖，失守提示只出现一次） */
     private damageCoop(amount: number, attacker?:Enemy): void {
         if (this.coopHp <= 0) return;

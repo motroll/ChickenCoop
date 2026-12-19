@@ -35,7 +35,7 @@ export function packHint(wave:number) {
     const side=mainLane(wave);
     switch(packPlan(wave)) {
         case 'flank':return `声东击西  ·  ${laneName(opposite(side))}路佯攻，${laneName(side)}路突袭\n第二批才是主力，留鼓舞给红箭头`;
-        case 'pincer':return '双路夹击  ·  第二批地兽结对出击\n两侧都要布防，等两路靠近再提灯';
+        case 'pincer':return '双路夹击  ·  第二批地兽结对出击\n两侧都要布防，拆台附近别堆成一团';
         case 'escort':return `精英护送  ·  ${laneName(side)}路精英掩护拆台鼬\n击倒、定身或破甲可解除额外伤害，怒吼可打断`;
         default:return '';
     }

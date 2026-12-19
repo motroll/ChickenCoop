@@ -133,6 +133,13 @@ export function tunnel(s: Sim, e: Enemy, dt: number): void {
             if (doubleRaid(s.wave)) t.dazed=Math.max(t.dazed||0,1.6);
         }
     }
+    // Late raids punish a five-tower cluster with a readable coop shock. The damage is
+    // positional: spreading the formation removes it, so this is a decision rather than a global HP tax.
+    const dense = e.markedGuards.length >= 4;
+    if (s.wave >= 20 && dense) {
+        const shock = Math.min(96, Math.round(base * (covered(s,e) ? .8 : .7)));
+        s.siegeShock(shock);
+    }
     s.spawnParticles(e.x,e.y,'#da8d40',12);
     surface(s,e);
 }

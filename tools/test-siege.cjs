@@ -101,4 +101,12 @@ for (const spacing of [40,110]) {
     }
     assert.equal(raidDamage(8),52);assert.equal(raidDamage(100),110);
 }
+{
+    const dense=formation(40); dense.wave=20;
+    const denseHp=dense.coopHp; withRoll(.8,()=>raid(dense)); dense.updateEnemies(WINDUP);
+    assert.ok(dense.coopHp<denseHp,'late dense raid should create a coop shock');
+    const spread=formation(110); spread.wave=20;
+    const spreadHp=spread.coopHp; withRoll(.8,()=>raid(spread)); spread.updateEnemies(WINDUP);
+    assert.equal(spread.coopHp,spreadHp,'spread formation should avoid the coop shock');
+}
 console.log('Siege: limit, legacy overflow, gear, repairs, formation preview, moves, telegraphs and saves passed.');
