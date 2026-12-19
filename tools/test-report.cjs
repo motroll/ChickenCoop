@@ -73,10 +73,10 @@ for(const n of [6,7,8,11,12,14,17,22,27,32]){
     const final=s.spawnQueue.findIndex(p=>p.rush);assert.equal(s.spawnQueue[final-1].delay,1.35);
     const e=enemy(s,'eagle',-410);
     const hit=(type,pierce=false)=>{const hp=e.hp;s.applyDamage(e,100,pierce,false,type);return hp-e.hp;};
-    assert.equal(hit('laser'),35);assert.equal(hit('slingshot'),100);assert.equal(hit('fox',true),100);
-    e.slowTimer=1;assert.equal(hit('laser'),100);e.slowTimer=0;
-    s.book.lamp=1;assert.equal(hit('laser'),100);s.book.lamp=0;
-    e.x=-140;assert.equal(hit('laser'),100);e.x=-410;s.wave=13;assert.equal(hit('laser'),100);
+    assert.equal(hit('laser'),78);assert.equal(hit('slingshot'),100);assert.equal(hit('fox',true),100);
+    e.slowTimer=1;assert.equal(hit('laser'),78);e.slowTimer=0;
+    s.book.lamp=1;assert.equal(hit('laser'),78);s.book.lamp=0;
+    e.x=-140;assert.equal(hit('laser'),78);e.x=-410;s.wave=13;assert.equal(hit('laser'),78);
 }
 {
     const s=new Sim();const e=enemy(s);e.hp=10;e.pathSide='right';

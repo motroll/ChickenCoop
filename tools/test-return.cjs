@@ -24,7 +24,7 @@ function clear(s) {
     assert.ok(s.placeTower(-315,20,'laser'));assert.ok(s.placeTower(-72,140,'laser'));const [a,b]=s.towers.slice(-2);
     const victim=enemy(s,'eagle',-210),hp=victim.hp;
     s.fireTower(a,victim);s.fireTower(b,victim);s.fireTower(a,victim);
-    assert.equal(hp-victim.hp,3*s.damageFor(a));assert.deepEqual(s.crystals.map(v=>v.side),[1,-1]);
+    assert.equal(hp-victim.hp,3*Math.round(s.damageFor(a)*.78));assert.deepEqual(s.crystals.map(v=>v.side),[1,-1]);
     const copy=reload(s);assert.equal(copy.crystals.length,0);assert.equal(copy.enemies[0].hp,victim.hp);
     victim.x+=6;s.update(.04);assert.ok(s.crystals.every(v=>v.tx===victim.x && v.age<v.flight));
     victim.dead=true;const x=victim.x;victim.x=900;s.update(.06);assert.ok(s.crystals.every(v=>v.tx===x));

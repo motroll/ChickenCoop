@@ -147,10 +147,10 @@ export const CONFIG = {
             type: 'laser',
             name: '晶光兔',
             unlock: 2,
-            desc: '晶光速击，重甲会减伤',
+            desc: '晶光速击，穿地强但对空有折损',
             cost: 120,           // 120G
             range: 240,
-            damage: 26,
+            damage: 55,
             fireRate: 0.12,
             canTargetAir: true,
             canTargetGround: true,

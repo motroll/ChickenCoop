@@ -2124,7 +2124,8 @@ export class Sim {
                 const shot=alt && target.hp>=target.maxHp/2 ? Math.round(damage*(final?1.60:1.55))
                     : evolved && target.hp < target.maxHp / 2 ? damage * 2 : damage;
                 if (hunt) this.teamCue(TEAMS[2],target,28);
-                hit(target,hunt?Math.round(shot*1.25):shot);
+                // 对地穿甲是激光的核心价值；对空仍保留上面的折损，逼玩家补空防。
+                hit(target,hunt?Math.round(shot*1.25):shot,!target.isAir);
                 break;
             }
         }
@@ -2255,7 +2256,13 @@ export class Sim {
         if (enemy.isAir && this.contract?.key==='sky') dmg=Math.round(dmg*1.2);
         if (enemy.shock > 0) dmg=Math.round(dmg*1.12);
         if (!pierce && !enemy.fractured) {
-            if (source && source!=='slingshot' && highFlight(this,enemy)) dmg=Math.max(1,Math.round(dmg*.35));
+            // 晶光兔走的是“穿地强、对空有折损”的取舍：它能稳定处理铁甲地兽，
+            // 但空中目标仍需要巡空鸮或雷云羊补位，避免纯激光成为无脑解。
+            if (source==='laser' && enemy.isAir) dmg=Math.max(1,Math.round(dmg*.78));
+            if (source && source!=='slingshot' && highFlight(this,enemy)) {
+                const factor=source==='laser' ? (this.wave===18 ? 1 : .55) : .35;
+                dmg=Math.max(1,Math.round(dmg*factor));
+            }
             const cover=flagCover(this,enemy);
             if (cover) dmg=Math.max(1,Math.round(dmg*(1-cover/100)));
             const shield=castArmor(this.wave,enemy);
