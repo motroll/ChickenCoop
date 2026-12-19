@@ -24,6 +24,22 @@ const { FarmSave } = load('./FarmSave');
 const { rollPerks } = load('./Growth');
 const { CONFIG } = load('./Config');
 const { loot } = load('./Workshop');
+const { outfitProfile, outfitChangedSlots } = load('./HenOutfit');
+// Outfit profiles keep all four body silhouettes inside the same visual slots.
+{
+    const profiles = ['common','gold','rainbow','diamond'].map(b => outfitProfile(b));
+    assert.equal(profiles.length, 4);
+    for (const profile of profiles) for (const slot of ['crown','talons','cuirass','boots']) {
+        assert.ok(Number.isFinite(profile[slot].x));
+        assert.ok(Number.isFinite(profile[slot].y));
+        assert.ok(profile[slot].scale > 0);
+    }
+    assert.notDeepEqual(profiles[0], profiles[1]);
+    assert.notDeepEqual(outfitProfile('common','phoenix'), profiles[0]);
+    assert.deepEqual(outfitChangedSlots([1,0,2,0],[1,3,2,1]), [1,3]);
+    assert.deepEqual(outfitChangedSlots([1,0,0,0],[2,0,0,0]), [0]);
+    assert.deepEqual(outfitChangedSlots([0,0,0,0],[0,0,0,0]), []);
+}
 function reload(s) {
     assert.ok(new FarmSave(s, 'test').flush());
     const copy = new Sim();

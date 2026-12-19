@@ -343,7 +343,7 @@ export class CockfightView {
         this.outfit.wear(this.kit.slots.map((id,i)=>{
             const p=this.kit.parts.find(v=>v.id===id && v.slot===i);
             return bird && p ? p.grade+1 : 0;
-        }));
+        }), bird?.breed, bird?.mutation);
         this.foeArt.node.setScale(-1,1,1);
         if (this.duel) {
             this.foeName.string = `${this.duel.b.name} · ${might(this.duel.b.stats)}`;

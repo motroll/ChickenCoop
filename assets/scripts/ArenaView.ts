@@ -227,8 +227,8 @@ export class ArenaView {
         if(e){
             this.art.show(this.portrait,'yard/hen_'+e.breed);
             const grades=inv.parts.map((p,i)=>pick.parts[i]===p.id?p.grade:0);
-            this.outfit.wear(grades);
-            this.preview.wear(grades);
+            this.outfit.wear(grades,e.breed,e.mutation);
+            this.preview.wear(grades,e.breed,e.mutation);
             const name=`${nameAt(e.callSign)} · ${BREEDS[e.breed].name}`,traits=TALENTS[e.talent][0]+(e.mutation?' · '+MUTANTS[e.mutation][0]:'');
             this.gear.string=`${name}\n训练 ${inv.training} · 装备 ${pick.parts.filter(Boolean).length}/4\n`+
                 (pick.skills.map(i=>SKILLS[i].name).join(' · ')||'未带技能');
