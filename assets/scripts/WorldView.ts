@@ -83,6 +83,8 @@ export class WorldView {
     private trailGfx:Graphics;
     private trailRegion=-1;
     private routeGfx: Graphics;
+    private depthGfx: Graphics;
+    private occlusionGfx: Graphics;
     private flockGfx: Graphics;
     private baseGfx: Graphics;
     private mainGfx: Graphics;
@@ -137,6 +139,7 @@ export class WorldView {
         this.manorArt.installLights(this.root);
         this.routeGfx = uiNode('Routes', this.root, 1280, 720).addComponent(Graphics);
         this.air = new FarmAir(this.root);
+        this.depthGfx = uiNode('DepthShadows', this.root, 1280, 720).addComponent(Graphics);
         this.houseGroup=uiNode('HousePivot',this.root,200,200);
         this.houseGroup.setPosition(CONFIG.COOP_POS.x, CONFIG.COOP_POS.y-42);
         this.house = this.art.sprite(this.houseGroup, 'CoopHouse', 200);
@@ -151,6 +154,7 @@ export class WorldView {
         this.baseGfx = uiNode('GuardBases', this.root, 1280, 720).addComponent(Graphics);
         this.guardLayer = uiNode('Guards', this.root, 1280, 720);
         this.intruderLayer = uiNode('Intruders', this.root, 1280, 720);
+        this.occlusionGfx = uiNode('ForegroundOcclusion', this.root, 1280, 720).addComponent(Graphics);
         // Over actors, underneath health bars, targeting rings and boss telegraphs.
         this.relicGfx=uiNode('RelicEffects',this.root,1280,720).addComponent(Graphics);
         const mainNode = uiNode('MainLayer', this.root, 1280, 720);
@@ -465,6 +469,8 @@ export class WorldView {
         this.flockGfx.clear();
         const base = this.baseGfx;
         base.clear();
+        this.depthGfx.clear();
+        this.occlusionGfx.clear();
         const fx = this.fxGfx;
         g.clear();
         fx.clear();
@@ -568,6 +574,7 @@ export class WorldView {
         }
         // Reuse sprite nodes across frames. The simulation owns position and rank.
         this.layout.refresh(sim.towers);
+        this.drawDepth(sim, this.depthGfx, night, daylight);
         const changed=this.formationRevision!==this.layout.revision;
         if (changed) for (const [id, node] of this.guardians) {
             if (!sim.towers.some(t => t.id === id && node.name === `Guard_${t.type}`)) {
@@ -780,8 +787,6 @@ export class WorldView {
                 const k=(adult?49:37)/56;
                 actor.node.setScale((left?-1:1)*k*(1+nod*.04),k*(1-nod*.08),1);
             }
-            this.routeGfx.fillColor=rgba('#43261e',.12);
-            this.routeGfx.ellipse(x+3,(motion?.key==='charge'?y:c.y)-(adult?13:10),adult?17:13,4);this.routeGfx.fill();
             if (c.type === 'chick') {
                 if (c.raising) {
                     const growPct = Math.min(1, c.age / CONFIG.GROW_BASE_TIME);
@@ -1203,7 +1208,55 @@ export class WorldView {
         }
 
         // 9. 更新浮字 Label (使用对象池复用，无GC顿挫)
+        this.drawForeground(this.occlusionGfx, night, daylight);
         this.renderFloatTexts(sim);
+    }
+
+    /** Shared light and shadow pass: one direction makes every vector actor sit in the field. */
+    private drawDepth(sim:Sim, g:Graphics, night:number, daylight:string):void {
+        const home=CONFIG.COOP_POS;
+        const light=sim.weather.key==='snow' ? '#e9f7ff' : sim.weather.key==='rain' ? '#dceaff' : '#ffe5a8';
+        const lightAlpha=(night>.15 ? .026 : .052);
+        // Broad ground projection under the coop and a soft top-left key light.
+        g.fillColor=rgba('#24151b',.16);g.ellipse(home.x+8,home.y-28,96,18);g.fill();
+        g.fillColor=rgba(light,lightAlpha);g.ellipse(-390,232,520,270);g.fill();
+        g.fillColor=rgba('#1a1720',night>.2?.075:.035);g.ellipse(430,-208,430,300);g.fill();
+        for (let i=0;i<sim.towers.length;i++) {
+            const t=sim.towers[i],r=this.layout.size(i)*.34;
+            g.fillColor=rgba('#261820',.20);g.ellipse(t.x+5,t.y-13,r,Math.max(4,r*.19));g.fill();
+            g.fillColor=rgba(light,.075);g.ellipse(t.x-4,t.y-16,r*.72,Math.max(2,r*.08));g.fill();
+        }
+        for (const c of sim.chickens) {
+            if (indoors(c)) continue;
+            const adult=c.type==='adult',r=adult?17:13;
+            g.fillColor=rgba('#2b1a20',.18);g.ellipse(c.x+3,c.y-(adult?13:10),r,4);g.fill();
+            g.fillColor=rgba(light,.065);g.ellipse(c.x-4,c.y-(adult?15:11),r*.62,2.5);g.fill();
+        }
+        for (const e of sim.enemies) {
+            if (e.dead) continue;
+            const d=Math.hypot(e.x-home.x,e.y-home.y),lift=e.isAir?clamp((d-45)/200,0,1):0;
+            const width=e.isAir?15:18;
+            g.fillColor=rgba('#241820',.16*(1-lift*.45));
+            g.ellipse(e.x+4,e.y-(e.isAir?8:12)-lift*10,width,e.isAir?4:5);g.fill();
+        }
+    }
+
+    /** A restrained foreground layer gives the bottom edge and corners physical depth. */
+    private drawForeground(g:Graphics, night:number, daylight:string):void {
+        g.fillColor=rgba('#0d2721',.075+night*.035);g.rect(-640,-360,1280,18);g.fill();
+        g.fillColor=rgba('#10271f',.045+night*.025);g.rect(-640,342,1280,18);g.fill();
+        // Repeating grass silhouettes stay below the HUD and break the straight screen edge.
+        for (let i=0;i<18;i++) {
+            const x=-630+i*74+Math.sin(i*2.7)*8,y=-326+(i%3)*5;
+            g.fillColor=rgba(i%2?'#214e35':'#376846',.34);
+            g.moveTo(x-20,y);g.lineTo(x-10,y+18);g.lineTo(x-4,y+1);g.lineTo(x+2,y+21);
+            g.lineTo(x+10,y+2);g.lineTo(x+18,y+18);g.lineTo(x+23,y);g.close();g.fill();
+        }
+        // Four low-alpha panels approximate a vignette without a texture or shader.
+        g.fillColor=rgba('#0b1f1b',.055+night*.035);
+        g.rect(-640,-360,34,720);g.fill();g.rect(606,-360,34,720);g.fill();
+        g.rect(-640,326,1280,34);g.fill();g.rect(-640,-360,1280,26);g.fill();
+        g.fillColor=rgba(daylight,.018);g.ellipse(-410,250,270,120);g.fill();
     }
 
     /** 浮空文字平滑更新（带Label复用池，防止重复创建与文字堆叠闪烁） */
