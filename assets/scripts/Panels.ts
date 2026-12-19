@@ -963,7 +963,10 @@ export class Panels {
             const state = isOpenDay() ? '今日开锣' : countdown(opensIn());
             return { open: a >= UNLOCK.cock, state: a >= UNLOCK.cock ? state : this.lockedNote(UNLOCK.cock) };
         });
-        this.menuGate.set('atlas', () => ({ open: true, state: this.sim.album.drillWon?'参观 · 偷鸡 · 擂台榜':'免费潜入 · 首胜印章' }));
+        this.menuGate.set('atlas', () => {
+            const first=this.sim.rookie.first, early=!!first && first.at[5]<0 && this.sim.wave<=5;
+            return { open: true, state: early ? '首访村庄 · 可领首胜印章' : this.sim.album.drillWon?'参观 · 偷鸡 · 擂台榜':'免费潜入 · 首胜印章' };
+        });
 
         // 清档：抽屉最下面一行，两段确认。不做成常驻大按钮，避免战斗中误点。
         const manor=gameButton(view,'Menu_manor',112,'布置','secondary',()=>{
@@ -1017,7 +1020,8 @@ export class Panels {
             const was=this.menuWasOpen.get(key);
             this.menuWasOpen.set(key,g.open);
             if (g.open && was===false) this.freshOpen.add(key);
-            this.freshTags.get(key)!.active=this.freshOpen.has(key);
+            const villageFirst = key==='atlas' && !!this.sim.rookie.first && this.sim.rookie.first.at[5]<0 && this.sim.wave<=5;
+            this.freshTags.get(key)!.active=this.freshOpen.has(key) || villageFirst;
             this.locks.get(key)!.active=!g.open;
             const note = !g.open ? (g.state.split(' ')[0].startsWith('Lv.') ? g.state.split(' ')[0] : '3波')
                 : key==='daily' ? (readyCount(this.sim.daily)?'可领':`${this.sim.daily.got}/3`)
