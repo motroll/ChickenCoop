@@ -22,6 +22,7 @@ import {
     profiler,
     UITransform,
     Vec3,
+    tween,
     view,
 } from 'cc';
 import { ErrandView } from './ErrandView';
@@ -36,7 +37,7 @@ import { LoginIdentity, LoginView } from './LoginView';
 import { Panels } from './Panels';
 import { Sfx } from './Sfx';
 import { Sim } from './Sim';
-import { uiNode } from './UIKit';
+import { reveal, uiNode } from './UIKit';
 import { WorldView } from './WorldView';
 
 const { ccclass } = _decorator;
@@ -66,6 +67,8 @@ export class Game extends Component {
     private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; this.daily?.openIfNew(); }
     private save!: FarmSave;
     private gameStarted = false;
+    private modalSeen = new WeakSet<Node>();
+    private modalClosing = new WeakSet<Node>();
 
     onLoad() {
         // 保证本节点拥有 UITransform，避免 pointerEventProcessor 排序时 trans 为 null
@@ -197,6 +200,7 @@ export class Game extends Component {
             this.manor!.show();
         };
         this.node.addChild(dialogs);
+        this.bindModalMotion(dialogs);
 
         // 5. 监听全局屏幕触摸/鼠标点击（自由建造部署与选中已有装备）
         input.on(Input.EventType.TOUCH_START, this.onTouchStart, this);
@@ -222,6 +226,28 @@ export class Game extends Component {
         this.loginView?.destroy();
         this.worldView?.dispose();
         Sfx.stopBgm();
+    }
+
+    /** Keep every shared modal on the same 0.94 → 1 backOut entrance and 0.12s close. */
+    private bindModalMotion(container:Node):void {
+        for (const node of container.children) {
+            node.on(Node.EventType.ACTIVE_IN_HIERARCHY_CHANGED, () => {
+                if (this.modalClosing.has(node)) return;
+                if (node.active && node.activeInHierarchy) {
+                    this.modalSeen.add(node);
+                    reveal(node,.94);
+                    return;
+                }
+                if (!node.active && this.modalSeen.has(node) && node.isValid) {
+                    this.modalClosing.add(node);
+                    node.active=true;
+                    tween(node).to(.12,{scale:new Vec3(.94,.94,1)},{easing:'quadIn'}).call(() => {
+                        if (node.isValid) { node.setScale(1,1,1);node.active=false; }
+                        this.modalClosing.delete(node);
+                    }).start();
+                }
+            }, this);
+        }
     }
 
     /**
