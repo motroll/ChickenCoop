@@ -40,6 +40,17 @@ const { outfitProfile, outfitChangedSlots } = load('./HenOutfit');
     assert.deepEqual(outfitChangedSlots([1,0,0,0],[2,0,0,0]), [0]);
     assert.deepEqual(outfitChangedSlots([0,0,0,0],[0,0,0,0]), []);
 }
+// A forced lion-heart roll carries the critical marker through a delayed shot.
+{
+    const s = new Sim(), t = s.towers[0], e = enemy(s);
+    e.x=t.x; e.y=t.y;
+    t.gear = [19, 0, 0];
+    withRoll(0, () => {
+        s.fireTower(t, e);
+        s.updateBullets(.1);
+    });
+    assert.ok(s.floatingTexts.some(v => v.critical && v.text.startsWith('-')));
+}
 function reload(s) {
     assert.ok(new FarmSave(s, 'test').flush());
     const copy = new Sim();

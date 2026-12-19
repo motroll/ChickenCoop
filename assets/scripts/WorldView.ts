@@ -1225,14 +1225,16 @@ export class WorldView {
                 lbl.string = ft.text;
                 lbl.fontSize = ft.size;
                 lbl.lineHeight = ft.size + 4;
-                const damage=ft.text.startsWith('-');
+                const damage=ft.text.startsWith('-'),critical=!!ft.critical;
                 const age=1-clamp(ft.life/ft.maxLife,0,1);
-                const pop=damage?Math.sin(Math.min(1,age*5)*Math.PI):0;
-                const scale=1+.18*pop;
+                const pop=damage?Math.sin(Math.min(1,age*(critical?4.2:5))*Math.PI):0;
+                const scale=1+(critical?.30:.18)*pop;
                 lbl.node.setScale(scale,scale,1);
-                lbl.node.setPosition(ft.x,ft.y+4*pop);
+                lbl.node.setPosition(ft.x,ft.y+(critical?8:4)*pop);
                 const alpha=clamp((1-age)*2.4,0,1);
-                lbl.color = rgba(ft.color==='#ef4444'?'#ff8976':ft.color, alpha);
+                lbl.outlineWidth=critical?3:2;
+                lbl.outlineColor=hexColor(critical?'#70430a':'#412329');
+                lbl.color = rgba(critical?'#ffe27a':ft.color==='#ef4444'?'#ff8976':ft.color, alpha);
             } else {
                 lbl.node.active = false;
             }

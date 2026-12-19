@@ -558,6 +558,14 @@ class SoundManager {
         this.grainHit(2500, 4.5, 0.24, 0.055);
     }
 
+    /** 暴击：短促金属撞击叠一记上扬音，和普通命中错开。 */
+    public playCritical(): void {
+        if (!this.ready('Critical', 90)) return;
+        this.grainHit(3200, 7, 0.045, 0.12, 'highpass');
+        this.thump(180, 0.35, 0.08, 0.08, 'triangle');
+        this.playTone(784, 0.09, 'triangle', 0.12, 1175);
+    }
+
     public playCombo(n: number) {
         if (this.crowded(110)) return;
         const pitch = n < 5 ? 523 : n < 10 ? 659 : n < 20 ? 784 : 1047;

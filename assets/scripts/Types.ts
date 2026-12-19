@@ -170,6 +170,7 @@ export interface Tower {
 export interface Bullet {
     setBonus?: import('./Workshop').Bonus;
     roar?: boolean;
+    critical?: boolean;
     owl?: number;
     shadow?: 1|2;
     ambush?: boolean;
@@ -199,6 +200,7 @@ export interface FloatingText {
     size: number;
     life: number;
     maxLife: number;
+    critical?: boolean;
 }
 
 export interface Particle {

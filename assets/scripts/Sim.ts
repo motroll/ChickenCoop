@@ -1883,7 +1883,7 @@ export class Sim {
         }
     }
 
-    private guardHit(source:TowerType, e:Enemy, damage:number, kit:Bonus|undefined, pierce:boolean, roar:boolean, controlled=e.slowTimer>0 || !!e.frozen) {
+    private guardHit(source:TowerType, e:Enemy, damage:number, kit:Bonus|undefined, pierce:boolean, roar:boolean, controlled=e.slowTimer>0 || !!e.frozen, critical=false) {
         if (e.dead) return;
         if ((kit==='hunt' || kit==='focus') && elite(e)) {
             damage=Math.round(damage*(kit==='focus' && e.windup ? 1.18 : 1.06));
@@ -1912,7 +1912,7 @@ export class Sim {
                 e.slowTimer=Math.max(e.slowTimer,.6); e.slowFactor=.88;
             }
         }
-        this.applyDamage(e,damage,pierce,roar,source);
+        this.applyDamage(e,damage,pierce,roar,source,critical);
     }
 
     /** 防御塔发射武器 */
@@ -1931,7 +1931,7 @@ export class Sim {
         const hit = (e: Enemy, value: number, pierce = false) => {
             if (linked && tower.type==='tesla' && e.isAir) value=Math.round(value*1.12);
             if (linked && (tower.type==='fox' || tower.type==='laser') && elite(e) && e.hp<e.maxHp/2) value=Math.round(value*1.10);
-            this.guardHit(tower.type,e,value,setBonus,pierce,roar);
+            this.guardHit(tower.type,e,value,setBonus,pierce,roar,undefined,critical);
         };
         if (critical) this.impact('bull', target, 30);
         switch (tower.type) {
@@ -1949,7 +1949,7 @@ export class Sim {
                     targetY: victim.y,
                     targetEnemyId: victim.id,
                     speed: 480,
-                    damage, roar, setBonus,
+                    damage, roar, critical, setBonus,
                     progress: 0,
                     life: 0.8,
                     maxLife: 0.8,
@@ -1977,7 +1977,7 @@ export class Sim {
                     targetY: target.y,
                     targetEnemyId: target.id,
                     speed: 400,
-                    damage:linked && target.isAir ? Math.round(damage*1.12) : damage, roar, setBonus,
+                    damage:linked && target.isAir ? Math.round(damage*1.12) : damage, roar, critical, setBonus,
                     progress: 0,
                     life: 1.0,
                     maxLife: 1.0,
@@ -2061,7 +2061,7 @@ export class Sim {
                         if (evolved || alt) e.stunTimer = Math.max(e.stunTimer,alt ? .20 : .35);
                     }
                     const power=linked && !ice && e.slowTimer>0 ? Math.round(damage*1.15) : damage;
-                    this.guardHit(tower.type,e,shatter ? power*2 : power,setBonus,false,roar,controlled);
+                    this.guardHit(tower.type,e,shatter ? power*2 : power,setBonus,false,roar,controlled,critical);
                 }
                 break;
             }
@@ -2123,7 +2123,7 @@ export class Sim {
                     // Use real-time impact lifetimes: at high speed the entire flight can fit in one frame.
                     this.impact(b.type==='stone'?'stone':'popcorn',target,b.type==='stone'?22:16);
                     const power=b.ambush && target.stunTimer>0 ? Math.round(b.damage*1.35) : b.damage;
-                    this.guardHit(b.type==='stone'?'slingshot':'popcorn',target,power,b.setBonus,false,!!b.roar);
+                    this.guardHit(b.type==='stone'?'slingshot':'popcorn',target,power,b.setBonus,false,!!b.roar,undefined,!!b.critical);
                     if (b.owl && !target.dead) intercept(this,target,b.owl);
                     if (b.frost && (target.slowTimer <= 0 || target.slowFactor >= .55)) { target.slowFactor = .55; target.slowTimer = 1.8; }
                 }
@@ -2208,7 +2208,7 @@ export class Sim {
     }
 
     /** 对敌人结算伤害 (带随机微散开防重叠) */
-    public applyDamage(enemy: Enemy, dmg: number, pierce = false, roar = false, source?:TowerType): void {
+    public applyDamage(enemy: Enemy, dmg: number, pierce = false, roar = false, source?:TowerType, critical = false): void {
         if (enemy.dead) return;
         if (enemy.isAir && this.contract?.key==='sky') dmg=Math.round(dmg*1.2);
         if (enemy.shock > 0) dmg=Math.round(dmg*1.12);
@@ -2251,7 +2251,11 @@ export class Sim {
         }
         const jx = rnd(-12, 12);
         const jy = rnd(-4, 10);
-        this.addFloatText(`-${dmg}`, enemy.x + jx, enemy.y + 16 + jy, '#ef4444', 14);
+        if (critical) {
+            this.spawnParticles(enemy.x, enemy.y + 8, '#ffd34f', 10);
+            Sfx.playCritical();
+        }
+        this.addFloatText(`-${dmg}`, enemy.x + jx, enemy.y + 16 + jy, critical ? '#f0b429' : '#ef4444', critical ? 22 : 14, critical);
 
         if (enemy.hp <= 0 && !enemy.dead) {
             enemy.dead = true;
@@ -2339,7 +2343,7 @@ export class Sim {
     }
 
     /** 添加浮空文字 */
-    public addFloatText(text: string, x: number, y: number, color = '#ffffff', size = 16): void {
+    public addFloatText(text: string, x: number, y: number, color = '#ffffff', size = 16, critical = false): void {
         let targetX = x;
         let targetY = y;
 
@@ -2371,6 +2375,7 @@ export class Sim {
             size,
             life: 1.3,
             maxLife: 1.3,
+            critical,
         });
     }
 
