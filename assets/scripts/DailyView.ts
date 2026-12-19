@@ -1,7 +1,7 @@
 import { farmIcon } from './FarmIcons';
 import { BlockInputEvents, Graphics, Label, Node } from 'cc';
 import { board, paintSign } from './FarmBoard';
-import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize } from './Daily';
+import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, todayTask, tomorrowPrizeText } from './Daily';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
 import { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
@@ -164,7 +164,7 @@ export class DailyView {
             counter.string = `${have} / ${c.need}`;
             action.node.active = d.got === i && have === c.need;
             state.node.active = !action.node.active;
-            state.string = i < d.got ? '已领取' : have === c.need ? '先领前一项' : '进行中';
+            state.string = i < d.got ? '已领取' : i === d.got ? (have === c.need ? '可领取' : '下一步') : have === c.need ? '先领前一项' : '进行中';
         });
         this.updateBrief(Date.now());
     }
@@ -176,6 +176,6 @@ export class DailyView {
         this.brief[1].string = `第 ${dayInPass(Math.max(OPEN_DAY, d.day)) + 1} / 28 天`;
         this.brief[2].string = this.village.outdated
             ? (this.village.online ? '待同步' : '0 条') : `${this.village.mine.tracks?.length || 0} 条`;
-        this.brief[3].string = streakPrize(d.streak + 1).note;
+        this.brief[3].string = tomorrowPrizeText(d);
     }
 }

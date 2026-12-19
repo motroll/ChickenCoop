@@ -15,6 +15,8 @@ async function run(){
     assert.equal(D.refreshDaily(s),false);
     assert.ok(waitingForFirstMove(s));
     assert.equal(D.readyCount(d),1);
+    assert.match(D.todayTask(d),/先领连签礼/);
+    assert.match(D.tomorrowPrizeText(d),/明日连签礼/);
     const before=JSON.stringify(s.snapshot());
     assert.match(D.claimDaily(s,first,'login',()=>false),/未能保存/);
     assert.equal(JSON.stringify(s.snapshot()),before);
@@ -25,6 +27,7 @@ async function run(){
     assert.deepEqual(s.album.found,['mend']);
     assert.equal(s.album.drops,0,'连签不吃活跃抽卡次数');
     assert.equal(s.album.unread,1);
+    assert.match(D.todayTask(d),/下一件事.*守住 5 波.*0\/5/);
     assert.ok(s.hatchAllEggs()>0);
     assert.equal(d.eggs,0,'入孵不等于出壳');
     s.updateEggs(999);
@@ -57,6 +60,7 @@ async function run(){
     assert.match(claim(2),/领完/);
     assert.equal(s.gold,gold+25);assert.equal(s.journal.stamps,stamps+1);
     assert.equal(D.readyCount(d),0);
+    assert.match(D.todayTask(d),/今日三件事已完成/);
     d.seen=1;D.noteCock(s);
     const snapshot={...d};s.init();
     assert.deepEqual(s.daily,snapshot,'重建不重发奖励');

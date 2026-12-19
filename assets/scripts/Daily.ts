@@ -65,6 +65,19 @@ export function streakPrize(streak: number) {
     return STREAK[(Math.max(1, streak) - 1) % STREAK.length];
 }
 
+// The Today panel deliberately points at one next action instead of listing every system.
+// It is derived entirely from the existing login and ordered contract state.
+export function todayTask(d: Daily): string {
+    if (!d.login) return `先领连签礼 · ${streakPrize(d.streak).note}`;
+    if (d.got >= CONTRACTS.length) return '今日三件事已完成 · 明天再来';
+    const c = CONTRACTS[d.got];
+    return `下一件事 · ${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
+}
+
+export function tomorrowPrizeText(d: Daily): string {
+    return `明日连签礼 · ${streakPrize(d.streak + 1).note}`;
+}
+
 export function readyCount(d: Daily): number {
     let i = d.got;
     while (i < CONTRACTS.length && d[CONTRACTS[i].key] >= CONTRACTS[i].need) i++;
