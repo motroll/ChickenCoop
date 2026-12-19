@@ -4,6 +4,7 @@ const {mainLane,packPlan,covered}=load('./WildPacks');
 const {cast,afterWave,WINDUP}=load('./Adventure');
 const {tunnel,raidDamage}=load('./Siege');
 const {lessonStage,waitingForFirstMove}=load('./Rookie');
+const {WAVE_BEATS}=load('./Sim');
 {
     const s=new Sim();assert.equal(lessonStage(s),1); // No guide flag: wave gates still apply.
     s.rookie.guided=true;assert.ok(waitingForFirstMove(s));s.startNextWave();assert.ok(!waitingForFirstMove(s));
@@ -18,6 +19,7 @@ function wave(n,raid=0) {
 }
 for(let n=1;n<=48;n++) {
     const s=wave(n,2), plan=packPlan(n);
+    if (WAVE_BEATS[n]) { s.wave=n; assert.equal(s.waveTheme,WAVE_BEATS[n].name); }
     const q=s.spawnQueue;
     assert.ok(!q[0].lane && !q[1].lane && q.every(p=>p.delay>0));
     if(!plan){
@@ -29,7 +31,8 @@ for(let n=1;n<=48;n++) {
         } else assert.ok(!q.some(p=>p.lane || p.escort || p.signal));
         continue;
     }
-    assert.equal(q.length,2+4+2*n+Math.floor(n*1.5));
+    const bosses=q.filter(p=>p.kind==='weasel_boss' || p.kind==='eagle_boss').length;
+    assert.equal(q.length,2+4+2*n+Math.floor(n*1.5)+bosses);
     assert.deepEqual(reload(s).spawnQueue,JSON.parse(JSON.stringify(q)));
     if(plan==='escort') {
         const [v,d]=q.filter(p=>p.escort);assert.ok(v.affix && !v.role && d.role==='siege' && !d.affix);

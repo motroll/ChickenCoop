@@ -57,6 +57,17 @@ const WAVE_PACE = [
 
 const EAGLE_REWARD = 8;
 
+// Five-wave story beats are visible rules, not another progression system.
+// They map to mechanics already understood by the player and are kept here so
+// the HUD, battle setup and tests share one source of truth.
+export const WAVE_BEATS: Record<number,{name:string; rule:string}> = {
+    10: {name:'双王压境', rule:'猛虎护住双首领，地空同时压进'},
+    15: {name:'狮王护群', rule:'交叉编队，前后两路同时落点'},
+    20: {name:'双路夹击', rule:'第二批地兽成对分路，不能只守一侧'},
+    25: {name:'声东击西', rule:'先出佯攻，再由主路连续冲锋'},
+    30: {name:'终局护送', rule:'拆台鼬由精英护送，优先处理护卫'},
+};
+
 export interface Impact {
     kind: 'tesla' | 'frost' | 'bull' | 'fox' | 'popcorn' | 'stone';
     x: number; y: number; radius: number; life: number; duration: number;
@@ -1152,11 +1163,11 @@ export class Sim {
 
     /** 每五波一个循环：试探、增援、突袭、整备、双首领。 */
     public get waveTheme(): string {
+        const beat=WAVE_BEATS[this.wave];
+        if (beat) return beat.name;
         const king=kingFor(this.wave);
         if (king) return king.name;
         if (this.wave === 6) return '灰狼冲刺';
-        if (this.wave === 10) return '重甲猛虎';
-        if (this.wave === 15) return '狮王护群';
         return WAVE_PACE[this.wave % 5].name;
     }
 
@@ -1167,7 +1178,8 @@ export class Sim {
         const raid=this.journey.raid;
         for (let i = 0; i < raid; i++) this.spawnQueue.push({kind:'wolf',delay:.78,rush:i===0});
         this.journey.raid = 0;
-        const ground = 4 + w * 2, air = w === 2 ? 2 : w === 8 ? 14 : Math.floor(w * 1.5);
+        const ground = 4 + w * 2,
+            air = w === 2 ? 2 : w === 8 ? 14 : Math.floor(w * 1.5);
         const batches = Math.min(6, 2 + Math.floor(w / 4)) - (phase === 3 && w > 3 ? 1 : 0);
         for (let i = 0; i < batches; i++) {
             const last = i === batches - 1;
@@ -1220,9 +1232,9 @@ export class Sim {
         if (w>=2 && phase!==0 && Math.random()<.24) mark('weasel','treasure');
         // Replace ordinary slots only; keep raid wolves, named variants and boss escorts intact.
         const affix=this.journey.scout;
-        if (affix && w===this.wave && (phase===2 || phase===3 || w>=14 && phase===4)) {
+        if (affix && w===this.wave && (phase===2 || phase===3 || w>=14 && phase===4 || w===30)) {
             const slots=this.spawnQueue.filter((p,i)=>i>=raid && !p.role && ['weasel','eagle','wolf'].includes(p.kind));
-            const count=w>=13 && phase===3 ? 2 : 1;
+            const count=(w>=13 && phase===3) || w===30 ? 2 : 1;
             for (let i=1;i<=count && slots.length;i++) slots[Math.floor(slots.length*i/(count+1))].affix=affix;
         }
         organize(this.spawnQueue,w,raid);

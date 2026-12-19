@@ -17,6 +17,12 @@ export function highFlight(s:Sim,e:Enemy) {
 }
 export function packPlan(wave:number) {
     const phase=wave%5;
+    // Story checkpoints deliberately reuse the three existing field tactics so
+    // the late game changes its shape without adding another system or panel.
+    // 20 = both roads at once, 25 = decoy then main lane, 30 = protected siege.
+    if (wave===20) return 'pincer';
+    if (wave===25) return 'flank';
+    if (wave===30) return 'escort';
     if (wave>=9 && phase===4) return 'flank';
     if (wave>=12 && phase===2) return 'pincer';
     if (wave>=13 && phase===3) return 'escort';
