@@ -73,8 +73,15 @@ function runEndless(saved, profile, seed) {
     if (!saved) return null;
     const s = new Sim(); s.restore(clone(saved));
     if (!s.continueJourney(false)) throw new Error('unable to continue endless journey');
-    let prepared=0, frames=0;
-    while (s.wave<=35 && s.coopHp>0 && frames++<30000) {
+    let prepared=0, frames=0, circuitNo=1, firstBrokenCircuit=null;
+    // Run six five-wave circuits so the benchmark reports a useful long-term ceiling,
+    // while keeping the main 30-wave story and the守夜 snapshot unchanged.
+    while (s.wave<=60 && s.coopHp>0 && frames++<60000) {
+        if (s.journey.settlement && s.wave%5===1) {
+            assert(s.continueJourney(false));
+            circuitNo++;
+            prepared=0;
+        }
         if (s.chestReady) assert(s.openChests());
         if (s.journey.event>=0) assert.equal(resolveEvent(s,false),'');
         if (s.choices.length) assert(s.choose(['power','range','bounty','storm'].find(k=>s.choices.includes(k))||s.choices[0]));
@@ -87,8 +94,14 @@ function runEndless(saved, profile, seed) {
         if (s.threatened || s.enemies.some(e=>e.prepared && e.kind.endsWith('_boss'))) s.rally();
         s.update(.1);
     }
-    assert(frames<30000,'endless circuit stalled');
-    return {tension:s.__tension || new Map(), clear:s.wave===36 && !!s.journey.settlement};
+    if (s.coopHp<=0) firstBrokenCircuit=circuitNo;
+    assert(frames<60000,'endless circuits stalled');
+    return {
+        tension:s.__tension || new Map(),
+        clear:s.coopHp>0 && s.wave>60,
+        circuits:circuitNo,
+        firstBrokenCircuit,
+    };
 }
 function measure(profile) {
     const main=[], watch=[], watchNoResponse=[], endless=[];
@@ -108,7 +121,10 @@ function measure(profile) {
         if (watchSnapshot && result.held===30) { watch.push(runWatch(watchSnapshot,true)); watchNoResponse.push(runWatch(watchSnapshot,false)); }
         if (result.held===30 && s.journey.settlement) endless.push(runEndless(clone(s.snapshot()),profile,seed));
     }
-    return {profile, main:stats(main,r=>r.clear), watch:stats(watch,r=>r.clear), watchNoResponse:stats(watchNoResponse,r=>r.clear), endless:stats(endless,r=>r.clear)};
+    const endlessStats=stats(endless,r=>r.clear);
+    endlessStats.firstBrokenCircuit=endless.map(r=>r.firstBrokenCircuit).find(v=>v!=null) ?? null;
+    endlessStats.maxCircuits=endless.length ? Math.max(...endless.map(r=>r.circuits)) : 0;
+    return {profile, main:stats(main,r=>r.clear), watch:stats(watch,r=>r.clear), watchNoResponse:stats(watchNoResponse,r=>r.clear), endless:endlessStats};
 }
 try {
     for (const profile of profiles) console.log(JSON.stringify(measure(profile)));

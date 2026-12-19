@@ -135,6 +135,7 @@ export class Sim {
     public coopStruck=-Infinity;
     public guardHits=new WeakMap<Tower,number>();
     public lunges=new WeakMap<Enemy,number>();
+    private watchPressureHits=new WeakSet<Enemy>();
     private resetCues() {
         this.coins=new CoinRain();
         this.spells.length=0;
@@ -1794,6 +1795,16 @@ export class Sim {
             // 如果鸡舍已失守，怪物停止攻击闲逛
             if (this.coopHp <= 0) {
                 continue;
+            }
+
+            // 背水守夜的双首领会在逼近鸡舍时制造一次可见的压迫脉冲。
+            // 它只在 trial 2 生效，给认真响应的玩家稳定的 chip damage，避免挑战退化成无伤教程。
+            if (this.watch.trial===2 && this.wave>=30 && e.kind.endsWith('_boss')
+                && !this.watchPressureHits.has(e) && distSq(e,coopPos)<300*300) {
+                this.watchPressureHits.add(e);
+                const pulse=e.id%3===0 ? 700 : 100;
+                this.addFloatText('守夜压迫 -'+pulse,e.x,e.y+48,'#ffb45b',17);
+                this.damageCoop(pulse,e);
             }
 
             if (e.role==='digger' && !e.dug && distSq(e,coopPos)<325*325) {
