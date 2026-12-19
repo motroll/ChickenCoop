@@ -1032,14 +1032,23 @@ export class Sim {
             totalInvested: price,
         };
         this.towers.push(tower);
-        // Keep the full setup window until the first purchase. Early-start gold still requires a tap.
+        // The first purchase is the opening beat. Shorten the long setup window immediately
+        // so a new player sees the first fight while the purchase feedback is still fresh.
         if (this.rookie.guided && this.wave===1 && !this.farm.bestWave && this.arranging
-            && this.towers.length===CONFIG.STARTER_TOWERS.length+1 && (this.rookie.done&1)) {
+            && this.towers.length===CONFIG.STARTER_TOWERS.length+1) {
             this.waveTimer=Math.min(this.waveTimer,9);
         }
         Sfx.playBuild();
         this.spawnParticles(x, y, '#38bdf8', 14);
         this.addFloatText(`🔨 部署: ${def.name}!`, x, y + 30, '#38bdf8', 16);
+        const firstDeploy=this.rookie.first && this.rookie.first.at[0]<0;
+        if (firstDeploy) {
+            this.rookie.first!.at[0]=Math.floor(this.rookie.first!.seconds);
+            this.gold+=10;
+            this.gainXP(5);
+            this.addFloatText('首防补给 +10G · +5经验',x,y+54,'#f0b429',17);
+            Sfx.playTreasure();
+        }
         return true;
     }
 
@@ -2258,6 +2267,7 @@ export class Sim {
         this.addFloatText(`-${dmg}`, enemy.x + jx, enemy.y + 16 + jy, critical ? '#f0b429' : '#ef4444', critical ? 22 : 14, critical);
 
         if (enemy.hp <= 0 && !enemy.dead) {
+            const firstKill=this.journal.kills===0 && !!this.rookie.first && !this.rookie.first.end;
             enemy.dead = true;
             this.journey.energy = Math.min(100, this.journey.energy + (boss ? 16 : (enemy.affix ? 6 : 2) + (this.contract?.key==='rush' ? 1 : 0)));
             this.onDefeat(enemy, roar);
@@ -2269,9 +2279,14 @@ export class Sim {
                 const trophy=bossDrop(this,enemy);
                 if (trophy) this.showDrop(enemy,trophy);
             }
-            const reward = bounty + enemy.goldReward + 2 * (this.perks.bounty || 0) + (!boss && this.contract?.key==='bounty' ? 3 : 0);
+            const reward = bounty + enemy.goldReward + 2 * (this.perks.bounty || 0) + (!boss && this.contract?.key==='bounty' ? 3 : 0) + (firstKill ? 20 : 0);
             this.gold += reward;
             this.coins.drop(enemy,reward);
+            if (firstKill) {
+                this.gainXP(10);
+                this.addFloatText('首杀补给 +20G · +10经验',enemy.x,enemy.y+54,'#f0b429',19,true);
+                Sfx.playTreasure();
+            }
             if (enemy.isAir) {
                 Sfx.playEagleScreech();
             } else {

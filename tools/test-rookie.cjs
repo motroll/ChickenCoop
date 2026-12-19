@@ -92,4 +92,22 @@ for (const key of ['fighter','thunder','frost','fortune','king','phoenix']) {
     assert.equal(s.motions.get(c.id)?.key,key);assert.equal(reload(s).motions.size,0);
     s.init();assert.equal(s.motions.size,0);
 }
+{
+    // The first three minutes have an explicit opening beat and one visible combat payoff.
+    const {firstRun}=load('./Rookie');
+    const s=new Sim();s.rookie.first=firstRun();s.rookie.guided=true;
+    const price=s.guardCost('popcorn');
+    assert.ok(s.placeTower(157,90,'popcorn'));
+    assert.equal(s.waveTimer,9);
+    assert.equal(s.gold,80-price+10);
+    assert.equal(s.rookie.first.at[0],0);
+    const first=enemy(s);first.hp=1;
+    s.applyDamage(first,99999);
+    assert.equal(s.journal.kills,1);
+    const firstKillTexts=s.floatingTexts.filter(f=>f.text.includes('首杀补给')).length;
+    assert.equal(firstKillTexts,1);
+    const second=enemy(s);second.hp=1;
+    s.applyDamage(second,99999);
+    assert.equal(s.floatingTexts.filter(f=>f.text.includes('首杀补给')).length,firstKillTexts);
+}
 console.log('Rookie: v1 equipment migration, six one-time prizes, hybrid sets, delayed damage, targeting, ice timing and six hen gestures passed.');
