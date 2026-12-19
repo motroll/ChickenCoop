@@ -46,6 +46,7 @@ for(const wave of [1,2,3,5,10,15]) {
     for(const e of q) {if(e.kind.endsWith('_boss'))bosses.push(t);if(e.kind==='eagle')birds.push(t);t+=e.delay;}
     if(wave<=3)assert.equal(birds.length,[0,1,2,4][wave]);
     if(wave===3)assert.ok(birds.every((v,i)=>!i||v-birds[i-1]>=1.19));
+    if(wave===8)assert.equal(birds.length,14,'第 8 波空袭应逼出对空决策');
     if(wave%5===0)assert.equal(bosses.length,2);
     if(wave===10){assert.ok(Math.abs(bosses[1]-bosses[0]-6)<1e-6);assert.equal(q.length,41);}
     if(wave===2){

@@ -1167,7 +1167,7 @@ export class Sim {
         const raid=this.journey.raid;
         for (let i = 0; i < raid; i++) this.spawnQueue.push({kind:'wolf',delay:.78,rush:i===0});
         this.journey.raid = 0;
-        const ground = 4 + w * 2, air = w === 2 ? 2 : Math.floor(w * 1.5);
+        const ground = 4 + w * 2, air = w === 2 ? 2 : w === 8 ? 14 : Math.floor(w * 1.5);
         const batches = Math.min(6, 2 + Math.floor(w / 4)) - (phase === 3 && w > 3 ? 1 : 0);
         for (let i = 0; i < batches; i++) {
             const last = i === batches - 1;
