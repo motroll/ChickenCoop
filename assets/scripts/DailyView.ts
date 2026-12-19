@@ -22,6 +22,7 @@ export class DailyView {
     private tiles: { ring: Node; day: Label }[] = [];
     private rows: { bar: Graphics; counter: Label; action: UIButton; state: Label }[] = [];
     private brief: Label[] = [];
+    private briefHead: Label[] = [];
     private pending = false;
     private displayedDay = -1;
     private second = -1;
@@ -93,7 +94,8 @@ export class DailyView {
         });
         ['斗鸡擂台', '丰收赛季', '待反击脚印', '明日连签'].forEach((name, i) => {
             const x = (i - 1.5) * 240;
-            text(panel, name, x, -184, F.note, C.ink);
+            const head = text(panel, name, x, -184, F.note, C.ink);
+            this.briefHead.push(head);
             this.brief.push(text(panel, '', x, -216, F.note, C.ink));
         });
         text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -256, F.note, C.ink, false);
@@ -171,11 +173,19 @@ export class DailyView {
 
     private updateBrief(now: number) {
         const d = this.sim.daily;
+        const passDay = dayInPass(Math.max(OPEN_DAY, d.day)) + 1;
         this.brief[0].string = isOpenDay(now) ? (d.cock ? `今日已战 ${d.cock} 场` : '今日开锣')
             : countdown(Math.max(60000, opensIn(now)));
-        this.brief[1].string = `第 ${dayInPass(Math.max(OPEN_DAY, d.day)) + 1} / 28 天`;
-        this.brief[2].string = this.village.outdated
-            ? (this.village.online ? '待同步' : '0 条') : `${this.village.mine.tracks?.length || 0} 条`;
+        this.brief[1].string = `第 ${passDay} / 28 天`;
+        if (passDay === 7) {
+            this.briefHead[2].string = '村庄丰收节';
+            const harvest = Math.min(6, this.village.mine.harvest || 0);
+            this.brief[2].string = this.village.mine.festivalPaid ? '已领 +12 米' : `参与 ${harvest} / 6 · 达成 +12 米`;
+        } else {
+            this.briefHead[2].string = '待反击脚印';
+            this.brief[2].string = this.village.outdated
+                ? (this.village.online ? '待同步' : '0 条') : `${this.village.mine.tracks?.length || 0} 条`;
+        }
         this.brief[3].string = tomorrowPrizeText(d);
     }
 }
