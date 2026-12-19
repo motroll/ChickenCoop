@@ -12,7 +12,7 @@ import { tournament, myRank, Plot } from './Atlas';
 import { Sim } from './Sim';
 import { Sfx } from './Sfx';
 import { gameButton, gameLabel, uiNode, UIButton, UI, ACTION, shortText } from './UIKit';
-import { rgba } from './Utils';
+import { hexColor, rgba } from './Utils';
 import {
     COCK_PLAYS, CockBook, Duel, Fighter, TACTICS, TACTIC_NOTE, cheer, countdown, createDuel, exchange,
     fighter, isOpenDay, loadBook, might, opensIn, challenger, cycleStart, rewardGold, reserveBout, settleBout, statsOf,
@@ -27,6 +27,13 @@ import {
  * 战斗每 0.62 秒推一回合，玩家可以随时换战术、按叫阵。
  */
 const {font:F,color:C}=UI;
+function paintQualityTag(g:Graphics,w:number,h:number,color:string,pressed:boolean){
+    g.clear();
+    const inset=pressed?3:2;
+    g.fillColor=rgba('#0b241d',.94);g.roundRect(-w/2+inset,-h/2+inset,w-inset*2,h-inset*2,12);g.fill();
+    g.lineWidth=2;g.strokeColor=hexColor(color);g.roundRect(-w/2+inset,-h/2+inset,w-inset*2,h-inset*2,12);g.stroke();
+    g.lineWidth=1;g.strokeColor=rgba('#fff2b8',.38);g.roundRect(-w/2+inset+3,-h/2+inset+3,w-inset*2-6,h-inset*2-6,9);g.stroke();
+}
 export class CockfightView {
     private overlay: Node;
     private live?:ArenaView;
@@ -85,8 +92,8 @@ export class CockfightView {
             const label=gameLabel(panel,'',F.note);label.node.setPosition(x+16,200);this.mats.push(label);
         });
         RECIPES.forEach((r,i)=>{
-            const b=gameButton(panel,'CockCraft_'+i,168,GRADES[i],'primary',()=>this.craftAt(i),paintSign,true);
-            b.node.setPosition(-456+176*i,136);b.label.node.setPosition(-40,0);
+            const b=gameButton(panel,'CockCraft_'+i,136,GRADES[i],'info',()=>this.craftAt(i),paintQualityTag,true);
+            b.node.setPosition(-432+136*i,136);b.label.node.setPosition(-40,0);
             const needed=r.cost.reduce<number[]>((a,v,k)=>a.concat(Array(v).fill(k)),[]);
             needed.forEach((k,j)=>farmIcon(b.node,MATERIAL_ICONS[k],4+36*j,0));
             this.craftBtns.push(b);
@@ -103,7 +110,11 @@ export class CockfightView {
             b.node.setPosition(-416+i%2*264,-80-Math.floor(i/2)*56);b.label.node.setPosition(20,0);
             farmIcon(b.node,SKILL_ICONS[i],-96,0);this.skills.push(b);
         });
-        this.payout=gameLabel(panel,'',F.note,C.ink);this.payout.node.setPosition(-272,-192);
+        farmIcon(panel,'coin',-432,-192);
+        this.payout=gameLabel(panel,'',F.note,C.gold);this.payout.node.setPosition(-392,-192);
+        farmIcon(panel,'armor',-248,-192);gameLabel(panel,'装备',F.note,C.sub).node.setPosition(-212,-192);
+        farmIcon(panel,'feather',-96,-192);gameLabel(panel,'材料',F.note,C.sub).node.setPosition(-60,-192);
+        farmIcon(panel,'shout',72,-192);gameLabel(panel,'技能',F.note,C.sub).node.setPosition(108,-192);
         this.mineName=gameLabel(panel,'',F.note);this.mineName.node.setPosition(136,208);
         this.foeName=gameLabel(panel,'',F.note);this.foeName.node.setPosition(408,208);
         this.mineArt=art.sprite(panel,'CockMine',112);this.mineArt.node.setPosition(136,136);
@@ -128,7 +139,7 @@ export class CockfightView {
             if(this.phase==='fight'||!this.openLeague)return;
             this.close();this.openLeague();
         },paintSign).node.setPosition(-392,-248);
-        gameButton(panel,'CockLive',224,'真人擂台','primary',()=>this.openLive(),paintSign).node.setPosition(-152,-248);
+        gameButton(panel,'CockLive',224,'真人擂台','info',()=>this.openLive(),paintSign).node.setPosition(-152,-248);
         this.shout=gameButton(panel,'CockShout',320,'叫阵','primary',()=>this.callOut(),paintSign);
         this.shout.node.setPosition(272,-136);this.shout.label.node.setPosition(16,0);
         farmIcon(this.shout.node,'shout',-120,0);
@@ -324,7 +335,7 @@ export class CockfightView {
             const effect=['首击×1.8','每3轮−40%','命中−10%','残血+40%'][i];
             b.updateText(SKILLS[i].name+' '+(on?'已学':effect));
         });
-        this.payout.string=`换季返还 ${kitPayout(this.kit)}G（70%）· 清空材料、装备和技能`;
+        this.payout.string=`${kitPayout(this.kit)}G`;
         const bird = this.current();
         const stats = bird ? statsOf(bird, kitBonus(this.kit)) : null;
         this.mineName.string = bird && stats ? `我方 · 战力 ${might(stats)}` : '我方 · 没有成年鸡';
