@@ -1342,6 +1342,12 @@ export class Sim {
 
         if (w===2 || w===3) damage=Math.round(damage*(isAir ? .88 : .8));
         hp=Math.round(hp*assaultHealth(w,isBoss));
+        // Endless contracts add a small, visible pressure ramp after the 30-wave story.
+        if (w>30) {
+            const endlessRise=Math.min(.24,(w-30)*.04);
+            hp=Math.round(hp*(1+endlessRise));
+            damage=Math.round(damage*(1+Math.min(.18,(w-30)*.03)));
+        }
         if (isBoss && this.watch.trial===1) hp=Math.round(hp*(1+ELITE_BONUS/100));
         if (this.watch.trial===2) hp=Math.round(hp*(1+(isBoss ? BOSS_BONUS : surgeBonus(w))/100));
         const zone = this.region.index;

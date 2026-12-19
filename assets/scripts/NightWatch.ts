@@ -9,13 +9,13 @@ import { distSq } from './Utils';
 export const PRICES = [300, 750, 1600, 3200, 6400];
 export const ORE = [1, 2, 3, 5, 8];
 export const STATS = ['伤害', '范围', '攻速'];
-export const BOSS_BONUS=35, ELITE_BONUS=15;
-export const SURGE_INTERVAL=.96;
+export const BOSS_BONUS=45, ELITE_BONUS=15;
+export const SURGE_INTERVAL=.94;
 // Keep the first two boss lessons intact, then tighten the rest between groups by tier.
 export function regroupDelay(wave:number,trial:number) {
     return trial===2 ? 2.4 : trial===1 && wave>=15 ? 3.6 : 4.8;
 }
-export function surgeBonus(wave:number) {return wave<25 ? 0 : wave===25 ? 5 : 7;}
+export function surgeBonus(wave:number) {return wave<25 ? 0 : wave===25 ? 8 : 10;}
 // The first and fourth nights leave room to repair and earn. Only compress active batches.
 export function assaultInterval(w:number) {
     const phase=w%5, rise=Math.min(1,(w-5)/20);

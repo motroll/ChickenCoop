@@ -72,7 +72,7 @@ function play(s,mode,seed,lamp=false){
     return {mode,seed,initial,hatches:s.farm.hatched-hatched,held:s.wave-1,hp:s.coopHp,damage,level:s.farm.level,towers:s.towers.length,gold:s.gold,...ledger,checkpoints,loss};
 }
 // Also allow bench-defense to audit this exact purchasing policy against passive placements.
-module.exports={play};
+module.exports={play,prepare};
 if (require.main===module) {
     const lamp=process.argv.includes('--lamp'), args=process.argv.filter(a=>a!=='--lamp');
     const samples=Number(args[3]||4),mode=args[4],runs=Number(args[5]||1);
