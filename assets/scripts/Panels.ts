@@ -441,7 +441,7 @@ export class Panels {
             roundRect(sg, -246 + i * 3, -172 + i * 2 - 6, 492 - i * 6, 324 - i * 4, 22 - i * 3);
             sg.fill();
         }
-        const sheet = board(this.dialog, this.art, 'Quote', 'quote', 0, 0, 492, 324);
+        const sheet = board(this.dialog, this.art, 'Quote', 'quote', 0, 0, 492, 324, 'deep');
         this.quoteTitle = text(sheet, '', 0, 134, 21, '#ffe39b', true);
         medallion(sheet,-144,55,43,'#ffde97');
         this.quotePic=this.art.sprite(sheet,'Product',74);this.quotePic.node.setPosition(-144,56);

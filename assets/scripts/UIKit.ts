@@ -10,16 +10,48 @@ import { clamp, hexColor, rgba, roundRect } from './Utils';
 export const FONT = 'PingFang SC, Microsoft YaHei, Hiragino Sans GB, sans-serif';
 
 // 1280 × 720 设计坐标。控件只使用这两种高度；旧面板可逐页迁移。
+export type PanelVariant = 'deep' | 'bright';
+
+/**
+ * 统一 UI token。bright 是默认一级弹窗材质；deep 保留给购买确认、清档、换季返还等二级弹窗。
+ * 面板底透明度保持在 0.86 / 0.90，避免手机小字发虚；高饱和锚点只保留金色与草绿。
+ */
 export const UI = {
     grid: 8,
     font: { display: 48, title: 36, section: 28, body: 24, note: 20 },
     height: { compact: 48, normal: 64 },
+    radius: 12,
     color: {
-        base: '#0f2a24', green: '#1f5a45', deep: '#14382c', wood: '#a55223', ink: '#4a2a12',
+        base: '#0f2a24', green: '#1f5a45', deep: '#14382c', wood: '#a55223', frame: '#c98b52', ink: '#4a2a12',
         rim: '#d9a441', text: '#fffdf5', sub: '#e8dcc0', muted: '#b9a888', gold: '#f0b429',
         danger: '#ef4444', blue: '#315477', success: '#4ca86a',
     },
+    panel: {
+        surface: '#1f5a45', inner: '#14382c', glow: '#3f8f6f', shadow: '#0f2a24',
+        surfaceAlpha: 0.86, innerAlpha: 0.90, scrimAlpha: 0.55, frameAlpha: 0.92,
+        glowAlpha: 0.18, shadowAlpha: 0.25, highlightAlpha: 0.35,
+        deepSurfaceAlpha: 0.96, deepInnerAlpha: 0.98, deepScrimAlpha: 0.82,
+    },
+    button: {
+        radius: 12, shadow: '#0f2a24', shadowAlpha: 0.25,
+        primaryTop: '#f2c46a', primaryBottom: '#d99a2c',
+        primaryHoverTop: '#ffd98a', primaryHoverBottom: '#e0a63a',
+        light: '#ffffff', disabled: '#000000',
+    },
 } as const;
+
+export let PANEL_VARIANT: PanelVariant = 'bright';
+export function setPanelVariant(variant: PanelVariant): void { PANEL_VARIANT = variant; }
+export function getPanelVariant(): PanelVariant { return PANEL_VARIANT; }
+export function panelStyle(variant: PanelVariant = PANEL_VARIANT) {
+    return variant === 'deep'
+        ? { surface: UI.panel.surface, inner: UI.panel.inner, shadow: UI.panel.shadow, surfaceAlpha: UI.panel.deepSurfaceAlpha,
+            innerAlpha: UI.panel.deepInnerAlpha, scrimAlpha: UI.panel.deepScrimAlpha, frameAlpha: 1,
+            glowAlpha: 0, shadowAlpha: UI.panel.shadowAlpha }
+        : { surface: UI.panel.surface, inner: UI.panel.inner, shadow: UI.panel.shadow, surfaceAlpha: UI.panel.surfaceAlpha,
+            innerAlpha: UI.panel.innerAlpha, scrimAlpha: UI.panel.scrimAlpha, frameAlpha: UI.panel.frameAlpha,
+            glowAlpha: UI.panel.glowAlpha, shadowAlpha: UI.panel.shadowAlpha };
+}
 export const ACTION = { primary: UI.color.wood, secondary: UI.color.green, info: UI.color.blue } as const;
 export type TypeSize = typeof UI.font[keyof typeof UI.font];
 export function styleLabel(label: Label, size: TypeSize, color: string = UI.color.text, outline = true) {
@@ -142,25 +174,25 @@ export function uiButton(
         if (paint) return paint(bg, w, h, currentColor, isPressed);
 
         // 底部微暗投影 (增强立体层次)
-        bg.fillColor = rgba('#000000', 0.35);
-        roundRect(bg, -w / 2, -h / 2 - 2, w, h, 6);
+        bg.fillColor = rgba(UI.button.shadow, UI.button.shadowAlpha);
+        roundRect(bg, -w / 2, -h / 2 - 2, w, h, UI.button.radius);
         bg.fill();
 
         // 按钮主底色
         bg.fillColor = isPressed ? rgba(currentColor, 0.75) : hexColor(currentColor);
-        roundRect(bg, -w / 2, -h / 2, w, h, 6);
+        roundRect(bg, -w / 2, -h / 2, w, h, UI.button.radius);
         bg.fill();
 
         // 顶部高光边线
-        bg.strokeColor = rgba('#ffffff', isPressed ? 0.2 : 0.45);
+        bg.strokeColor = rgba(UI.button.light, isPressed ? 0.2 : UI.panel.highlightAlpha);
         bg.lineWidth = 1.2;
-        roundRect(bg, -w / 2, -h / 2, w, h, 6);
+        roundRect(bg, -w / 2, -h / 2, w, h, UI.button.radius);
         bg.stroke();
     };
 
     drawBtn();
 
-    const lbl = uiLabel(n, text, 14, '#ffffff', true);
+    const lbl = uiLabel(n, text, UI.font.body, UI.button.light, true);
 
     if (onClick) {
         // Press feedback stays local; no camera or layout movement.

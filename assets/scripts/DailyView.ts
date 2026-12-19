@@ -8,7 +8,7 @@ import { dayInPass, OPEN_DAY } from './HarvestPass';
 import { GuardArt } from './GuardArt';
 import { medallion, meter } from './MarketArt';
 import { Sim } from './Sim';
-import { onReveal, gameButton, gameLabel, uiNode, UIButton, UI, TypeSize } from './UIKit';
+import { onReveal, gameButton, gameLabel, uiNode, UIButton, UI, TypeSize, panelStyle } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import type { VillageClient } from './VillageClient';
 
@@ -33,7 +33,7 @@ export class DailyView {
         this.overlay = uiNode('DailyOverlay', parent, 1280, 720);
         this.overlay.addComponent(BlockInputEvents);
         const shade = this.overlay.addComponent(Graphics);
-        shade.fillColor = rgba(C.base, .68); shade.rect(-640, -360, 1280, 720); shade.fill();
+        shade.fillColor = rgba(C.base, panelStyle().scrimAlpha); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = board(this.overlay, art, 'DailyBoard', 'oak', 0, 0, 1136, 672);
         const text = (parent: Node, value: string, x: number, y: number, size: TypeSize, color: string, bold = true) => {
             const label = gameLabel(parent, value, size, color, bold);

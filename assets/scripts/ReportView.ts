@@ -2,7 +2,7 @@ import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc
 import { advice, moment, ranking, WatchStats } from './BattleReport';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
-import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText } from './UIKit';
+import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText, panelStyle } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // Reuse the same sheet for the chest receipt and voluntarily revisiting a watch.
@@ -67,7 +67,7 @@ export class ReportView {
         const card=this.card=uiNode('ShareCard',n,420,600);
         card.addComponent(BlockInputEvents);
         const paper=card.addComponent(Graphics);
-        paper.fillColor=rgba(C.base,.52);roundRect(paper,-208,-298,416,600,18);paper.fill();
+        paper.fillColor=rgba(C.base, panelStyle('deep').scrimAlpha);roundRect(paper,-208,-298,416,600,18);paper.fill();
         paper.fillColor=hexColor(C.ink);roundRect(paper,-204,-294,408,592,16);paper.fill();
         paper.fillColor=hexColor(C.sub);roundRect(paper,-196,-286,392,576,12);paper.fill();
         paper.fillColor=hexColor(C.green);roundRect(paper,-196,172,392,118,12);paper.fill();

@@ -12,7 +12,7 @@ import { BREEDS } from './Growth';
 import { GuardArt } from './GuardArt';
 import { meter } from './MarketArt';
 import { Sfx } from './Sfx';
-import { UIButton, gameButton, gameLabel, uiNode, reveal, UI, ACTION, TypeSize, shortText } from './UIKit';
+import { UIButton, gameButton, gameLabel, uiNode, reveal, UI, ACTION, TypeSize, shortText, panelStyle } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import { VillageClient } from './VillageClient';
 
@@ -72,7 +72,7 @@ export class ArenaView {
     get open(){return this.root.active;}
     constructor(parent:Node,private art:GuardArt,private client:VillageClient,private pending:()=>boolean){
         const n=this.root=uiNode('LiveArena',parent,1280,720);n.active=false;n.addComponent(BlockInputEvents);
-        const dim=n.addComponent(Graphics);dim.fillColor=rgba(C.base,.91);dim.rect(-640,-360,1280,720);dim.fill();
+        const dim=n.addComponent(Graphics);dim.fillColor=rgba(C.base, panelStyle().scrimAlpha);dim.rect(-640,-360,1280,720);dim.fill();
         const p=board(n,art,'ArenaBoard','oak',0,0,1200,680);
         text(p,'金羽擂台',-400,272,F.title);
         this.season=text(p,'',0,272,F.body,C.sub);
@@ -112,7 +112,7 @@ export class ArenaView {
         button(p,'Back','返回备战室',-328,-208,248,()=>{if(!client.busy)n.active=false;});
         this.status=text(p,'',0,-264,F.note,ink);
         const editor=this.editor=uiNode('ArenaRoster',n,1280,720);editor.active=false;editor.addComponent(BlockInputEvents);
-        const bg=editor.addComponent(Graphics);bg.fillColor=rgba(C.base,.91);bg.rect(-640,-360,1280,720);bg.fill();
+        const bg=editor.addComponent(Graphics);bg.fillColor=rgba(C.base, panelStyle().scrimAlpha);bg.rect(-640,-360,1280,720);bg.fill();
         const book=board(editor,art,'RosterBook','oak',0,0,1120,672);
         text(book,'真人参赛名册',-304,272,F.title);
         this.progress=text(book,'',224,272,F.note,C.sub);
@@ -154,7 +154,7 @@ export class ArenaView {
         text(book,'返回后发布生效',40,-224,F.note,ink);
         button(book,'Apply','完成选择',344,-224,240,()=>{editor.active=false;this.status.string='已选好备战阵容，发布后才会替换当前守擂阵容';},'primary',true);
         const m=this.movie=uiNode('ArenaFilm',n,1280,720);m.active=false;m.addComponent(BlockInputEvents);
-        const shade=m.addComponent(Graphics);shade.fillColor=rgba(C.base,.91);shade.rect(-640,-360,1280,720);shade.fill();
+        const shade=m.addComponent(Graphics);shade.fillColor=rgba(C.base, panelStyle().scrimAlpha);shade.rect(-640,-360,1280,720);shade.fill();
         const ring=board(m,art,'Duel','oak',0,0,1024,608);
         this.round=text(ring,'',0,248,F.title);this.ending=text(ring,'',0,-104,F.section);
         for(const i of [0,1]){

@@ -1,12 +1,21 @@
-import { Graphics, Node, UITransform } from 'cc';
+import { Graphics, Node, UITransform, UIOpacity } from 'cc';
 import { GuardArt } from './GuardArt';
-import { onReveal, uiButton, uiNode } from './UIKit';
+import { onReveal, uiButton, uiNode, PANEL_VARIANT, PanelVariant, panelStyle, UI } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // Keep a solid underlay while the timber and linen textures load.
-export function board(n: Node, art: GuardArt, id: string, key: string, x: number, y: number, w: number, h: number) {
+export function board(n: Node, art: GuardArt, id: string, key: string, x: number, y: number, w: number, h: number,
+    variant: PanelVariant = PANEL_VARIANT) {
     const p = uiNode(id, n, w, h); p.setPosition(x, y);
     const g = p.addComponent(Graphics);
+    const style = panelStyle(variant);
+    // 统一面板底材质：柔和投影 + 0.86/0.90 绿底，避免木框把农场背景完全压黑。
+    g.fillColor = rgba(style.shadow, style.shadowAlpha);
+    roundRect(g, -w / 2 + 4, -h / 2 - 5, w, h, UI.radius); g.fill();
+    g.fillColor = rgba(style.surface, style.surfaceAlpha);
+    roundRect(g, -w / 2, -h / 2, w, h, UI.radius); g.fill();
+    g.fillColor = rgba(style.inner, style.innerAlpha);
+    roundRect(g, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, UI.radius - 2); g.fill();
     g.fillColor = hexColor(key === 'ledger' || key.startsWith('yard_') ? '#ffeab6' : '#184539');
     // Keep loading underlays inside the shaped plaques, clear of the ropes and scalloped edges.
     if (key.startsWith('battle_')) g.roundRect(-w/2+22,-h/2+13,w-44,h-31,10);
@@ -31,8 +40,22 @@ export function board(n: Node, art: GuardArt, id: string, key: string, x: number
     }
     const picture = art.sprite(p, 'Illustration', w);
     picture.node.getComponent(UITransform)!.setContentSize(w, h);
+    // Renderless tests use a tiny sprite stub; keep the production opacity path optional there.
+    const pictureNode = picture.node as any;
+    if (typeof pictureNode.addComponent === 'function') {
+        const frameOpacity = pictureNode.addComponent(UIOpacity) as UIOpacity;
+        frameOpacity.opacity = Math.round(style.frameAlpha * 255);
+    }
     const skin=key==='oak'?'timber':key==='draft' || key==='quote'?'inlay':key;
     art.show(picture, 'yard/board_' + skin);
+    if (style.glowAlpha > 0) {
+        const glow = uiNode('PanelTopGlow', p, w - 8, Math.min(92, h * .18));
+        glow.setPosition(0, h / 2 - Math.min(92, h * .18) / 2 - 4);
+        const gg = glow.addComponent(Graphics);
+        gg.fillColor = rgba(UI.panel.glow, style.glowAlpha);
+        roundRect(gg, -(w - 8) / 2, -Math.min(92, h * .18) / 2, w - 8, Math.min(92, h * .18), UI.radius - 2);
+        gg.fill();
+    }
     if (['oak','draft','quote','progress','encounter'].includes(key)) onReveal(p,.973);
     return p;
 }
