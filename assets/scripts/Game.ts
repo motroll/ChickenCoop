@@ -114,7 +114,10 @@ export class Game extends Component {
         // 3. 初始化顶部 HUD
         const restart = (inherited=false) => {
             if (!inherited) {
-                this.sim.init();
+                const restarted = this.sim.waveState === 'over'
+                    ? this.sim.restartAfterDefeat()
+                    : (this.sim.init(), true);
+                if (!restarted) return;
                 this.save.flush();
             }
             this.worldView.selectedTowerId = null;

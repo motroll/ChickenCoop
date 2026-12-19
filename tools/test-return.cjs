@@ -3,6 +3,7 @@ const {assert,Sim,load,reload,FarmSave,storage,enemy}=require('./test-workshop.c
 const {care,companion,reunionDue,promiseText}=load('./FarmLife');
 const {openingSpot,waitingForFirstMove}=load('./Rookie');
 const {validJournal}=load('./Journal');
+const {CONFIG}=load('./Config');
 function clear(s) {
     s.journey.due=100;s.waveState='fighting';s.enemies=[];s.updateWave(.1);
     if(s.choices.length)s.choose(s.choices[0]);
@@ -70,4 +71,16 @@ try {
     assert.ok(new FarmSave(old,'pre_return').load());assert.ok(!reunionDue(old));assert.equal(old.journal.reunionDay,old.journal.day);
     for (const bad of [{reunions:-1},{reunions:4},{reunionDay:old.journal.day+1},{reunions:1,reunionDay:-1}])assert.ok(!validJournal({...old.journal,...bad}));
 } finally {Date.now=clock;}
+{
+    const s=new Sim();
+    s.wave=7;s.waveState='over';s.coopHp=0;s.gold=777;
+    const best=s.farm.bestWave, before=s.snapshot();
+    assert.ok(s.restartAfterDefeat());
+    assert.equal(s.waveState,'prepare');assert.equal(s.wave,1);assert.equal(s.gold,CONFIG.INIT_GOLD+s.farm.goldBonus);
+    assert.equal(s.farm.bestWave,best);assert.equal(s.chests,0);assert.equal(s.choices.length,0);
+    const after=s.snapshot();
+    assert.ok(!s.restartAfterDefeat());
+    assert.equal(s.gold,after.gold);assert.equal(s.wave,after.wave);assert.equal(s.farm.bestWave,best);
+    assert.notEqual(before.waveState,after.waveState);
+}
 console.log('Opening, two raids, boss armor counters, rabbit volley at 10x, save/load, midnight, skipped days, rebuild, cap and legacy migration passed');

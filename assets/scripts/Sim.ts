@@ -638,6 +638,17 @@ export class Sim {
         return true;
     }
 
+    /**
+     * Fast, idempotent recovery from a lost run. This path never grants a
+     * settlement, chest, wave payout or XP; a second click is rejected because
+     * init() has already returned the simulator to the prepare state.
+     */
+    public restartAfterDefeat(): boolean {
+        if (this.waveState !== 'over') return false;
+        this.init();
+        return true;
+    }
+
     public init(): void {
         this.resetCues();
         this.sunrise.life=0;
