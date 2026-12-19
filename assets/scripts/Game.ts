@@ -22,6 +22,7 @@ import {
     profiler,
     UITransform,
     Vec3,
+    view,
 } from 'cc';
 import { ErrandView } from './ErrandView';
 import { CockfightView } from './CockfightView';
@@ -56,6 +57,10 @@ export class Game extends Component {
     private cockfight?: CockfightView;
     private atlas?: AtlasView;
     private daily?: DailyView;
+    private dialogs?: Node;
+    private layoutW = -1;
+    private layoutH = -1;
+    private layoutPortrait = false;
     private hidden = false;
     private hide() { this.hidden = true; Sfx.setHidden(true); this.save?.suspend(); }
     private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; this.daily?.openIfNew(); }
@@ -80,6 +85,7 @@ export class Game extends Component {
         game.on(CCGame.EVENT_HIDE, this.hide, this);
         game.on(CCGame.EVENT_SHOW, this.resume, this);
         this.loginView = new LoginView(this.node, (identity) => this.enterGame(identity));
+        this.layoutResponsiveLayers();
     }
 
     private enterGame(identity: LoginIdentity) {
@@ -132,6 +138,7 @@ export class Game extends Component {
         // 4. 商城与场景共用同一组护卫资源。
         // Attach the shared modal layer last, above both HUD shortcuts.
         const dialogs = uiNode('FarmDialogs', null, 1280, 720);
+        this.dialogs = dialogs;
         this.panels = new Panels(this.node, this.sim, this.worldView.art, dialogs);
         this.panels.onWipe = () => {
             this.save.wipe();
@@ -217,6 +224,31 @@ export class Game extends Component {
         Sfx.stopBgm();
     }
 
+    /**
+     * The project is authored at 1280×720 with fitHeight. On a 375×812 portrait
+     * viewport the visible design width is only about 332 units, so a landscape
+     * modal would be clipped. Rotate modal roots for portrait and fit them to the
+     * visible design rectangle; landscape keeps the authored layout and scale.
+     */
+    private layoutResponsiveLayers() {
+        const visible = view.getVisibleSize();
+        const frame = view.getFrameSize();
+        const portrait = frame.width < frame.height;
+        if (Math.abs(visible.width - this.layoutW) < .5 && Math.abs(visible.height - this.layoutH) < .5 && portrait === this.layoutPortrait) return;
+        this.layoutW = visible.width; this.layoutH = visible.height; this.layoutPortrait = portrait;
+        const designW = portrait ? 720 : 1280;
+        const designH = portrait ? 1280 : 720;
+        const scale = Math.max(.25, Math.min((visible.width - 24) / designW, (visible.height - 24) / designH));
+        const apply = (node: Node | null | undefined) => {
+            if (!node) return;
+            node.angle = portrait ? 90 : 0;
+            node.setScale(scale, scale, 1);
+            node.setPosition(0, 0);
+        };
+        apply(this.dialogs);
+        apply(this.loginView?.root);
+    }
+
     private onPointerMove(event: EventMouse) {
         if (this.daily?.open || !this.panels.placing) return;
         const p = event.getUILocation();
@@ -278,6 +310,7 @@ export class Game extends Component {
 
     update(dt: number) {
         if (this.hidden) return;
+        this.layoutResponsiveLayers();
         if (!this.gameStarted) { this.loginView?.update(Math.min(dt,.1)); return; }
         // 限频与平滑
         const clampedDt = Math.min(dt, 0.1);
