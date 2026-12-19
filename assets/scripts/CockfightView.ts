@@ -27,6 +27,7 @@ import {
  * 战斗每 0.62 秒推一回合，玩家可以随时换战术、按叫阵。
  */
 const {font:F,color:C}=UI;
+const QUALITY_EDGE=['#d9c1a0','#74d68b','#d7a7ff'] as const;
 function paintQualityTag(g:Graphics,w:number,h:number,color:string,pressed:boolean){
     g.clear();
     const inset=pressed?3:2;
@@ -92,7 +93,9 @@ export class CockfightView {
             const label=gameLabel(panel,'',F.note);label.node.setPosition(x+16,200);this.mats.push(label);
         });
         RECIPES.forEach((r,i)=>{
-            const b=gameButton(panel,'CockCraft_'+i,136,GRADES[i],'info',()=>this.craftAt(i),paintQualityTag,true);
+            const edge=QUALITY_EDGE[i]||QUALITY_EDGE[0];
+            const b=gameButton(panel,'CockCraft_'+i,136,GRADES[i],'info',()=>this.craftAt(i),
+                (g,w,h,_color,pressed)=>paintQualityTag(g,w,h,edge,pressed),true);
             b.node.setPosition(-432+136*i,136);b.label.node.setPosition(-40,0);
             const needed=r.cost.reduce<number[]>((a,v,k)=>a.concat(Array(v).fill(k)),[]);
             needed.forEach((k,j)=>farmIcon(b.node,MATERIAL_ICONS[k],4+36*j,0));
@@ -321,7 +324,11 @@ export class CockfightView {
             : `未开锣 · ${countdown(opensIn())}`;
         this.mats.forEach((label,i)=>label.string=`${MATS[i]} ×${this.kit.mats[i]}`);
         this.results.string=this.duel?'':`本轮 ${this.book.wins} 胜 ${this.book.plays-this.book.wins} 负 · 连胜 ${this.book.streak}`;
-        this.craftBtns.forEach((b,i)=>b.updateBg(canCraft(this.kit,i)?ACTION.primary:ACTION.info));
+        this.craftBtns.forEach((b,i)=>{
+            const available=canCraft(this.kit,i);
+            b.updateBg(available?ACTION.primary:ACTION.info);
+            b.label.color=hexColor(available?C.text:C.muted);
+        });
         SLOTS.forEach((name,i)=>{
             const part=this.kit.parts.find(p=>p.id===this.kit.slots[i]);
             this.frames[i](part?part.grade+1:0);
