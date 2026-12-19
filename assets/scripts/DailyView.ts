@@ -157,7 +157,7 @@ export class DailyView {
         this.login.updateText(`领取今日登录礼   ·   ${prize.note}`);
         this.receipt.node.active = !!d.login;
         this.receipt.string = `今日已领   ·   ${prize.note}已放入卡册`;
-        this.focus.string = d.got === CONTRACTS.length ? '今日契约已全部完成' : `今日契约   ·   已领 ${d.got} / ${CONTRACTS.length}`;
+        this.focus.string = `今天先做 · ${todayTask(d)}`;
         this.rows.forEach(({ bar, counter, action, state }, i) => {
             const c = CONTRACTS[i], have = Math.min(c.need, d[c.key]);
             meter(bar, have / c.need, 112, have === c.need ? C.success : C.gold);

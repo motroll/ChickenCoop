@@ -105,9 +105,9 @@ async function run(){
 function panelLifecycle(){
     class Node {
         static EventType={TOUCH_END:'tap',TOUCH_START:'down',TOUCH_CANCEL:'cancel'};
-        constructor(name){this.name=name;this.active=true;this.children=[];this.events={};}
+        constructor(name){this.name=name;this.active=true;this.children=[];this.events={};this.components=[];}
         addChild(n){this.children.push(n);}
-        addComponent(T){return Object.assign(new T(),{node:this});}
+        addComponent(T){const c=Object.assign(new T(),{node:this});this.components.push(c);return c;}
         setPosition(){} on(k,f){this.events[k]=f;}
         find(name){
             if(!this.active)return;
@@ -126,8 +126,13 @@ function panelLifecycle(){
     const root=new Node('root'),sim=new Sim(),save=new FarmSave(sim,'today-panel');
     let blocked=true;
     const view=new DailyView(root,sim,save,art,()=>blocked,new VillageClient(sim,save));
+    const labels = node => {
+        const own = (node.components || []).map(c => c.string).filter(Boolean);
+        return own.concat(...(node.children || []).map(labels));
+    };
     view.openIfNew();assert.ok(!view.open&&!sim.daily.seen);
     blocked=false;view.update();assert.ok(view.open&&sim.daily.seen);
+    assert.ok(labels(root).some(v => v.includes('今天先做 ·')));
     root.find('DailyLogin').events.tap();assert.ok(!root.find('DailyLogin'));
     root.find('DailyClose').events.tap();view.openIfNew();assert.ok(!view.open);
     const copy=new Sim();assert.ok(new FarmSave(copy,'today-panel').load());

@@ -14,7 +14,7 @@ import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
 import { MenuKey } from './Nav';
-import { readyCount } from './Daily';
+import { readyCount, todayTask } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sfx } from './Sfx';
@@ -935,8 +935,7 @@ export class Panels {
         this.menuGate.set('album', () => ({ open: true, state: `已收录 ${this.sim.album.found.length} / 8` }));
         this.menuGate.set('daily', () => {
             const d = this.sim.daily;
-            const claimable = readyCount(d);
-            return { open: true, state: `连签${d.streak}天 · ` + (claimable ? `可领 ${claimable}` : `已领 ${d.got}/3`) };
+            return { open: true, state: todayTask(d) };
         });
         this.menuGate.set('workshop', () => {
             const a = farmAccess(this.sim);
