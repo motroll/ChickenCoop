@@ -1,8 +1,13 @@
-// node tools/bench-tension.cjs [Creator TypeScript module] [samples=24]
-// Measures real HP loss, excluding max-HP changes caused by fortification.
+// node tools/bench-tension.cjs [Creator TypeScript module] [samples=24] [--profiles combat,mixed,laser,farm]
+// Measures real HP loss for comparable purchasing profiles. Farm is diagnostic only.
 const root = require('path').resolve(__dirname, '..');
 const samples = Number(process.argv[3] || 24);
 if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('samples must be a positive integer');
+const profileArg = process.argv.find(v => v.startsWith('--profiles='));
+const profiles = (profileArg ? profileArg.slice('--profiles='.length) : 'combat,mixed,laser,farm')
+    .split(',').map(v => v.trim()).filter(Boolean);
+const allowed = new Set(['combat','mixed','laser','farm']);
+if (!profiles.length || profiles.some(v => !allowed.has(v))) throw new Error('profiles must be combat,mixed,laser,farm');
 const {Sim} = require(root + '/tools/test-workshop.cjs');
 const {play} = require(root + '/tools/bench-campaign.cjs');
 const originalRandom = Math.random;
@@ -18,14 +23,14 @@ Sim.prototype.update = function (dt) {
     this.__tension.set(wave, row);
     return out;
 };
-try {
+function measure(profile) {
     const runs = [];
     for (let i = 0; i < samples; i++) {
         let seed = 11802 + i * 1321;
         Math.random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
         const sim = new Sim();
         sim.rookie.guided = true;
-        const result = play(sim, 'mixed', 11802 + i * 1321, false);
+        const result = play(sim, profile, 11802 + i * 1321, false);
         runs.push({result, tension: sim.__tension || new Map()});
     }
     const waveRows = [];
@@ -50,16 +55,38 @@ try {
         };
     });
     const count = key => runStats.filter(r => r[key]).length;
-    console.log(JSON.stringify({
+    return {
+        profile,
         samples,
         cleared: count('cleared'),
+        failed: samples - count('cleared'),
         below60: count('below60'),
         consecutiveDamage: count('consecutive'),
         worstRatio: Math.round(Math.min(...runStats.map(r => r.worstRatio)) * 1000) / 1000,
         meanWorstRatio: Math.round(runStats.reduce((n, r) => n + r.worstRatio, 0) / runStats.length * 1000) / 1000,
-    }));
-    console.log('wave\tdamagedRuns\tbelow60Runs\tmeanMinRatio');
-    for (const row of waveRows) console.log(`${row.wave}\t${row.damagedRuns}\t${row.below60Runs}\t${row.meanMinRatio ?? '-'}`);
+        damagedWaves: waveRows.filter(r => r.damagedRuns).map(r => [r.wave, r.damagedRuns]),
+        waveRows,
+    };
+}
+try {
+    for (const profile of profiles) {
+        const report = measure(profile);
+        console.log(JSON.stringify({
+            profile: report.profile,
+            samples: report.samples,
+            cleared: report.cleared,
+            failed: report.failed,
+            below60: report.below60,
+            consecutiveDamage: report.consecutiveDamage,
+            worstRatio: report.worstRatio,
+            meanWorstRatio: report.meanWorstRatio,
+            damagedWaves: report.damagedWaves,
+        }));
+        console.log(`profile=${profile}\twave\tdamagedRuns\tbelow60Runs\tmeanMinRatio`);
+        for (const row of report.waveRows) {
+            console.log(`${profile}\t${row.wave}\t${row.damagedRuns}\t${row.below60Runs}\t${row.meanMinRatio ?? '-'}`);
+        }
+    }
 } finally {
     Math.random = originalRandom;
     Sim.prototype.update = originalUpdate;
