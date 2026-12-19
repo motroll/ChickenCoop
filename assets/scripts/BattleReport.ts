@@ -5,7 +5,7 @@ import { CONFIG } from './Config';
 // Keep one completed watch plus the current one. Totals are by species, so selling or
 // replacing a guard never erases work already done or transfers it to its replacement.
 export function watchStats(from:number,partial=false) {
-    return {from,partial,damage:HEROES.map(()=>0),loss:[0,0,0],overkill:[0,0,0] as number[]|undefined,kills:0,fallen:0,
+    return {from,partial,damage:HEROES.map(()=>0),loss:[0,0,0],overkill:[0,0,0] as number[]|undefined,kills:0,fallen:0,airKills:0,armorBreaks:0,
         rescuer:-1,helper:-1,assists:0,interrupts:0,decoys:0};
 }
 export type WatchStats=ReturnType<typeof watchStats>;
@@ -24,7 +24,8 @@ export function validReports(book:ReturnType<typeof reports>,wave:number) {
     const valid=(v:WatchStats)=>!!v && count(v.from) && v.from>0 && v.from<=wave && typeof v.partial==='boolean'
         && vector(v.damage,HEROES.length) && vector(v.loss,3)
         && (v.overkill===undefined || vector(v.overkill,3)) && bird(v.rescuer) && bird(v.helper)
-        && [v.kills,v.fallen,v.assists,v.interrupts,v.decoys].every(count);
+        && [v.kills,v.fallen,v.assists,v.interrupts,v.decoys].every(count)
+        && (v.airKills===undefined || count(v.airKills)) && (v.armorBreaks===undefined || count(v.armorBreaks));
     return !!book && valid(book.current) && (book.previous===null || valid(book.previous) && book.previous.from<book.current.from);
 }
 export function recordHit(v:WatchStats,source:TowerType,enemy:Enemy,damage:number) {
@@ -39,6 +40,16 @@ export function recordHit(v:WatchStats,source:TowerType,enemy:Enemy,damage:numbe
 export function ranking(v:WatchStats) {
     return HEROES.map((type,i)=>({type,name:CONFIG.TOWERS[type].name,damage:v.damage[i]}))
         .filter(row=>row.damage>0).sort((a,b)=>b.damage-a.damage);
+}
+export function runInsight(v:WatchStats) {
+    const air=v.airKills||0, armor=v.armorBreaks||0;
+    const total=v.damage.reduce((sum,n)=>sum+n,0), top=ranking(v)[0];
+    if (air>=3 && air>=Math.max(1,v.kills*.25)) return '这一局靠空军拦截守住了鸡舍。';
+    if (armor>=2) return '这一局靠装备破甲拆掉了重甲前排。';
+    if (top && total>0 && top.damage/total>=.6) return '这一局靠' + top.name + '的密集火力打穿了来袭兽群。';
+    if (v.interrupts>=2) return '这一局靠连续打断蓄力稳住了鸡舍。';
+    if (!v.loss.some(Boolean)) return '这一局靠稳健布防守住了鸡舍。';
+    return '这一局靠及时补位把损失控制在了可恢复范围。';
 }
 export function moment(v:WatchStats) {
     if (v.rescuer>=0) return `${nameAt(v.rescuer)}带队反击，帮鸡群争取了时间`;

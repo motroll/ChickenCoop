@@ -1,7 +1,7 @@
 // node tools/test-report.cjs [path to Creator TypeScript]
 const {Sim,load,assert,enemy,reload,storage,FarmSave}=require('./test-workshop.cjs');
 const {bossAction,cast,WINDUP}=load('./Adventure');
-const {ranking,advice}=load('./BattleReport');
+const {ranking,advice,runInsight,watchStats}=load('./BattleReport');
 const {openingSpot,openingMove,airCover}=load('./Rookie');
 function read(run){
     storage.set('chicken_coop_v1_report',JSON.stringify({version:1,run}));
@@ -85,5 +85,13 @@ for(const n of [6,7,8,11,12,14,17,22,27,32]){
     assert.match(advice(v,5),/右路.*140.*左路/);
     const old=s.snapshot();delete old.reports.current.overkill;assert.ok(read(old));
     old.reports.current.overkill=[0,-1,0];assert.equal(read(old),null);
+}
+
+
+{
+    const air=watchStats(5);air.kills=8;air.airKills=3;assert.match(runInsight(air),/空军拦截/);
+    const dense=watchStats(5);dense.kills=10;dense.damage[0]=80;dense.damage[1]=20;assert.match(runInsight(dense),/密集火力/);
+    const armor=watchStats(5);armor.kills=10;armor.armorBreaks=2;assert.match(runInsight(armor),/装备破甲/);
+    const old=watchStats(5);delete old.airKills;delete old.armorBreaks;assert.match(runInsight(old),/稳健布防/);
 }
 console.log('Watch reports, save migration, eagle lures, opening eggs, fallback placement and elite waves passed.');

@@ -1,5 +1,5 @@
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { advice, moment, ranking, WatchStats } from './BattleReport';
+import { advice, moment, ranking, runInsight, WatchStats } from './BattleReport';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
 import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText, panelStyle } from './UIKit';
@@ -125,7 +125,7 @@ export class ReportView {
             bar(-296,y,144,row?row.damage/list[0].damage:0,C.success);
             bar(128,y,208,v.loss[i]/Math.max(1,...v.loss),C.gold);
         });
-        this.story.string=missing?'从下一波开始记录战况':shortText(moment(v),38);
+        this.story.string=missing?'从下一波开始记录战况':runInsight(v);
         this.hint.string=missing?'可以正常领取本次奖励':shortText(advice(v,level),46);
         this.loot.string=receipt || '只统计实际扣除的耐久与生命值，治疗和修理不会抵消受损记录';
         this.action.updateText(receipt?'开启全部宝箱':'返回');this.action.node.setPosition(0,-240);

@@ -1942,7 +1942,10 @@ export class Sim {
             const breach=kit==='breach' && !!e.windup;
             if (armored) damage=Math.round(damage*1.1);
             if (breach) pierce=true;
-            if (armored || breach) this.relicCue('rend',e,breach);
+            if (armored || breach) {
+                this.reports.current.armorBreaks++;
+                this.relicCue('rend',e,breach);
+            }
         }
         if (kit==='chill' || kit==='echo') {
             if (kit==='echo' && controlled) damage=Math.round(damage*1.12);
@@ -2210,6 +2213,7 @@ export class Sim {
             if (index>=0) leader.assault.allies.splice(index,1);
         }
         this.reports.current.kills++;
+        if (enemy.isAir) this.reports.current.airKills++;
         this.journal.kills++;
         advancePass(this,0,enemy.role==='leader' || enemy.kind.endsWith('_boss'));
         this.combo++; this.comboTime=1.65;

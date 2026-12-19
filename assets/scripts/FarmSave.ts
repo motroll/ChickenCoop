@@ -199,6 +199,10 @@ export class FarmSave {
             if (data?.run && data.run.album === undefined) data.run.album = album(Date.now());
             const run = data?.run;
             if (run && run.reports===undefined) run.reports=reports(run.wave,run.waveState!=='prepare' || run.wave%5!==1);
+            if (run?.reports) for (const report of [run.reports.current,run.reports.previous]) if (report) {
+                if (report.airKills===undefined) report.airKills=0;
+                if (report.armorBreaks===undefined) report.armorBreaks=0;
+            }
             if (run?.album && run.album.raidOre===undefined && run.album.raidCards===undefined) run.album.raidOre=run.album.raidCards=0;
             if (run?.farm && run.farm.legacyXP===undefined && run.farm.generation===undefined && run.farm.path===undefined)
                 run.farm.legacyXP=run.farm.generation=run.farm.path=0;
