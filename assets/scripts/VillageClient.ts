@@ -10,7 +10,7 @@ import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
 import { Sim } from './Sim';
-import { dayKey, freshSeconds, FarmAction, Social, blocked, Move, Neighbor, neighbor, payFestival, resolveMove, Yard, Result } from './Village';
+import { dayKey, freshSeconds, FarmAction, Social, blocked, Move, Neighbor, neighbor, payFestival, resolveMove, Yard, Result, FESTIVAL_GOAL } from './Village';
 
 // 网页预览默认与游戏同主机；微信/正式服可在这里填写独立的 HTTPS 地址。
 const location = (globalThis as any).location;
@@ -96,6 +96,23 @@ export class VillageClient {
     public get pursuit(): Neighbor[] {
         if (this.online) return this.online.pursuit || [];
         return this.neighbors.filter(y => this.mine.tracks?.includes(y.id));
+    }
+    public festivalProgress() {
+        const rows = this.online?.atlas || this.neighbors;
+        const seen = new Set<string>();
+        const yards = [this.mine, ...rows].filter(y => !seen.has(y.id) && (seen.add(y.id), true));
+        return { mine: this.mine.harvest || 0, total: yards.reduce((sum, y) => sum + (y.harvest || 0), 0), goal: FESTIVAL_GOAL, paid: !!this.mine.festivalPaid };
+    }
+    public claimFestival(): string {
+        const progress = this.festivalProgress();
+        if (progress.paid) return '本周已领取丰收节奖励 +12 米';
+        if (progress.total < progress.goal) return '还差 ' + (progress.goal - progress.total) + ' 点全村贡献，达成后可领取';
+        if (this.online) return '真人村庄会在互动结算时发放奖励，请先完成一次邻里互动';
+        const a = this.sim.album, before = JSON.stringify(a);
+        payFestival([a.mine, ...a.bots]);
+        if (!a.mine.festivalPaid) return '当前没有可领取的丰收节奖励';
+        if (!this.save.flush()) { Object.assign(a, JSON.parse(before)); return '本机存档失败，奖励未发放'; }
+        return '丰收节奖励 +12 米已领取';
     }
     private running?:Move;
     constructor(private sim: Sim, private save: FarmSave) {

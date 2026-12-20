@@ -36,6 +36,13 @@ async function run(){
     assert.match(claim(0),/还没完成/);
     assert.match(claim(1),/按顺序/);
     const client=new VillageClient(s,save);
+    const festivalSim=new Sim(),festivalSave=new FarmSave(festivalSim,'festival-claim'),festivalClient=new VillageClient(festivalSim,festivalSave);
+    festivalSim.album.mine.harvest=5;
+    assert.deepEqual(festivalClient.festivalProgress(),{mine:5,total:5,goal:5,paid:false});
+    assert.match(festivalClient.claimFestival(),/丰收节奖励.*已领取/);
+    const festivalRice=festivalSim.album.mine.rice;
+    assert.match(festivalClient.claimFestival(),/已领取/);
+    assert.equal(festivalSim.album.mine.rice,festivalRice,'重复领取不能重复发米');
     assert.match(await client.play('like'),/请选择/);
     const broken=new VillageClient(s,{flush:()=>false});
     assert.match(await broken.play('like',broken.neighbors[0]),/撤回/);

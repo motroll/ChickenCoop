@@ -5,7 +5,6 @@ import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, t
 import { countdown, isOpenDay, opensIn } from './Cockfight';
 import { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
-import { FESTIVAL_GOAL } from './Village';
 import { GuardArt } from './GuardArt';
 import { medallion, meter } from './MarketArt';
 import { Sim } from './Sim';
@@ -27,6 +26,7 @@ export class DailyView {
     private pending = false;
     private displayedDay = -1;
     private second = -1;
+    private festivalClaim: UIButton;
 
     public get open() { return this.overlay.active; }
 
@@ -99,7 +99,10 @@ export class DailyView {
             this.briefHead.push(head);
             this.brief.push(text(panel, '', x, -216, F.note, C.ink));
         });
-        text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -256, F.note, C.ink, false);
+        this.festivalClaim = gameButton(panel, 'FestivalClaim', 176, '领取丰收节', 'primary', () => this.claimFestival(), paintSign);
+        this.festivalClaim.node.setPosition(120, -248);
+        this.festivalClaim.node.active = false;
+        text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -296, F.note, C.ink, false);
         this.overlay.active = false;
     }
 
@@ -136,6 +139,11 @@ export class DailyView {
     private close() {
         this.overlay.active = false;
         this.save.flush();
+    }
+
+    private claimFestival() {
+        this.focus.string = this.village.claimFestival();
+        this.paint();
     }
 
     private claim(which: number | 'login') {
@@ -179,10 +187,14 @@ export class DailyView {
             : countdown(Math.max(60000, opensIn(now)));
         this.brief[1].string = `第 ${passDay} / 28 天`;
         if (passDay === 7) {
+            const festival = this.village.festivalProgress();
             this.briefHead[2].string = '村庄丰收节';
-            const harvest = Math.min(FESTIVAL_GOAL, this.village.mine.harvest || 0);
-            this.brief[2].string = this.village.mine.festivalPaid ? '已领 +12 米' : `参与 ${harvest} / ${FESTIVAL_GOAL} · 达成 +12 米`;
+            this.brief[2].string = '个人 ' + Math.min(festival.goal, festival.mine) + ' / ' + festival.goal + '  ·  全村 ' + Math.min(festival.goal, festival.total) + ' / ' + festival.goal;
+            this.festivalClaim.node.active = true;
+            this.festivalClaim.updateText(festival.paid ? '已领取 +12 米' : festival.total >= festival.goal ? '领取 +12 米' : '查看进度');
+            this.festivalClaim.updateBg(festival.paid ? '#645342' : festival.total >= festival.goal ? C.gold : '#645342');
         } else {
+            this.festivalClaim.node.active = false;
             this.briefHead[2].string = '待反击脚印';
             this.brief[2].string = this.village.outdated
                 ? (this.village.online ? '待同步' : '0 条') : `${this.village.mine.tracks?.length || 0} 条`;
