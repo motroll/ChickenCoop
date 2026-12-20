@@ -44,6 +44,12 @@ async function practice(){
     const failed=new VillageClient(local.s,{flush:()=>false});
     assert.match(await failed.play('aid',friend),/撤回/);assert.equal(JSON.stringify(local.s.album),before);
     await local.c.play('like',friend);await local.c.play('aid',friend);
+    await local.c.play('like',local.c.neighbors[2]);await local.c.play('like',local.c.neighbors[1]);
+    assert.equal(local.c.festivalProgress().mine,5);assert.ok(local.c.festivalProgress().total>=5);
+    assert.match(local.c.claimFestival(),/已领取/);
+    assert.equal(local.c.mine.rice,42);
+    assert.match(local.c.claimFestival(),/已领取/);
+    assert.equal(local.c.mine.rice,42);
     const saved=player('help',true);
     assert.equal(saved.c.mine.rice,42);assert.ok(saved.c.mine.aid);assert.equal(saved.s.album.used,0);
     assert.equal(saved.c.neighbors[0].aid.from,home.id);

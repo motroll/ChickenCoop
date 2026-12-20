@@ -74,6 +74,11 @@ export function todayTask(d: Daily): string {
     return `${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
 }
 
+export function focusTask(d: Daily, passDay: number, festival?: { total: number; goal: number; paid: boolean }): string {
+    if (passDay === 7 && d.login && festival && festival.total >= festival.goal && !festival.paid) return '领取丰收节 +12 米';
+    return todayTask(d);
+}
+
 export function tomorrowPrizeText(d: Daily): string {
     return `明日连签礼 · ${streakPrize(d.streak + 1).note}`;
 }

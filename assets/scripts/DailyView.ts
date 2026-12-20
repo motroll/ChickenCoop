@@ -1,7 +1,7 @@
 import { farmIcon } from './FarmIcons';
 import { BlockInputEvents, Graphics, Label, Node } from 'cc';
 import { board, paintSign } from './FarmBoard';
-import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, todayTask, tomorrowPrizeText } from './Daily';
+import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, focusTask, tomorrowPrizeText } from './Daily';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
 import { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
@@ -168,7 +168,9 @@ export class DailyView {
         this.login.updateText(`领取今日登录礼   ·   ${prize.note}`);
         this.receipt.node.active = !!d.login;
         this.receipt.string = `今日已领   ·   ${prize.note}已放入卡册`;
-        this.focus.string = `今天先做 · ${todayTask(d)}`;
+        const passDay = dayInPass(Math.max(OPEN_DAY, d.day)) + 1;
+        const festival = this.village.festivalProgress();
+        this.focus.string = `今天先做 · ${focusTask(d, passDay, festival)}`;
         this.rows.forEach(({ bar, counter, action, state }, i) => {
             const c = CONTRACTS[i], have = Math.min(c.need, d[c.key]);
             meter(bar, have / c.need, 112, have === c.need ? C.success : C.gold);

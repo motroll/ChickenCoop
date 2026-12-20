@@ -197,14 +197,12 @@ export class VillageClient {
                 if(back.ok)reply=action==='like'?' · 电脑已回赞':' · 电脑已回援';
             }
             this.finish(move,result);
-            const paid=a.mine.festivalPaid;
-            payFestival([a.mine,...a.bots]);
             if (!this.save.flush()) {
                 Object.assign(a,JSON.parse(before));
                 Object.assign(this.sim.daily,daily);
                 return '本机存档失败，本次操作已撤回';
             }
-            return result.text+reply+(!paid&&a.mine.festivalPaid?' · 丰收节奖励 +12 米':'');
+            return result.text+reply;
         }
         const result = resolveMove(a.mine, a.bots.find(y => y.id === move.target), move, Math.random);
         this.finish(move, result);
