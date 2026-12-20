@@ -7,6 +7,7 @@ const {coopTier}=load('./Growth');
 const me=yard('a','甲',10), other=yard('b','乙',10);
 const act=(x,y,action,roll)=>resolveMove(x,y,{action,target:y.id,revision:y.revision,seq:1},()=>roll);
 const festival=yard('festival','丰收',OPEN_DAY);festival.harvest=4;newDay(festival,OPEN_DAY+6);assert.equal(festival.harvest,4,'赛季第 1–7 天不应提前清空丰收进度');assert.equal(FESTIVAL_GOAL,5);assert.notEqual(villageWeek(OPEN_DAY),villageWeek(OPEN_DAY+7),'第 8 天才进入下一村庄周');
+const {album,tickAlbum}=load('./Album');const practice=album(Date.now());tickAlbum(practice,480,Date.now(),()=>0);assert.equal(practice.visits,1,'每天 10 分钟应遇到一次练习场来访');assert.deepEqual(practice.mine.tracks,['bot0']);
 assert.equal(act(me,other,'revenge',0).ok,false);
 act(other,me,'steal',0);other.trap=true;
 assert.deepEqual(me.tracks,['b']);

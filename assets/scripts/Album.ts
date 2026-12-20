@@ -67,8 +67,8 @@ export function tickAlbum(a: Album, seconds: number, now = Date.now(), random = 
         else a.misses++;
         a.next += 120;
     }
-    // 练习场来访在第 12、20、28 分钟，和真人鸡栏互不影响。
-    while (a.visits < 3 && a.seconds >= 720 + 480 * a.visits) {
+    // 练习场来访在第 8、16、24 分钟，确保每天 10 分钟的玩家也能遇到一次来访；和真人鸡栏互不影响。
+    while (a.visits < 3 && a.seconds >= 480 + 480 * a.visits) {
         const bot = a.bots[a.visits++];
         if(decor)a.mine.watch=watchPlan(decor);
         const result = resolveMove(bot, a.mine, { action: 'steal', target: a.mine.id, revision: a.mine.revision, seq: 0 }, random,Math.floor(now/1000));
