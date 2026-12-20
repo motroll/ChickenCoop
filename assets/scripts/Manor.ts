@@ -5,6 +5,8 @@ import { farmAccess, UNLOCK } from './Rookie';
 export const STYLES=['田园牧歌','蓝莓小镇','雪松灯会','桃溪花朝','金穗丰年'];
 export const PARTS=['雏菊花圃','卵石小径','睡莲池','蔬菜畦','小谷仓','风车坊','果树','许愿井','双盏灯','木篱笆','稻草人','迎客牌'];
 export const LAYERS=['地面','建筑','摆件'];
+// 金穗丰年主题的迎客牌，作为丰收节领取后的庄园纪念。
+export const FESTIVAL_DECOR=60;
 export const PLOTS=[[-550,184],[-270,187],[-145,199],[-24,185],[99,188],[296,185],[-223,-147],[-103,-147],[17,-147]];
 const prices=[0,12,30,16,0,45,20,30,20,0,16,12];
 // One lamp and one decoy can influence a run. Extra copies are cosmetic.
@@ -23,6 +25,15 @@ export const layer=(id:number)=>Math.floor(design(id)/4);
 export const part=(theme:number,tab:number,n:number)=>1+theme*12+tab*4+n;
 export const price=(id:number)=>prices[design(id)]+[0,12,25,25,25][style(id)];
 export function newManor() {return {owned:[] as number[],decor:Array<number>(PLOTS.length*3).fill(0)};}
+export function grantFestivalMemorial(s:Sim) {
+    const m=s.manor;
+    if(!m.owned.includes(FESTIVAL_DECOR))m.owned.push(FESTIVAL_DECOR);
+    if(m.decor.includes(FESTIVAL_DECOR))return true;
+    const slot=Array.from({length:PLOTS.length},(_,i)=>i).find(i=>!m.decor[i*3+2]);
+    if(slot===undefined)return false;
+    m.decor[slot*3+2]=FESTIVAL_DECOR;
+    return true;
+}
 export type Manor=ReturnType<typeof newManor>;
 export type Layout={decor:number[];skin:number};
 const validId=(id:number)=>Number.isInteger(id) && id>0 && id<=STYLES.length*12;

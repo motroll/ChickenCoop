@@ -5,7 +5,7 @@ import { FarmLedger, deliver, validLedger } from './FarmLedger';
 import { period, refreshPass } from './HarvestPass';
 import { CARDS, spend, trialLeft, useTrial, tickAlbum } from './Album';
 import { noteSocial } from './Daily';
-import { practiceLayout, watchPlan } from './Manor';
+import { FESTIVAL_DECOR, grantFestivalMemorial, practiceLayout, watchPlan } from './Manor';
 import { CONFIG } from './Config';
 import { BREED_KEYS, Farm, MAX_LEVEL, validLegacy, xpFor } from './Growth';
 import { FarmSave } from './FarmSave';
@@ -105,14 +105,23 @@ export class VillageClient {
     }
     public claimFestival(): string {
         const progress = this.festivalProgress();
-        if (progress.paid) return '本周已领取丰收节奖励 +12 米';
+        if (progress.paid) {
+            if (!this.sim.manor.owned.includes(FESTIVAL_DECOR)) {
+                const before = JSON.stringify(this.sim.manor);
+                const placed = grantFestivalMemorial(this.sim);
+                if (this.save.flush()) return placed ? '本周已领取丰收节奖励 +12 米 · 丰收纪念已补发' : '本周已领取丰收节奖励 +12 米 · 丰收纪念已收入布置栏';
+                this.sim.manor = JSON.parse(before);
+            }
+            return '本周已领取丰收节奖励 +12 米';
+        }
         if (progress.total < progress.goal) return '还差 ' + (progress.goal - progress.total) + ' 点全村贡献，达成后可领取';
         if (this.online) return '真人村庄会在互动结算时发放奖励，请先完成一次邻里互动';
-        const a = this.sim.album, before = JSON.stringify(a);
+        const a = this.sim.album, before = JSON.stringify(a), beforeManor = JSON.stringify(this.sim.manor);
         payFestival([a.mine, ...a.bots]);
         if (!a.mine.festivalPaid) return '当前没有可领取的丰收节奖励';
-        if (!this.save.flush()) { Object.assign(a, JSON.parse(before)); return '本机存档失败，奖励未发放'; }
-        return '丰收节奖励 +12 米已领取';
+        const placed = grantFestivalMemorial(this.sim);
+        if (!this.save.flush()) { Object.assign(a, JSON.parse(before)); this.sim.manor = JSON.parse(beforeManor); return '本机存档失败，奖励未发放'; }
+        return placed ? '丰收节奖励 +12 米已领取 · 庄园新增丰收纪念' : '丰收节奖励 +12 米已领取 · 摆件位已满，丰收纪念已收入布置栏';
     }
     private running?:Move;
     constructor(private sim: Sim, private save: FarmSave) {
