@@ -31,7 +31,7 @@ export function yard(id: string, name: string, day: number): Yard {
 }
 export function newDay(y: Yard, day: number): void {
     if (day <= y.day) return;
-    if(Math.floor((y.day+3)/7)!==Math.floor((day+3)/7)) {
+    if(villageWeek(y.day)!==villageWeek(day)) {
         y.likes=y.stops=y.heists=y.harvest=0;
         delete y.festivalPaid;
     }
@@ -73,7 +73,10 @@ function note(y: Yard, text: string) {
     y.logs.unshift(text);
     y.logs.length = Math.min(8, y.logs.length);
 }
-export const FESTIVAL_GOAL=6;
+// 赛季从 OPEN_DAY 的 dayKey（余数 6）开始，村庄周也按同一锚点滚动。
+export const VILLAGE_WEEK_ANCHOR = 1;
+export const villageWeek = (day: number) => Math.floor((day + VILLAGE_WEEK_ANCHOR) / 7);
+export const FESTIVAL_GOAL=5;
 export function payFestival(yards:Yard[]){
     if(yards.reduce((n,y)=>n+(y.harvest||0),0)<FESTIVAL_GOAL)return;
     for(const y of yards)if(y.harvest&&!y.festivalPaid){

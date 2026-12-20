@@ -5,6 +5,7 @@ import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, t
 import { countdown, isOpenDay, opensIn } from './Cockfight';
 import { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
+import { FESTIVAL_GOAL } from './Village';
 import { GuardArt } from './GuardArt';
 import { medallion, meter } from './MarketArt';
 import { Sim } from './Sim';
@@ -179,8 +180,8 @@ export class DailyView {
         this.brief[1].string = `第 ${passDay} / 28 天`;
         if (passDay === 7) {
             this.briefHead[2].string = '村庄丰收节';
-            const harvest = Math.min(6, this.village.mine.harvest || 0);
-            this.brief[2].string = this.village.mine.festivalPaid ? '已领 +12 米' : `参与 ${harvest} / 6 · 达成 +12 米`;
+            const harvest = Math.min(FESTIVAL_GOAL, this.village.mine.harvest || 0);
+            this.brief[2].string = this.village.mine.festivalPaid ? '已领 +12 米' : `参与 ${harvest} / ${FESTIVAL_GOAL} · 达成 +12 米`;
         } else {
             this.briefHead[2].string = '待反击脚印';
             this.brief[2].string = this.village.outdated
