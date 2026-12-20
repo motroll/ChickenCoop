@@ -27,7 +27,7 @@ async function run(){
     assert.deepEqual(s.album.found,['mend']);
     assert.equal(s.album.drops,0,'连签不吃活跃抽卡次数');
     assert.equal(s.album.unread,1);
-    assert.match(D.todayTask(d),/下一件事.*守住 5 波.*0\/5/);
+    assert.match(D.todayTask(d),/守住 5 波.*0\/5/);
     assert.ok(s.hatchAllEggs()>0);
     assert.equal(d.eggs,0,'入孵不等于出壳');
     s.updateEggs(999);

@@ -71,7 +71,7 @@ export function todayTask(d: Daily): string {
     if (!d.login) return `先领连签礼 · ${streakPrize(d.streak).note}`;
     if (d.got >= CONTRACTS.length) return '今日三件事已完成 · 明天再来';
     const c = CONTRACTS[d.got];
-    return `下一件事 · ${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
+    return `${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
 }
 
 export function tomorrowPrizeText(d: Daily): string {
