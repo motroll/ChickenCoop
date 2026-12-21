@@ -75,10 +75,14 @@ export class Hud {
 
         this.goldContainerNode = uiNode('GoldBox', this.root, 80, 48);
         this.goldContainerNode.setPosition(-527, 0);
+        farmIcon(this.goldContainerNode, 'coin', -28, 0);
         this.goldLabel = gameLabel(this.goldContainerNode, '', F.section, C.gold);
+        this.goldLabel.node.setPosition(18, 0);
         this.hpContainerNode = uiNode('HpBox', this.root, 144, 48);
         this.hpContainerNode.setPosition(-328, 8);
+        farmIcon(this.hpContainerNode, 'coop', -52, 0);
         this.hpLabel = gameLabel(this.hpContainerNode, '', F.body);
+        this.hpLabel.node.setPosition(18, 0);
         this.hpBar = uiNode('Durability', this.root, 144, 15).addComponent(Graphics);
         this.hpBar.node.setPosition(-328, -16);
 

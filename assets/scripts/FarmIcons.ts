@@ -6,7 +6,7 @@ import { hexColor } from './Utils';
 export const PART_ICONS = ['crown','claw','armor','boots'] as const;
 export const SKILL_ICONS = ['peck','shield','taunt','blood','shout','rally'] as const;
 export const MATERIAL_ICONS = ['feather','bone','plume'] as const;
-type Icon = typeof PART_ICONS[number] | typeof SKILL_ICONS[number] | typeof MATERIAL_ICONS[number] | 'coin' | 'egg';
+type Icon = typeof PART_ICONS[number] | typeof SKILL_ICONS[number] | typeof MATERIAL_ICONS[number] | 'coin' | 'egg' | 'coop';
 
 /** One 32px design box. No font glyphs or texture loads; redraw only on quality changes. */
 export function farmIcon(parent:Node,key:Icon,x:number,y:number){
@@ -63,6 +63,12 @@ export function farmIcon(parent:Node,key:Icon,x:number,y:number){
         case 'egg':
             g.fillColor=hexColor(ink);g.ellipse(0,-2,11,13);g.fill();
             g.fillColor=hexColor(c.sub);g.ellipse(0,-2,9,11);g.fill();disk(ivory,-2,4,6);disk('#cd9762',4,-6,2);break;
+        case 'coop':
+            // Compact chicken-coop badge for HUD durability; readable at phone scale.
+            shape(c.wood,-13,0,-13,11,13,11,13,0,0,-11);
+            shape(c.rim,-11,2,0,10,11,2,0,-6);
+            g.fillColor=hexColor(c.deep);g.roundRect(-4,-1,8,12,2);g.fill();
+            disk(gold,7,5,2);line(ivory,1.8,-8,-1,8,-1);break;
         case 'bone':
             for(const color of [ink,ivory]){
                 line(color,color===ink?9:5,-8,-8,8,8);
