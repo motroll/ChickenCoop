@@ -174,7 +174,7 @@ for (let i = 0; i < 300; i++) {
     const stats=trait=>C.statsOf({...base,trait},kitBonus);
     const profiles=[0,1,2].map(stats);
     ok(new Set(profiles.map(v=>C.might(v))).size===3,'三种性格必须有不同战力');
-    const foeStats={power:8,speed:8,stamina:14,spirit:6};
+    const foeStats={power:11,speed:10,stamina:15,spirit:8};
     const wins=trait=>{
         let total=0;
         for(let i=0;i<240;i++){
@@ -192,9 +192,29 @@ for (let i = 0; i < 300; i++) {
     const shown=[0,1,2].map(trait=>{
         const d=C.createDuel(C.fighter('鸡',stats(trait),trait),C.fighter('对手',foeStats),[]);
         d.foeTactic=0; C.exchange(d,()=>.01);
-        return d.lines.some(line=>line.kind==='trait' && line.text.includes(['速度 +4','耐力 +6','力量 +5'][trait]));
+        return d.lines.some(line=>line.kind==='trait' && line.text.includes(['速度 +4','耐力 +10','力量 +5'][trait]));
     });
     ok(shown.every(Boolean),'三种性格必须各有一次确定性战斗反馈');
+
+    // 10c. Personality balance: each trait should own a different tactic, without a universal winner.
+    const matrix=[0,1,2].map(tactic=>[0,1,2].map(trait=>{
+        let total=0;
+        for(let i=0;i<1000;i++){
+            let state=1000+i*37+trait*997+tactic*331;
+            const rnd=()=>((state=state*48271%2147483647)/2147483647);
+            const d=C.createDuel(C.fighter('鸡',stats(trait),trait),C.fighter('对手',foeStats),[]);
+            d.tactic=tactic; d.foeTactic=0;
+            let guard=0; while(!d.over&&guard++<100) C.exchange(d,rnd);
+            if(d.over===1) total++;
+        }
+        return total;
+    }));
+    const leaders=matrix.map(row=>row.indexOf(Math.max(...row)));
+    const averages=[0,1,2].map(trait=>matrix.reduce((sum,row)=>sum+row[trait],0)/3);
+    ok(new Set(leaders).size===3,'三种性格应分别在一种战术中占优：'+JSON.stringify(matrix));
+    ok(matrix.every(row=>row.every(v=>v>=250)),'性格不能在任何战术下沦为必败解：'+JSON.stringify(matrix));
+    ok(Math.max(...averages)-Math.min(...averages)<=80,'综合胜率不能出现唯一统治性格：'+averages.map(v=>v.toFixed(1)).join('/'));
+    console.log('Personality balance: '+JSON.stringify(matrix)+' averages='+averages.map(v=>(v/10).toFixed(1)+'%').join('/'));
 }
 // 11. 技能实际生效：固定随机数，比较有无技能的同一击
 const fixed = () => .5;

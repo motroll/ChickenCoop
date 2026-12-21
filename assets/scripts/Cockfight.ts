@@ -118,7 +118,7 @@ export function statsOf(c: Chicken, bonus?: [number, number, number, number]): C
     // Chicken personality is a real cockfight bias, so two otherwise identical hens do not perform the same.
     switch (c.trait) {
         case 0: speed += 4; break;   // 胆小：先手与闪避
-        case 1: stamina += 6; break; // 护雏：更能扛
+        case 1: stamina += 10; break; // 护雏：更能扛
         case 2: power += 5; break;   // 贪吃：啄击更重
     }
     switch (c.mutation) {
@@ -196,7 +196,7 @@ function strike(d: Duel, side: 0 | 1, rnd: () => number): void {
     const me = side ? d.b : d.a, foe = side ? d.a : d.b;
     if (d.over || me.hp <= 0 || foe.hp <= 0) return;
     if (!d.traitNotes[side] && me.trait !== undefined && me.trait >= 0 && me.trait <= 2) {
-        const cue = ['抢先闪身 · 速度 +4', '护住鸡群 · 耐力 +6', '贪吃蓄力 · 力量 +5'][me.trait];
+        const cue = ['抢先闪身 · 速度 +4', '护住鸡群 · 耐力 +10', '贪吃蓄力 · 力量 +5'][me.trait];
         d.lines.push({ side, text: `${me.name} ${cue}`, kind: 'trait' });
         d.traitNotes[side] = true;
     }

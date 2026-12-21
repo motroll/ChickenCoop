@@ -802,7 +802,7 @@ export class WorkshopView {
                 if (!c) return;
                 const adult = c.type === 'adult', talent = c.talent && TALENTS[c.talent];
                 this.art.show(bird,'yard/'+plumage(c));
-                const identity = ['胆小 · 速度 +4','护雏 · 耐力 +6','贪吃 · 力量 +5'][c.trait] || '普通性格';
+                const identity = ['胆小 · 速度 +4','护雏 · 耐力 +10','贪吃 · 力量 +5'][c.trait] || '普通性格';
                 info.string = `【${nickname(c)}】 ${identity}\n${THEMES[c.edition]?.bird || LINES[c.line]?.name || (c.mutation ? MUTANTS[c.mutation][0] : BREEDS[c.breed].name)} · ${adult ? '成年' : c.raising ? '饲养' : '幼雏'}`;
                 effect.string = !talent ? '孵出的新鸡自带天赋' : c.talent === 'phoenix' && s.phoenixUsed ? '本局重生已使用' : talent[1];
                 if (c.mutation) {

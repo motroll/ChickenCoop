@@ -199,7 +199,7 @@ func TestArenaPersonalityServerDerived(t *testing.T) {
 		entry.Trait = &trait
 		stats[i] = entry.stats()
 	}
-	if stats[0].speed != stats[1].speed+4 || stats[1].stamina != stats[0].stamina+6 || stats[2].power != stats[0].power+5 {
+	if stats[0].speed != stats[1].speed+4 || stats[1].stamina != stats[0].stamina+10 || stats[2].power != stats[0].power+5 {
 		t.Fatalf("personality bonuses are not isolated: shy=%+v guardian=%+v greedy=%+v", stats[0], stats[1], stats[2])
 	}
 	if got := base.stats(); got != (arenaStats{8, 8, 10, 8}) {

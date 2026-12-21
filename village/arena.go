@@ -153,7 +153,7 @@ func (e ArenaEntry) stats() arenaStats {
 		case 0:
 			a.speed += 4 // 胆小：先手与闪避
 		case 1:
-			a.stamina += 6 // 护雏：更能扛
+			a.stamina += 10 // 护雏：更能扛
 		case 2:
 			a.power += 5 // 贪吃：啄击更重
 		}
