@@ -6,6 +6,8 @@ import { VillageClient } from './VillageClient';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
 import { noteCock } from './Daily';
+import { nickname } from './FarmLife';
+import { TRAITS } from './Orchard';
 import { GuardArt } from './GuardArt';
 import { meter } from './MarketArt';
 import { tournament, myRank, Plot } from './Atlas';
@@ -345,7 +347,7 @@ export class CockfightView {
         this.payout.string=`${kitPayout(this.kit)}G`;
         const bird = this.current();
         const stats = bird ? statsOf(bird, kitBonus(this.kit)) : null;
-        this.mineName.string = bird && stats ? `我方 · 战力 ${might(stats)}` : '我方 · 没有成年鸡';
+        this.mineName.string = bird && stats ? `${nickname(bird)} · ${TRAITS[bird.trait ?? -1] || '普通性格'} · 战力 ${might(stats)}` : '我方 · 没有成年鸡';
         this.art.show(this.mineArt, bird ? 'yard/hen_' + bird.breed : 'yard/hen_common');
         this.outfit.wear(this.kit.slots.map((id,i)=>{
             const p=this.kit.parts.find(v=>v.id===id && v.slot===i);

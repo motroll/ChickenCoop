@@ -167,6 +167,28 @@ for (let i = 0; i < 300; i++) {
     ok(win > 120 && win < 280, '同战力胜率应接近五成，实际 ' + (win / 4).toFixed(1) + '%');
 }
 
+// 10b. Chicken individuality: the same kit and same opponent produce measurable trait differences.
+{
+    const base={id:901,type:'adult',breed:'common',age:0,raising:true,eggTimer:0,x:0,y:0,targetX:0,targetY:0,animTimer:0,peckTimer:0,facingLeft:false,love:0,history:{since:0,waves:0,bosses:0,best:0,eggs:0,chicks:0,saves:0}};
+    const kitBonus=[2,0,0,0];
+    const stats=trait=>C.statsOf({...base,trait},kitBonus);
+    const profiles=[0,1,2].map(stats);
+    ok(new Set(profiles.map(v=>C.might(v))).size===3,'三种性格必须有不同战力');
+    const foeStats={power:8,speed:8,stamina:14,spirit:6};
+    const wins=trait=>{
+        let total=0;
+        for(let i=0;i<240;i++){
+            let state=1000+i*37+trait*997;
+            const rnd=()=>((state=state*48271%2147483647)/2147483647);
+            const d=C.createDuel(C.fighter('鸡',stats(trait)),C.fighter('对手',foeStats),[]);d.foeTactic=0;
+            let guard=0;while(!d.over&&guard++<100)C.exchange(d,rnd);
+            if(d.over===1)total++;
+        }
+        return total;
+    };
+    const results=[0,1,2].map(wins);
+    ok(Math.max(...results)-Math.min(...results)>=8,'同装备不同性格应产生可测胜率差：'+results.join('/'));
+}
 // 11. 技能实际生效：固定随机数，比较有无技能的同一击
 const fixed = () => .5;
 function firstHit(skills) {

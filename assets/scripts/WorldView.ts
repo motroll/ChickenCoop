@@ -40,6 +40,7 @@ import { CONFIG } from './Config';
 import { Sim, CRYSTAL_BURST } from './Sim';
 import {
     drawChicken,
+    drawChickenTrait,
     drawCoop,
     drawCoopHealth,
     drawEagle,
@@ -760,8 +761,11 @@ export class WorldView {
             const intent=sim.intents.get(c.id),walk=intent==='shelter' || intent==='follow';
             const hop=walk && Math.hypot(c.x-c.targetX,c.y-c.targetY)>6 ? Math.abs(Math.sin(c.animTimer*5+c.id))*(intent==='shelter'?6:3) : 0;
             const shrink=intent==='shelter' ? clamp(Math.hypot(x-DOOR.x,y-DOOR.y)/24,.32,1) : 1;
-            if (!this.animal(c.id, this.flockLayer, frame, x, y + (adult ? 6 : 4) + bob+hop, adult ? 49 : 37*shrink, left)) {
-                drawChicken(g, c.x, c.y, adult ? 1.0 : .7, adult, isPecking, c.facingLeft, c.breed);
+            const sprite = this.animal(c.id, this.flockLayer, frame, x, y + (adult ? 6 : 4) + bob+hop, adult ? 49 : 37*shrink, left);
+            if (!sprite) {
+                drawChicken(g, c.x, c.y, adult ? 1.0 : .7, adult, isPecking, c.facingLeft, c.breed, c.trait ?? -1);
+            } else {
+                drawChickenTrait(g,x,y+(adult?6:4)+bob+hop,adult?1:.7,adult,left,c.trait ?? -1);
             }
 
             if (starHen(c)) {

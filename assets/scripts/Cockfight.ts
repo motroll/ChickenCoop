@@ -115,6 +115,12 @@ export function statsOf(c: Chicken, bonus?: [number, number, number, number]): C
         case 'phoenix': stamina += 5; spirit += 2; break;
         default: break;
     }
+    // Chicken personality is a real cockfight bias, so two otherwise identical hens do not perform the same.
+    switch (c.trait) {
+        case 0: speed += 4; break;   // 胆小：先手与闪避
+        case 1: stamina += 6; break; // 护雏：更能扛
+        case 2: power += 5; break;   // 贪吃：啄击更重
+    }
     switch (c.mutation) {
         case 'fighter': power += 8; break;
         case 'thunder': power += 4; speed += 3; break;

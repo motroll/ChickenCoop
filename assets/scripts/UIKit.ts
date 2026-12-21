@@ -230,6 +230,18 @@ export function uiButton(
 /*                              角色与实体矢量绘制                           */
 /* ========================================================================= */
 
+/** Small personality marker shared by sprite-backed and vector-backed chicken renderers. */
+export function drawChickenTrait(g: Graphics, x: number, y: number, scale: number, isAdult: boolean, facingLeft: boolean, trait = -1): void {
+    if (trait < 0 || trait > 2) return;
+    const dir = facingLeft ? -1 : 1;
+    const mx = x - 4 * dir * scale, my = y + (isAdult ? 10 : 7) * scale;
+    const color = ['#f0b429', '#4ca86a', '#315477'][trait];
+    g.fillColor = hexColor(color);
+    if (trait === 0) { g.ellipse(mx, my, 6 * scale, 2.4 * scale); g.fill(); }
+    else if (trait === 1) { g.moveTo(mx, my - 5 * scale); g.lineTo(mx + 5 * scale, my - 1 * scale); g.lineTo(mx + 3 * scale, my + 5 * scale); g.lineTo(mx, my + 7 * scale); g.lineTo(mx - 3 * scale, my + 5 * scale); g.lineTo(mx - 5 * scale, my - 1 * scale); g.close(); g.fill(); }
+    else { g.circle(mx, my, 3.5 * scale); g.fill(); g.fillColor = hexColor('#d9efff'); g.circle(mx + 1.5 * scale, my + 1 * scale, .9 * scale); g.fill(); }
+    g.strokeColor = rgba('#fffdf5', .85); g.lineWidth = Math.max(.8, scale); g.circle(mx, my + (trait === 1 ? 1 : 0) * scale, 4 * scale); g.stroke();
+}
 /** 绘制母鸡 / 小鸡 */
 export function drawChicken(
     g: Graphics,
@@ -239,7 +251,8 @@ export function drawChicken(
     isAdult: boolean,
     isPecking: boolean,
     facingLeft: boolean,
-    breed: Breed = 'common'
+    breed: Breed = 'common',
+    trait = -1
 ): void {
     const dir = facingLeft ? -1 : 1;
 
@@ -310,6 +323,7 @@ export function drawChicken(
         g.fillColor = hexColor('#111827');
         g.circle(headX + 3 * dir * scale, headY + 2 * scale, 1.8 * scale);
         g.fill();
+        drawChickenTrait(g,x,y,scale,true,facingLeft,trait);
     } else {
         // --- 黄色小鸡 ---
         g.fillColor = rgba('#000000', 0.22);
@@ -349,6 +363,7 @@ export function drawChicken(
         g.fillColor = hexColor('#1f2937');
         g.circle(headX + 2 * dir * scale, headY + 1.5 * scale, 1.5 * scale);
         g.fill();
+        drawChickenTrait(g,x,y,scale,false,facingLeft,trait);
     }
 }
 
