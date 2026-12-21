@@ -28,7 +28,7 @@ const { Sim } = load('./Sim');
 const DAY = 86400000;
 const dayKey = t => Math.floor((t + 8 * 3600000) / DAY);
 // 找一个开锣日：dayKey % 3 === 2（东八区）。
-let OPEN = Date.UTC(2026, 11, 19, 4);
+let OPEN = Date.now();
 while (dayKey(OPEN) % 3 !== 2) OPEN += DAY;
 const CLOSED = OPEN - DAY;
 const NEXT = OPEN + 3 * DAY;
