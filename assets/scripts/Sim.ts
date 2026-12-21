@@ -361,13 +361,23 @@ export class Sim {
         const watch=(kit==='watch' || kit==='rally') && t.x!==undefined && t.y!==undefined &&
             distSq({x:t.x,y:t.y},CONFIG.COOP_POS)<=190*190 ? .06 : 0;
         const boost = this.perks.lastStand && this.coopHp <= this.coopMaxHp * .35 ? .4 : 0;
-        return t.fireRate / (1 + watch + boost + (this.journey.haste > 0 ? .6 : 0) + gearPercent(this.watch, t.gear?.[2]) / 100);
+        return t.fireRate / (1 + watch + boost + (this.journey.haste > 0 ? .6 : 0)
+            + this.nurtureSpeedBonus / 100 + gearPercent(this.watch, t.gear?.[2]) / 100);
     }
     /** The inherited nursery route makes grown chickens part of the battle build. */
-    public get nurtureBonus() {
+    private get nurtureAdultBonus() {
         if (this.farm.path !== 2) return 0;
         const perAdult = Math.max(2, Math.floor(this.farm.benefit / 4));
         return Math.min(12, this.chickens.filter(c => c.type === 'adult').length * perAdult);
+    }
+    /** Visible nursery focus: damage is the legacy default, tempo trades damage for attack speed. */
+    public get nurtureBonus() { return this.farm.nurtureFocus === 'damage' ? this.nurtureAdultBonus : 0; }
+    public get nurtureSpeedBonus() { return this.farm.path === 2 && this.farm.nurtureFocus === 'tempo' ? this.nurtureAdultBonus : 0; }
+    public setNurtureFocus(focus: 'damage' | 'tempo'): boolean {
+        if (this.farm.path !== 2 || (focus !== 'damage' && focus !== 'tempo')) return false;
+        if (this.farm.nurtureFocus === focus) return true;
+        this.farm.nurtureFocus = focus;
+        return true;
     }
     public get flockBonus() {
         const flock = this.perks.flock ? this.chickens.filter(c => c.type === 'adult').length * 2 : 0;
@@ -643,6 +653,7 @@ export class Sim {
         }
         const profile = new Farm();
         for (const key of Object.keys(profile)) profile[key] = data.farm[key];
+        if (profile.nurtureFocus !== 'damage' && profile.nurtureFocus !== 'tempo') profile.nurtureFocus = 'damage';
         this.farm = profile;
         this.impacts = [];
         for (const tower of this.towers) {

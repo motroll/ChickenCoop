@@ -64,6 +64,15 @@ assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
     assert.ok(heavy.nurtureBonus > light.nurtureBonus);
     assert.ok(heavy.damageFor(heavy.towers[0]) > light.damageFor(light.towers[0]));
     assert.equal(new Sim().nurtureBonus, 0);
+    assert.equal(heavy.farm.nurtureFocus, 'damage');
+    const damage = heavy.damageFor(heavy.towers[0]);
+    assert.ok(heavy.setNurtureFocus('tempo'));
+    assert.equal(heavy.nurtureBonus, 0);
+    assert.ok(heavy.nurtureSpeedBonus > 0);
+    assert.ok(heavy.intervalFor(heavy.towers[0]) < light.intervalFor(light.towers[0]));
+    assert.ok(heavy.damageFor(heavy.towers[0]) < damage);
+    const restored = new Sim(); restored.restore(heavy.snapshot());
+    assert.equal(restored.farm.nurtureFocus, 'tempo');
 }
 {
     const s=new Sim(),a=s.journey;

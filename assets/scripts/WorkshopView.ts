@@ -177,6 +177,7 @@ export class WorkshopView {
     private icons: Sprite[] = [];
     private flock: { bird: Sprite; info: Label; effect: Label; lock: UIButton; keep: UIButton }[] = [];
     private builds: { title: Label; status: Label }[] = [];
+    private nurtureFocusButtons: UIButton[] = [];
     private summary: Label;
     private page = 0;
     private pages = 1;
@@ -451,6 +452,14 @@ export class WorkshopView {
             text(styles, PERKS[STYLES[i]].detail.replace('\n', '，'), -19, y, 14, '#fff2cb');
             this.builds.push({title, status});
         }
+        (['护卫伤害','护卫攻速'] as const).forEach((focus, i) => {
+            const btn = button(styles, 'NurtureFocus_' + focus, focus, i ? 104 : -104, -124, 188, 38, () => {
+                if (this.s.setNurtureFocus(i ? 'tempo' : 'damage')) {
+                    this.commit(); Sfx.playBuild(); reveal(styles, .96);
+                }
+            }, i ? blue : amber);
+            this.nurtureFocusButtons.push(btn);
+        });
         this.summary = text(styles, '', -100, -222, 14, '#602f1a');
         this.prev = button(panel, 'BookPrev', '上一页', -200, -110, 112, 38, () => this.turn(-1), blue);
         this.next = button(panel, 'BookNext', '下一页', 200, -110, 112, 38, () => this.turn(1), blue);
@@ -829,7 +838,16 @@ export class WorkshopView {
                 status.color = hexColor(active ? '#9bffc3' : '#c2d1c9');
             });
             const base = PERK_KEYS.filter(k => !STYLES.includes(k) && s.perks[k]).map(k => `${PERKS[k].name} ×${s.perks[k]}`);
-            const nurture = s.farm.path === 2 ? `育雏传承 · 成年鸡护卫伤害 +${s.nurtureBonus}%` : '';
+            const nursery = s.farm.path === 2;
+            const focus = s.farm.nurtureFocus === 'tempo' ? '护卫攻速' : '护卫伤害';
+            this.nurtureFocusButtons.forEach((btn, i) => {
+                btn.node.active = nursery;
+                btn.updateBg((i === 0) === (focus === '护卫伤害') ? amber : blue);
+                btn.updateText(`${(i === 0 ? focus === '护卫伤害' : focus === '护卫攻速') ? '已选 · ' : ''}${i ? '护卫攻速' : '护卫伤害'}`);
+            });
+            const nurture = nursery
+                ? `育雏构筑 · ${focus} +${focus === '护卫攻速' ? s.nurtureSpeedBonus : s.nurtureBonus}% · 成年鸡 ${s.chickens.filter(c => c.type === 'adult').length} 只`
+                : '';
             this.note.string = [nurture, '每守住 3 波选一次 · 流派可以搭配，常规强化可以叠加 · 重建后重新选择'].filter(Boolean).join('  ·  ');
             this.summary.string = base.length ? base.slice(0, 3).join('    ') + '\n' + base.slice(3).join('    ') : '本局还没有常规强化';
         } else {

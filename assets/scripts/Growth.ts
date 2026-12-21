@@ -75,6 +75,8 @@ export class Farm {
     legacyXP = 0;
     generation = 0;
     path = 0;
+    /** Nursery build focus. Old saves default to the original damage route. */
+    nurtureFocus: 'damage' | 'tempo' = 'damage';
     get reputation() { return this.legacyXP-this.generation*LEGACY_COST; }
     boost(path:number,generation=this.generation) {
         if (!path || !generation) return 0;
