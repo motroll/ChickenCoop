@@ -4,6 +4,7 @@ import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { ArenaPick, ArenaReport, ArenaRow, arenaBlock, preparePick } from './Arena';
 import { TALENTS } from './Workshop';
 import { MUTANTS } from './Adventure';
+import { TRAITS } from './Orchard';
 import { nameAt } from './FarmLife';
 import { TACTICS } from './Cockfight';
 import { SKILLS } from './CockKit';
@@ -229,7 +230,8 @@ export class ArenaView {
             const grades=inv.parts.map((p,i)=>pick.parts[i]===p.id?p.grade:0);
             this.outfit.wear(grades,e.breed,e.mutation);
             this.preview.wear(grades,e.breed,e.mutation);
-            const name=`${nameAt(e.callSign)} · ${BREEDS[e.breed].name}`,traits=TALENTS[e.talent][0]+(e.mutation?' · '+MUTANTS[e.mutation][0]:'');
+            const personality=TRAITS[e.trait ?? -1] || '普通性格';
+            const name=`${nameAt(e.callSign)} · ${personality} · ${BREEDS[e.breed].name}`,traits=TALENTS[e.talent][0]+(e.mutation?' · '+MUTANTS[e.mutation][0]:'');
             this.gear.string=`${name}\n训练 ${inv.training} · 装备 ${pick.parts.filter(Boolean).length}/4\n`+
                 (pick.skills.map(i=>SKILLS[i].name).join(' · ')||'未带技能');
             if(this.editor.active){

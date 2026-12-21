@@ -170,3 +170,45 @@ func TestArenaStatsAndDefence(t *testing.T) {
 		t.Fatal("stalemate failed to terminate")
 	}
 }
+
+func TestArenaPersonalityServerDerived(t *testing.T) {
+	inv := inventory("1001", 40)
+	if len(inv.Birds) < 3 {
+		t.Fatal("max training must expose enough birds to compare personalities")
+	}
+	seen := map[int]bool{}
+	for _, bird := range inv.Birds {
+		if bird.Trait < 0 || bird.Trait > 2 {
+			t.Fatalf("server emitted invalid personality %d", bird.Trait)
+		}
+		seen[bird.Trait] = true
+	}
+	if len(seen) != 3 {
+		t.Fatalf("server catalogue should expose all three personalities, got %v", seen)
+	}
+	pick := &ArenaPick{Bird: inv.Birds[0].ID, Parts: []string{"", "", "", ""}, Skills: []int{0}}
+	e, ok := inv.resolve(pick, 1)
+	if !ok || e.Trait == nil || *e.Trait != inv.Birds[0].Trait {
+		t.Fatal("resolved arena entry did not carry the server personality")
+	}
+	base := ArenaEntry{Breed: "common", Gear: []int{0, 0, 0, 0}}
+	stats := make([]arenaStats, 3)
+	for i := range stats {
+		trait := i
+		entry := base
+		entry.Trait = &trait
+		stats[i] = entry.stats()
+	}
+	if stats[0].speed != stats[1].speed+4 || stats[1].stamina != stats[0].stamina+6 || stats[2].power != stats[0].power+5 {
+		t.Fatalf("personality bonuses are not isolated: shy=%+v guardian=%+v greedy=%+v", stats[0], stats[1], stats[2])
+	}
+	if got := base.stats(); got != (arenaStats{8, 8, 10, 8}) {
+		t.Fatalf("legacy entry without personality changed stats: %+v", got)
+	}
+	bad := e
+	invalid := 3
+	bad.Trait = &invalid
+	if bad.valid() {
+		t.Fatal("invalid client-side personality must not validate")
+	}
+}

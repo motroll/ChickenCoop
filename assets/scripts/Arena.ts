@@ -3,7 +3,7 @@ import type { Breed } from './Growth';
 
 export type ArenaAction='arenaPost'|'arenaFight'|'arenaReturn';
 export interface ArenaEntry {
-    callSign:number; breed:Breed; talent?:Chicken['talent']; mutation?:Chicken['mutation'];
+    callSign:number; breed:Breed; talent?:Chicken['talent']; mutation?:Chicken['mutation']; trait?:0|1|2;
     love:number; waves:number; bosses:number; gear:number[]; skills:number[]; tactic:number;
 }
 export interface ArenaBird extends Omit<ArenaEntry,'gear'|'skills'|'tactic'> {id:string;}
@@ -52,7 +52,8 @@ export function validOrder(action:string,o?:ArenaOrder){
         &&bounded(e.bosses,10)&&bounded(e.tactic,2)&&Array.isArray(e.gear)&&e.gear.length===4&&e.gear.every(n=>bounded(n,3))
         &&Array.isArray(e.skills)&&e.skills.length<=2&&new Set(e.skills).size===e.skills.length&&e.skills.every(n=>bounded(n,3))
         &&(!e.talent||['brave','prolific','mother','fortune','phoenix','lucky'].includes(e.talent))
-        &&(!e.mutation||['king','fighter','fortune','phoenix','thunder','frost'].includes(e.mutation));
+        &&(!e.mutation||['king','fighter','fortune','phoenix','thunder','frost'].includes(e.mutation))
+        &&(e.trait===undefined||bounded(e.trait,2));
 }
 export function arenaBlock(board:ArenaBoard,id:string,revenge:boolean){
     const a=board.self;

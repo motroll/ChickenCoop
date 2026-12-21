@@ -146,7 +146,7 @@ func TestArenaLedgerProgressAndMigration(t *testing.T) {
 		pick.Parts[i] = g.ID
 	}
 	e, ok := inv.resolve(pick, 2)
-	if !ok || e.Mutation != "king" || e.Talent != "phoenix" || !reflect.DeepEqual(e.Gear, []int{3, 3, 3, 3}) || e.Love != 100 || e.Waves != 125 || e.Bosses != 10 {
+	if !ok || e.Trait == nil || *e.Trait < 0 || *e.Trait > 2 || e.Mutation != "king" || e.Talent != "phoenix" || !reflect.DeepEqual(e.Gear, []int{3, 3, 3, 3}) || e.Love != 100 || e.Waves != 125 || e.Bosses != 10 {
 		t.Fatal("legitimate max loadout unavailable")
 	}
 	p.Arena = &ArenaState{Entry: e, Training: 40, Pick: pick, Revision: 1, Season: 1}

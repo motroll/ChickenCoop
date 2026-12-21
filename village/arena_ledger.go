@@ -38,6 +38,7 @@ type ArenaBird struct {
 	Love     int    `json:"love"`
 	Waves    int    `json:"waves"`
 	Bosses   int    `json:"bosses"`
+	Trait    int    `json:"trait"`
 }
 type ArenaPart struct {
 	ID    string `json:"id"`
@@ -66,8 +67,12 @@ func inventory(owner string, training int) ArenaInventory {
 			break
 		}
 		id := fmt.Sprintf("%s/b%d", owner, i)
-		inv.Birds = append(inv.Birds, ArenaBird{id, (int(seed[0]) + i*29) % 256, b.breed, b.talent, b.mutation,
-			min(training*5, 100), min(training*4, 125), min(training/3, 10)})
+		trait := (int(seed[1]) + i) % 3
+		inv.Birds = append(inv.Birds, ArenaBird{
+			ID: id, CallSign: (int(seed[0]) + i*29) % 256,
+			Breed: b.breed, Talent: b.talent, Mutation: b.mutation, Trait: trait,
+			Love: min(training*5, 100), Waves: min(training*4, 125), Bosses: min(training/3, 10),
+		})
 	}
 	for slot := range inv.Parts {
 		grade := 1
@@ -105,9 +110,10 @@ func (inv ArenaInventory) resolve(pick *ArenaPick, tactic int) (ArenaEntry, bool
 		return ArenaEntry{}, false
 	}
 	bird := inv.Birds[idx]
+	trait := bird.Trait
 	e := ArenaEntry{
 		CallSign: bird.CallSign, Breed: bird.Breed, Talent: bird.Talent, Mutation: bird.Mutation,
-		Love: bird.Love, Waves: bird.Waves, Bosses: bird.Bosses, Tactic: tactic,
+		Love: bird.Love, Waves: bird.Waves, Bosses: bird.Bosses, Tactic: tactic, Trait: &trait,
 		Gear: make([]int, 4), Skills: slices.Clone(pick.Skills),
 	}
 	for slot, id := range pick.Parts {

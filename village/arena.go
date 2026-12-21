@@ -21,6 +21,7 @@ type ArenaEntry struct {
 	Gear     []int  `json:"gear"` // crown, claw, armour, boots: 0 empty, 1..3 grades
 	Skills   []int  `json:"skills"`
 	Tactic   int    `json:"tactic"`
+	Trait    *int   `json:"trait,omitempty"`
 }
 
 type ArenaOrder struct {
@@ -91,6 +92,9 @@ func (e ArenaEntry) valid() bool {
 	if !slices.Contains([]string{"", "prolific", "fortune", "brave", "mother", "lucky", "phoenix"}, e.Talent) || !slices.Contains([]string{"", "fortune", "thunder", "frost", "fighter", "phoenix", "king"}, e.Mutation) {
 		return false
 	}
+	if e.Trait != nil && (*e.Trait < 0 || *e.Trait > 2) {
+		return false
+	}
 	for _, g := range e.Gear {
 		if g < 0 || g > 3 {
 			return false
@@ -141,6 +145,18 @@ func (e ArenaEntry) stats() arenaStats {
 		a.stamina += 8
 	case "fortune":
 		a.spirit += 4
+	}
+	// Personality is server-derived from the authenticated arena catalogue.
+	// A nil value keeps legacy frozen entries at their original stats.
+	if e.Trait != nil {
+		switch *e.Trait {
+		case 0:
+			a.speed += 4 // 胆小：先手与闪避
+		case 1:
+			a.stamina += 6 // 护雏：更能扛
+		case 2:
+			a.power += 5 // 贪吃：啄击更重
+		}
 	}
 	bonus := func(slot, value int) int { return (value*[4]int{0, 10, 17, 28}[e.Gear[slot]] + 5) / 10 }
 	a.power += bonus(0, 1) + bonus(1, 4)
