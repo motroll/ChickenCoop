@@ -69,3 +69,12 @@
 - 补后：**8.0/10**。三步偷鸡闭环的实际发生率不变，但“被偷 → 看见谁 → 反击”的玩家路径从两步翻页收敛为一次点击进入可用动作页。
 
 九块木板目前均已达到 **8.0/10 或以上**；下一步只需跑最终全量门禁并整理总表。
+
+## 表现与 UI 复评
+
+- 补前：**7.4/10**。`verify-mobile-layout.cjs` 只验证整体缩放；战报 `ReportView.ts` 的标题和收据固定字号/高度，加入“经营路线”双行收据后容易在手机缩放下挤压或截断。
+- 改动：`assets/scripts/ReportView.ts:10-19,116-121` 增加纯确定性 `reportLayout`：长标题使用区块标题 28px，双行或长收据使用 18px、27px 行高和 54px 内容高度；短文本保持 36px/20px 原档位。主题 token、木框和材质均未改。
+- 实跑：`node tools/test-report.cjs <typescript>` → `Watch reports, save migration, eagle lures, opening eggs, fallback placement and elite waves passed.`；新增断言覆盖短收据与“宝箱 + 经营路线”双行收据的字号、行高、高度；`node tools/verify-mobile-layout.cjs` → portrait `scale:0.428489`、landscape `scale:0.966666`，整体仍在设计边界内。
+- 补后：**8.0/10**。战报在手机缩放下能同时看见长标题、经营路线和按钮，信息层级会随内容长度调整而不是互相覆盖。
+
+当前剩余最低木板：**留存与每日 7.6/10**；下一轮在不改签到四个受保护文件的前提下，只补现有入口的“今天先做”可见反馈。

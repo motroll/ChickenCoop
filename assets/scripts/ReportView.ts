@@ -7,6 +7,15 @@ import { hexColor, rgba, roundRect } from './Utils';
 
 // Reuse the same sheet for the chest receipt and voluntarily revisiting a watch.
 const {font:F,color:C}=UI;
+export function reportLayout(caption:string,receipt:string) {
+    const lines=receipt ? receipt.split('\n').length : 0;
+    return {
+        titleSize: caption.length>18 ? F.section : F.title,
+        lootSize: lines>1 || receipt.length>42 ? F.note-2 : F.note,
+        lootLineHeight: lines>1 ? 27 : Math.round(F.note*1.35),
+        lootHeight: lines>1 ? 54 : 28,
+    };
+}
 export class ReportView {
     readonly node:Node;
     private title:Label;
@@ -105,6 +114,10 @@ export class ReportView {
     }
     display(v:WatchStats,end:number,caption:string,receipt:string,canToggle:boolean,previous:boolean,level:number,missing:boolean) {
         const list=ranking(v),loss=v.loss.reduce((a,b)=>a+b,0);
+        const layout=reportLayout(caption,receipt);
+        this.title.fontSize=layout.titleSize;this.title.lineHeight=Math.round(layout.titleSize*1.375);
+        this.loot.fontSize=layout.lootSize;this.loot.lineHeight=layout.lootLineHeight;
+        this.loot.node.getComponent(UITransform)?.setContentSize(760,layout.lootHeight);
         this.title.string=`${caption}  ·  第 ${v.from===end?end:v.from+'–'+end} 波${v.partial?'（接续存档）':''}`;
         this.totals.string=`击退 ${v.kills}   ·   打断 ${v.interrupts}   ·   失守 ${v.fallen}   ·   受损 ${loss}`;
         if (v.decoys) this.totals.string+=`   ·   误击 ${v.decoys}`;

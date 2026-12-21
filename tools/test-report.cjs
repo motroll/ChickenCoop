@@ -2,6 +2,13 @@
 const {Sim,load,assert,enemy,reload,storage,FarmSave}=require('./test-workshop.cjs');
 const {bossAction,cast,WINDUP}=load('./Adventure');
 const {ranking,advice,runInsight,watchStats}=load('./BattleReport');
+const {reportLayout}=load('./ReportView');
+{
+    const short=reportLayout('本段战况','宝箱 ×1');
+    assert.equal(short.titleSize,36);assert.equal(short.lootSize,20);assert.equal(short.lootHeight,28);
+    const long=reportLayout('守夜挑战 · 这一局靠密集火力守住鸡舍','宝箱 ×2 · +120G\n经营路线 · 育雏传承 · 伤害 +12% · 成年鸡 8 只');
+    assert.equal(long.titleSize,28);assert.equal(long.lootSize,18);assert.equal(long.lootLineHeight,27);assert.equal(long.lootHeight,54);
+}
 const {openingSpot,openingMove,airCover}=load('./Rookie');
 function read(run){
     storage.set('chicken_coop_v1_report',JSON.stringify({version:1,run}));
