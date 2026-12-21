@@ -60,12 +60,19 @@ for(const [k,breed] of ['gold','rainbow','diamond'].entries()) {
 {
     const s=new Sim(),[hen,eater,timid,young]=s.chickens;
     [hen,eater,timid,young].forEach((c,i)=>Object.assign(c,{x:[-90,-101,-120,-100][i],y:[-10,-66,-10,-5][i],trait:[1,2,0,1][i]}));
+    const runner=s.addChicken('adult');assert.ok(runner);Object.assign(runner,{x:-95,y:-20,trait:0});
     s.startRaisingAllChicks();s.buyGrowthFeed();const before=eater.eggTimer;
     s.waveState='fighting';enemy(s,'weasel',-60);s.updateChickens(.01);
     assert.ok(timid.x< -120);assert.ok(hen.targetX>young.x && hen.targetX< -60);
     assert.equal(s.book.grain,0);assert.ok(eater.eggTimer-before>6);
     assert.ok(s.floatingTexts.some(f=>f.text.includes('胆小报信')));
     assert.ok(s.floatingTexts.some(f=>f.text.includes('贪吃捡到谷粒')));
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('胆小 · 躲避')));
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('护雏 · 守在小鸡身边')));
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('贪吃 · 追谷粒')));
+    const intentCueCount=s.floatingTexts.filter(f=>/胆小 · 躲避|护雏 · 守在小鸡身边|贪吃 · 追谷粒/.test(f.text)).length;
+    s.updateChickens(.01);
+    assert.equal(s.floatingTexts.filter(f=>/胆小 · 躲避|护雏 · 守在小鸡身边|贪吃 · 追谷粒/.test(f.text)).length,intentCueCount);
     s.damageCoop(20);assert.equal(s.coopHp,592);assert.ok(s.book.hurt);
     assert.ok(s.floatingTexts.some(f=>f.text.includes('护雏挡下')));s.damageCoop(20);assert.equal(s.coopHp,572);
     const copy=reload(s);assert.equal(copy.book.shield,false);

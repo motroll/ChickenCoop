@@ -297,6 +297,10 @@ export class WorldView {
         }
     }
 
+    private bookGrainVisible(sim: Sim): boolean {
+        return sim.book.grain > 0;
+    }
+
     private animal(id: number, layer: Node, frame: string, x: number, y: number, size: number, left: boolean): boolean {
         this.present.add(id);
         let sprite = this.animals.get(id);
@@ -752,9 +756,33 @@ export class WorldView {
             const adult = c.type === 'adult';
             const isPecking = c.peckTimer > 0 && Math.sin(c.animTimer * 4) > .1;
             const frame = plumage(c,isPecking);
-            if (sim.intents.get(c.id)==='guard' && sim.book.shield) {
+            const intent=sim.intents.get(c.id);
+            const intentPulse=.5+.5*Math.sin(this.clock*6+c.id);
+            if (intent==='guard' && sim.book.shield) {
                 g.strokeColor=rgba('#a0ffde',.83); g.lineWidth=2;
                 g.ellipse(c.x,c.y-10,21,6);g.stroke();
+                // A soft second ring makes the active protector readable at a glance.
+                g.strokeColor=rgba('#d8fff2',.18+.18*intentPulse); g.lineWidth=1.5;
+                g.ellipse(c.x,c.y-10,27+intentPulse*3,9+intentPulse*2);g.stroke();
+            } else if (intent==='flee') {
+                // Short tail lines show which way a timid chicken is escaping.
+                const dir=c.targetX<c.x?-1:1;
+                g.strokeColor=rgba('#f0b429',.35+.25*intentPulse); g.lineWidth=1.5;
+                for (let i=0;i<3;i++) {
+                    const yy=c.y-12+i*7;
+                    g.moveTo(c.x-dir*(15+i*5),yy);
+                    g.lineTo(c.x-dir*(6+i*5),yy+(i-1)*2);
+                    g.stroke();
+                }
+            } else if (intent==='eat' && this.bookGrainVisible(sim)) {
+                // Moving gold crumbs connect the hungry chicken to the grain pile.
+                const gx=-101,gy=-66,dx=gx-c.x,dy=gy-c.y;
+                g.fillColor=rgba('#ffdc72',.55+.25*intentPulse);
+                for (let i=1;i<=3;i++) {
+                    const t=(i*.23+this.clock*.45)%1;
+                    g.circle(c.x+dx*t,c.y+dy*t+Math.sin(this.clock*5+i)*3,2.2-i*.3);
+                    g.fill();
+                }
             }
             const bob = c.peckTimer > 0 ? 0 : Math.round(Math.abs(Math.sin(c.animTimer * 3)) * 2);
             const motion=sim.motions.get(c.id);
@@ -762,7 +790,7 @@ export class WorldView {
             const x=c.x+(move?.dx || 0), y=c.y+(move?.dy || 0);
             const left=motion?.key==='charge' ? (motion.tx<c.x)!==(motion.age>=motion.duration*.44)
                 : motion?.key==='fighter' ? motion.tx<c.x : c.facingLeft;
-            const intent=sim.intents.get(c.id),walk=intent==='shelter' || intent==='follow';
+            const walk=intent==='shelter' || intent==='follow';
             const hop=walk && Math.hypot(c.x-c.targetX,c.y-c.targetY)>6 ? Math.abs(Math.sin(c.animTimer*5+c.id))*(intent==='shelter'?6:3) : 0;
             const shrink=intent==='shelter' ? clamp(Math.hypot(x-DOOR.x,y-DOOR.y)/24,.32,1) : 1;
             const sprite = this.animal(c.id, this.flockLayer, frame, x, y + (adult ? 6 : 4) + bob+hop, adult ? 49 : 37*shrink, left);

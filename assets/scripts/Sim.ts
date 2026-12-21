@@ -169,6 +169,8 @@ export class Sim {
         this.nearDeathGuard=false;
         this.nearDeathRecoveryTimer=0;
         this.lunges=new WeakMap();
+        this.traitCueAt.clear();
+        this.traitIntentSeen.clear();
         this.guardHits=new WeakMap();
     }
     private impact(kind: Impact['kind'], target: Enemy, radius: number) {
@@ -201,6 +203,9 @@ export class Sim {
     public motions = new Map<number,Motion>();
     // Personality cues are presentation-only and never enter the save file.
     private traitCueAt = new Map<number, number>();
+    // Last visible intent per chicken. Runtime-only so a behavior change gets
+    // one readable cue instead of a new float every instinct refresh.
+    private traitIntentSeen = new Map<number, Intent | undefined>();
     public traitCue(c: Chicken, text: string, color: string): void {
         const last = this.traitCueAt.get(c.id) ?? -Infinity;
         if (this.sceneTime - last < 1.25) return;
@@ -667,6 +672,7 @@ export class Sim {
         this.relicNotice=null;
         this.reveal=null; this.revealQueue=[]; this.highlights=[]; this.combo=this.comboTime=0;
         this.intents.clear(); this.instinctClock=0;
+        this.traitIntentSeen.clear();
         this.sunrise.life=0;
         const fields = this.snapshot();
         for (const key of Object.keys(fields)) {
@@ -1632,6 +1638,17 @@ export class Sim {
         const growTime = CONFIG.GROW_BASE_TIME;
         if ((this.instinctClock-=dt)<=0) {
             this.instinctClock=.2; this.intents.clear(); instincts(this,this.intents);
+            for (const c of this.chickens) {
+                const intent=this.intents.get(c.id);
+                const previous=this.traitIntentSeen.get(c.id);
+                if (intent!==previous && c.type==='adult') {
+                    const cue = intent==='flee' ? ['胆小 · 躲避','#f0b429']
+                        : intent==='guard' ? ['护雏 · 守在小鸡身边','#a0ffde']
+                        : intent==='eat' ? ['贪吃 · 追谷粒','#ffdc72'] : null;
+                    if (cue) this.traitCue(c,cue[0],cue[1]);
+                }
+                this.traitIntentSeen.set(c.id,intent);
+            }
         }
         const growthSpeed = this.chickRate, production = this.production;
         const king=this.chickens.find(c=>c.type==='adult' && c.mutation==='king');
