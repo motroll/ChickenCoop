@@ -96,3 +96,19 @@
 - 补后：**8.0/10**。连击从只有耳朵能听见的音效变成战场上可读、可截图的关键反馈，且不改变伤害或经济数值。
 
 九块木板现在全部达到 **8.0/10 或以上**。
+
+## 最终总表
+
+| 木板 | 起始分 | 最终分 | 关键提交 | 证据命令 |
+|---|---:|---:|---|---|
+| 战斗手感与反馈 | 7.8 | 8.0 | `1218aa7 combat: show combo milestones in battle` | `node tools/test-coins.cjs <typescript>` |
+| 难度与节奏 | 7.2 | 8.0 | `dec1b18 pacing: make storm relocation cost a real guard` | `node tools/test-field-tactics.cjs <typescript>`；`node tools/bench-challenge.cjs <typescript> 6 --profiles=combat,mixed` |
+| 农场经营 | 7.3 | 8.0 | `a25fe59 farm: show route impact in wave receipts` | `node tools/test-balance.cjs <typescript>`；`node tools/bench-campaign.cjs <typescript> 12 farm 1` |
+| 养成与个体感 | 7.0 | 8.0 | `1f395b9 hens: remember individual rescue moments` | `node tools/test-orchard.cjs <typescript>` |
+| 邻里社交 | 7.3 | 8.0 | `a53066f social: land theft alerts on revenge` | `node tools/test-village.cjs <typescript>`；`node tools/bench-social-loop.cjs` |
+| 留存与每日 | 7.6 | 8.0 | `7ed2bac daily: surface today action in farm drawer` | `node tools/test-return.cjs <typescript>`；`node tools/test-daily.cjs <typescript>` |
+| 表现与 UI | 7.4 | 8.0 | `5cbe9c0 ui: adapt report receipt layout` | `node tools/test-report.cjs <typescript>`；`node tools/verify-mobile-layout.cjs` |
+| 技术稳定 | 8.5 | 8.5 | `dba107b barrel: record baseline scorecard`（本轮保持） | `node temp/coop-quality-gate.cjs` |
+| 上手友好 | 7.2 | 8.0 | `6126db5 onboarding: keep first village visit visible` | `node tools/test-rookie.cjs <typescript>`；`node tools/first-ten-minutes.cjs <typescript>` |
+
+最终门禁：`node temp/coop-quality-gate.cjs` → `git diff --check OK`、`go vet ./... OK`、`go test ./... OK`、`go build ... OK`、TypeScript `OK`、`PASSED 40 /40`。
