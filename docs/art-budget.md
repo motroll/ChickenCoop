@@ -1,6 +1,12 @@
 # 美术资源体积审计与压缩方案
 
-基线：`2008ab6`。仅盘点与内存试编码。没有重写源图、导入元数据、加载逻辑或构建配置。逐图清单见 [art-budget.csv](art-budget.csv)，所有 MiB 按 1,048,576 字节换算。
+基线：`2008ab6`。本轮已完成可回滚的资源压缩；没有改导入元数据、加载逻辑、分包或构建配置。原图在本机 `temp/art-originals/` 留有备份，工具支持一键恢复。逐图清单见 [art-budget.csv](art-budget.csv)，所有 MiB 按 1,048,576 字节换算。
+
+## 本轮实际结果（已应用）
+
+`tools/compress-art.py --apply` 先把原图复制到被忽略的 `temp/art-originals/`，再原路径替换为更小的编码；尺寸、文件名、资源键和 `.meta` 均保持不变。运行时资源图片（`assets/resources`）从 33.616 MiB 降到 9.271 MiB；连同两个根目录候选农场图，`assets` 下 294 张图片从 34.455 MiB 降到 9.922 MiB，低于 10 MiB 目标。PNG 使用 128 色索引并保留透明通道，JPG 天气/章节图使用质量 85；不参与运行时的 `candidate_farm_1/2.jpg` 使用质量 75。40 张六帧护卫条和村庄地图均保持原始像素尺寸，地图约 4.256 → 1.446 MiB，护卫动作条抽查没有出现裁切、串帧或透明边损坏。
+
+回滚当前工作区：`python tools/compress-art.py --restore`。重新压缩：`python tools/compress-art.py --apply`。工具只处理图片，不触碰 Cocos 导入配置、分包配置和微信上传设置。
 
 ## 先做什么
 
