@@ -1,4 +1,5 @@
 import { rescueChick } from './FieldTactics';
+import { dailyNeedsAttention } from './Daily';
 import { EVOLUTIONS } from './WildPacks';
 import { covered } from './WildPacks';
 import { farmAccess, UNLOCK, lessonStage } from './Rookie';
@@ -67,6 +68,7 @@ export class AdventureView {
     private progress: {label:Label; meter:Graphics}[]=[];
     private entry: UIButton;
     private daily: UIButton;
+    private dailyBadge: Node;
     public openAccount?:()=>void;
     private passView: PassView;
     private tasks: {icon:Sprite;title:Label;desc:Label;bar:Graphics;reward:Label;button:UIButton}[]=[];
@@ -147,6 +149,11 @@ export class AdventureView {
         const letter=art.sprite(this.daily.node,'Envelope',35);
         letter.node.setPosition(-83,0);art.show(letter,'yard/board_icon_orders');
         this.daily.label.node.setPosition(16,0);
+        this.dailyBadge = uiNode('DailyBadge', this.daily.node, 22, 22);
+        this.dailyBadge.setPosition(95, 20);
+        const badge = this.dailyBadge.addComponent(Graphics);
+        badge.fillColor = hexColor('#ef4444'); badge.circle(0, 0, 10); badge.fill();
+        badge.fillColor = hexColor('#fffdf5'); badge.circle(-3, 3, 2.5); badge.fill();
         this.belt = board(parent,art,'BattleSkills','battle_skills',-116,-307,622,98);
         this.belt.active=false;
         onReveal(this.belt,.97);
@@ -562,9 +569,10 @@ export class AdventureView {
         this.entry.node.active=lessonStage(s)>=4 && !NAV.drawer;
         const access=farmAccess(s), season=access>=UNLOCK.season;
         this.daily.node.active=access>=UNLOCK.village && !s.canRunErrand && !s.regrouping && !NAV.drawer;
+        this.dailyBadge.active=this.daily.node.active && dailyNeedsAttention(s.daily);
         if(refreshPass(s))this.save.flush();
         const due=season ? rankOf(s.pass.points)-s.pass.claimed : 0;
-        const markDaily=[access,s.pass.day,s.pass.points,s.pass.claimed,j.kills,j.hatch,j.casts,j.waves,j.claimed,j.proceeds,j.stamps,j.day].join(':');
+        const markDaily=[access,s.pass.day,s.pass.points,s.pass.claimed,j.kills,j.hatch,j.casts,j.waves,j.claimed,j.proceeds,j.stamps,j.day,s.daily.login,s.daily.streak,s.daily.lastSign,s.daily.makeupSeason].join(':');
         if (markDaily!==this.lastDaily) {
             this.lastDaily=markDaily;
             // Claims repaint their own page. A second repaint would immediately erase the receipt.

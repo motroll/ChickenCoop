@@ -14,7 +14,7 @@ import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
 import { MenuKey } from './Nav';
-import { readyCount, todayTask } from './Daily';
+import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sfx } from './Sfx';
@@ -143,6 +143,7 @@ export class Panels {
     private menuGate = new Map<MenuKey, () => { open: boolean; state: string }>();
     private destinations = new Map<MenuKey, Sprite>();
     private locks = new Map<MenuKey, Node>();
+    private loginDot: Node;
     private freshTags = new Map<MenuKey, Node>();
     private freshOpen = new Set<MenuKey>();
     private menuWasOpen = new Map<MenuKey, boolean>();
@@ -183,6 +184,11 @@ export class Panels {
             this.tabs.set(key, tab);
             this.views.set(key, uiNode(`View_${key}`, this.root, 242, 464));
         });
+        this.loginDot = uiNode('LoginDot', this.tabs.get('farm')!.node);
+        this.loginDot.setPosition(22, 18);
+        const dot = this.loginDot.addComponent(Graphics);
+        dot.fillColor = hexColor(UI.color.text); dot.circle(0, 0, 8); dot.fill();
+        dot.fillColor = hexColor(UI.color.danger); dot.circle(0, 0, 6.5); dot.fill();
         this.createGuards(this.views.get('defense')!);
         this.createFarm(this.views.get('poultry')!);
         this.createTech(this.views.get('tech')!);
@@ -1020,7 +1026,7 @@ export class Panels {
             this.menuWasOpen.set(key,g.open);
             if (g.open && was===false) this.freshOpen.add(key);
             const villageFirst = key==='atlas' && !!this.sim.rookie.first && this.sim.rookie.first.at[5]<0 && this.sim.wave<=5;
-            this.freshTags.get(key)!.active=this.freshOpen.has(key) || villageFirst;
+            this.freshTags.get(key)!.active=key==='daily' ? dailyNeedsAttention(this.sim.daily) : this.freshOpen.has(key) || villageFirst;
             this.locks.get(key)!.active=!g.open;
             const note = !g.open ? (g.state.split(' ')[0].startsWith('Lv.') ? g.state.split(' ')[0] : '3波')
                 : key==='daily' ? (readyCount(this.sim.daily)?'可领':`${this.sim.daily.got}/3`)
@@ -1096,6 +1102,7 @@ export class Panels {
     }
 
     public update(): void {
+        this.loginDot.active = dailyNeedsAttention(this.sim.daily);
         this.gearFlight.update(this.sim.highlights);
         this.animateReceipt();
         this.guide();

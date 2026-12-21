@@ -1,23 +1,26 @@
 import { dayKey } from './Village';
 import { Card, CARDS } from './Album';
+import { OPEN_DAY, period } from './HarvestPass';
 import type { Sim } from './Sim';
 
 /**
  * 每日回流：连续登录的阶梯奖励 + 三件日常契约。
- * 这里只放数据与结算，界面在 DailyView。所有计数按 dayKey 零点切换。
+ * 计数按北京时间 dayKey 切换；连续天数只在真正领取登录礼时增长。
  */
 export interface Daily {
     day: number;
     streak: number;
     best: number;
     total: number;
-    login: number;   // 今日登录礼是否已领
-    seen: number;    // 今日是否已看过面板
+    login: number;
+    seen: number;
     waves: number;
     eggs: number;
     social: number;
     cock: number;
-    got: number;     // 今日已领的契约条数，按顺序 0..3
+    got: number;
+    lastSign: number;     // 最近签到的北京时间日期，-1 表示尚未签到
+    makeupSeason: number; // 上次使用补签的丰收赛季，-1 表示尚未用过
 }
 
 export const CONTRACTS = [
@@ -30,34 +33,55 @@ export function rewardText(c: typeof CONTRACTS[number]) {
     return c.gold ? `金币 ×${c.gold}` : `村庄印章 ×${c.stamps}`;
 }
 
-// 登录只发可存放的道具，避免直接改变开场金币、跳过新手等待。
 const card = (key: Card) => ({ key, note: CARDS[key].name, icon: 'yard/card_' + key });
 export const STREAK = [card('mend'), card('rally'), card('purse'), card('trap'),
     card('steal'), card('frost'), card('golden')];
 
 export function makeDaily(now = Date.now()): Daily {
-    return { day: dayKey(now), streak: 1, best: 1, total: 1, login: 0, seen: 0,
-        waves: 0, eggs: 0, social: 0, cock: 0, got: 0 };
+    const day = dayKey(now);
+    return { day, streak: 0, best: 0, total: 0, login: 0, seen: 0,
+        waves: 0, eggs: 0, social: 0, cock: 0, got: 0,
+        lastSign: -1, makeupSeason: -1 };
+}
+
+// 旧版在打开游戏时已计入当天。保留计数和待领卡片，领取时不再多加一天。
+export function migrateDaily(d: Daily) {
+    if (d.streak === 0 && d.login === 1) {
+        d.streak = 1;
+        d.best = Math.max(1, d.best);
+        d.total = Math.max(1, d.total);
+        d.lastSign = d.day;
+    }
+    if (d.lastSign === undefined) d.lastSign = d.streak > 0 ? d.day : -1;
+    if (d.makeupSeason === undefined) d.makeupSeason = -1;
+}
+
+const season = (day: number) => period(Math.max(OPEN_DAY, day));
+export function dailyNeedsAttention(d: Daily): boolean { return d.login === 0; }
+
+export function canMakeup(d: Daily): boolean {
+    return !d.login && d.streak > 0 && d.day - d.lastSign === 2 && d.makeupSeason < season(d.day);
 }
 
 export function validDaily(d: Daily): boolean {
     const n = (v: number, hi = 1e7) => Number.isSafeInteger(v) && v >= 0 && v <= hi;
     return !!d && [d.day, d.streak, d.best, d.total, d.login, d.seen, d.waves, d.eggs, d.social, d.cock].every(v => n(v))
-        && n(d.got, CONTRACTS.length) && d.streak >= 1 && d.best >= d.streak && d.total >= d.best
+        && (d.lastSign === -1 || n(d.lastSign, d.day))
+        && (d.makeupSeason === -1 || n(d.makeupSeason, season(d.day)))
+        && (!d.login || (d.lastSign === d.day && d.streak > 0))
+        && (!d.streak || (d.lastSign >= 0 && (d.day - d.lastSign <= 1 || canMakeup(d))))
+        && n(d.got, CONTRACTS.length) && d.best >= d.streak && d.total >= d.best
         && d.login <= 1 && d.seen <= 1
         && CONTRACTS.every((c, i) => i >= d.got || d[c.key] >= c.need);
 }
 
-/** 跨天时结算：连续则续上，断了只回落到第 1 天，不清空已有奖励。 */
+/** 无论昨天是否打开过游戏，都从上次实际签到算起。 */
 export function refreshDaily(s: Sim, now = Date.now()): boolean {
     const d = s.daily, day = dayKey(now);
     if (day <= d.day) return false;
-    const gap = day - d.day;
-    d.streak = gap === 1 ? d.streak + 1 : 1;
-    d.best = Math.max(d.best, d.streak);
-    d.total++;
     d.day = day;
     d.login = 0; d.seen = 0; d.waves = 0; d.eggs = 0; d.social = 0; d.cock = 0; d.got = 0;
+    if (day - d.lastSign > 1 && !canMakeup(d)) d.streak = 0;
     return true;
 }
 
@@ -65,10 +89,14 @@ export function streakPrize(streak: number) {
     return STREAK[(Math.max(1, streak) - 1) % STREAK.length];
 }
 
-// The Today panel deliberately points at one next action instead of listing every system.
-// It is derived entirely from the existing login and ordered contract state.
+// 待补签时可免费从首日领取，补签后再按续上的天数展示今日奖励。
+export function rewardDay(d: Daily): number {
+    if (d.lastSign === d.day) return d.streak;
+    return canMakeup(d) ? 1 : d.streak + 1;
+}
+
 export function todayTask(d: Daily): string {
-    if (!d.login) return `先领连签礼 · ${streakPrize(d.streak).note}`;
+    if (!d.login) return `尚未签到 · 今天可领 ${streakPrize(rewardDay(d)).note}`;
     if (d.got >= CONTRACTS.length) return '今日三件事已完成 · 明天再来';
     const c = CONTRACTS[d.got];
     return `${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
@@ -80,7 +108,7 @@ export function focusTask(d: Daily, passDay: number, festival?: { total: number;
 }
 
 export function tomorrowPrizeText(d: Daily): string {
-    return `明日连签礼 · ${streakPrize(d.streak + 1).note}`;
+    return `明日连签礼 · ${streakPrize(rewardDay(d) + 1).note}`;
 }
 
 export function readyCount(d: Daily): number {
@@ -94,20 +122,37 @@ export function noteEgg(s: Sim) { refreshDaily(s); s.daily.eggs++; }
 export function noteSocial(s: Sim) { refreshDaily(s); s.daily.social = 1; }
 export function noteCock(s: Sim) { refreshDaily(s); s.daily.cock++; }
 
-// 只回滚本次领取触及的数据，保留同时发生的跨日刷新和战斗状态。
-export function claimDaily(s: Sim, displayedDay: number, which: number | 'login', save: () => boolean): string {
+export function claimDaily(s: Sim, displayedDay: number, which: number | 'login' | 'makeup', save: () => boolean): string {
     refreshDaily(s);
     const d = s.daily, a = s.album;
     if (d.day !== displayedDay || d.day !== dayKey(Date.now())) return '日期已变，请确认今日奖励';
-    if (which === 'login') {
+    if (which === 'makeup') {
+        if (!canMakeup(d)) return '当前无需补签';
+        if (s.journal.stamps < 1) return '村庄印章不足';
+        const before = { ...d };
+        // 只补昨天的连续记录，不重发昨天的卡。今天的登录礼仍单独领取。
+        s.journal.stamps--;
+        d.makeupSeason = season(d.day);
+        d.lastSign = d.day - 1;
+        d.streak++; d.total++;
+        d.best = Math.max(d.best, d.streak);
+        if (save()) return `已补签 · 连续 ${d.streak} 天`;
+        Object.assign(d, before);
+        s.journal.stamps++;
+    } else if (which === 'login') {
         if (d.login) return '今天的登录礼已经领过了';
+        const before = { ...d };
+        d.streak = rewardDay(d);
+        if (d.lastSign !== d.day) d.total++;
+        d.lastSign = d.day;
+        d.best = Math.max(d.best, d.streak);
+        d.login = 1;
         const { key, note } = streakPrize(d.streak);
         const newCard = !a.found.includes(key);
-        d.login = 1;
         a.bag[key]++; a.unread++;
         if (newCard) a.found.push(key);
         if (save()) return note + '已放入卡册';
-        d.login = 0;
+        Object.assign(d, before);
         a.bag[key]--; a.unread--;
         if (newCard) a.found.pop();
     } else {

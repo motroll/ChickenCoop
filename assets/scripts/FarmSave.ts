@@ -9,7 +9,7 @@ import { guardHP, RAID_TARGETS } from './Siege';
 import { fieldOrders, validOrders } from './FieldTactics';
 import { huntBook, validWatch, watchBook } from './NightWatch';
 import { makePass, refreshPass, validPass, THEMES } from './HarvestPass';
-import { makeDaily, refreshDaily, validDaily } from './Daily';
+import { makeDaily, migrateDaily, refreshDaily, validDaily } from './Daily';
 import { isAffix, scout } from './Seasons';
 import { flockBook, validBook } from './Orchard';
 import { consign, journal, refresh, validJournal } from './Journal';
@@ -240,6 +240,7 @@ export class FarmSave {
                 if (yard?.day===run.daily.day && yard.visited?.some((v:string)=>/^(like:|gift:|aid:)/.test(v)))
                     run.daily.social=1;
             }
+            if (run?.daily) migrateDaily(run.daily);
             if (run && run.manor===undefined) run.manor=newManor();
             if (run && run.journal === undefined) run.journal = journal();
             if (run?.journal && run.journal.reunionDay===undefined && run.journal.reunions===undefined) {
@@ -337,7 +338,7 @@ export class FarmSave {
         const king=s.enemies.find(e=>!e.dead && e.windup && isKing(e));
         const marked=king?.role==='roar' && s.towers.some(t=>t.id===king.markedGuards?.[0] && withinMark(king,t));
         const d=s.daily;
-        return [d.day,d.seen,d.login,d.got,d.waves,d.eggs,d.social,d.cock,
+        return [d.day,d.seen,d.login,d.got,d.waves,d.eggs,d.social,d.cock,d.streak,d.total,d.lastSign,d.makeupSeason,
             king?.id,marked,...s.watch.relics.map(r=>r.kills),s.watch.hunt.active,s.watch.hunt.last,s.field.resolved,!!s.field.haze,!!s.field.rescue,!!s.field.front,s.field.front?.moved,s.book.answered,s.book.countered,s.towers.map(t=>Number(!!t.alternate)+2*Number(!!t.manual)+4*Number(!!t.volley)+8*Number(t.charge===100)).join(','),s.towers.length, s.towers.reduce((n,t)=>n+(t.wear||0),0), s.watch.trial,s.watch.ore,s.pass.day,s.pass.points,s.pass.claimed,s.pass.skin,Math.sign(s.book.lamp),s.book.hurt,s.book.shield,s.book.cared,s.book.ordered,s.book.leader,s.farm.bestLove,s.journal.reunionDay,s.journal.reunions,s.rookie.guided, s.rookie.accessFloor, s.rookie.muted, s.rookie.done, s.rookie.claimed, s.journey.event, s.journey.fangs, s.journey.quills, s.journey.energy, s.journey.kingMisses, !!s.journey.settlement, s.journey.meal, s.journey.phoenix, s.phoenixUsed, s.farm.nursery, s.farm.pasture, s.book.training?.type, s.book.training?.job, s.farm.nestLevel, s.farm.incubatorLevel, s.fortifications, s.errandWave, s.regrouping, s.album.fame, s.album.drops, s.wave, s.waveState, Math.sign(s.rallySeconds), s.gold, s.farm.level, s.farm.xp, s.farm.legacyXP, s.farm.generation, s.farm.path, s.chests, s.choices.length,
             s.autoHatch, s.chickens.length, s.eggs.length, s.timeScale,
             s.chickens.reduce((n, c) => n + Number(c.raising), 0),

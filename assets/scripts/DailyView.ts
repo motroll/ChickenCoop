@@ -1,7 +1,7 @@
 import { farmIcon } from './FarmIcons';
 import { BlockInputEvents, Graphics, Label, Node } from 'cc';
 import { board, paintSign } from './FarmBoard';
-import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, focusTask, tomorrowPrizeText } from './Daily';
+import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, focusTask, tomorrowPrizeText, canMakeup, rewardDay } from './Daily';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
 import { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
@@ -17,6 +17,7 @@ export class DailyView {
     private overlay: Node;
     private streak: Label;
     private login: UIButton;
+    private makeup: UIButton;
     private receipt: Label;
     private focus: Label;
     private tiles: { ring: Node; day: Label }[] = [];
@@ -63,8 +64,11 @@ export class DailyView {
             onReveal(n, .8, .035 * i);
             this.tiles.push({ ring, day });
         });
-        this.login = gameButton(panel, 'DailyLogin', 944, '', 'primary', () => this.claim('login'), paintSign);
-        this.login.node.setPosition(0, 80);
+        this.login = gameButton(panel, 'DailyLogin', 720, '', 'primary', () => this.claim('login'), paintSign);
+        this.login.node.setPosition(-110, 80);
+        this.makeup = gameButton(panel, 'DailyMakeup', 240, '补签 · 消耗 1 村庄印章', 'secondary', () => this.claim('makeup'), paintSign);
+        this.makeup.node.setPosition(360, 80);
+        this.makeup.node.active = false;
         this.receipt = text(panel, '', 0, 80, F.body, C.gold);
         this.focus = text(panel, '', -320, 32, F.body, C.gold);
         text(panel, '同时累计，按序领取', 368, 32, F.note, C.sub, false);
@@ -102,7 +106,7 @@ export class DailyView {
         this.festivalClaim = gameButton(panel, 'FestivalClaim', 176, '领取丰收节', 'primary', () => this.claimFestival(), paintSign);
         this.festivalClaim.node.setPosition(120, -248);
         this.festivalClaim.node.active = false;
-        text(panel, '北京时间零点刷新   ·   断签从第 1 天重新开始', 0, -296, F.note, C.ink, false);
+        text(panel, '每天北京时间零点更新   ·   断签可补签一次', 0, 236, F.note, C.sub, false);
         this.overlay.active = false;
     }
 
@@ -146,7 +150,7 @@ export class DailyView {
         this.paint();
     }
 
-    private claim(which: number | 'login') {
+    private claim(which: number | 'login' | 'makeup') {
         const message = claimDaily(this.sim, this.displayedDay, which, () => this.save.flush());
         if (this.displayedDay !== this.sim.daily.day) this.openPanel();
         else this.paint();
@@ -156,28 +160,32 @@ export class DailyView {
     private paint() {
         const d = this.sim.daily;
         this.displayedDay = d.day;
-        const today = (d.streak - 1) % STREAK.length;
-        this.streak.string = `连续 ${d.streak} 天   ·   累计 ${d.total} 天`;
+        const today = (rewardDay(d) - 1) % STREAK.length;
+        this.streak.string = d.login ? `连续 ${d.streak} 天   ·   累计 ${d.total} 天` : d.streak === 0
+            ? '尚未签到 · 今天可领 ' + streakPrize(rewardDay(d)).note
+            : `连续 ${d.streak} 天 · 今天可领 ${streakPrize(rewardDay(d)).note}`;
         this.tiles.forEach(({ ring, day }, i) => {
             ring.active = today === i;
             day.string = i === today ? '今天' : `第 ${i + 1} 天`;
             day.color = hexColor(today === i ? C.gold : C.sub);
         });
-        const prize = streakPrize(d.streak);
+        const prize = streakPrize(rewardDay(d));
         this.login.node.active = !d.login;
         this.login.updateText(`领取今日登录礼   ·   ${prize.note}`);
+        this.makeup.node.active = !d.login && canMakeup(d);
+
         this.receipt.node.active = !!d.login;
         this.receipt.string = `今日已领   ·   ${prize.note}已放入卡册`;
         const passDay = dayInPass(Math.max(OPEN_DAY, d.day)) + 1;
         const festival = this.village.festivalProgress();
-        this.focus.string = `今天先做 · ${focusTask(d, passDay, festival)}`;
+        this.focus.string = !d.login ? '领完再守 5 波' : `今天先做 · ${focusTask(d, passDay, festival)}`;
         this.rows.forEach(({ bar, counter, action, state }, i) => {
             const c = CONTRACTS[i], have = Math.min(c.need, d[c.key]);
             meter(bar, have / c.need, 112, have === c.need ? C.success : C.gold);
             counter.string = `${have} / ${c.need}`;
             action.node.active = d.got === i && have === c.need;
             state.node.active = !action.node.active;
-            state.string = i < d.got ? '已领取' : i === d.got ? (have === c.need ? '可领取' : '下一步') : have === c.need ? '先领前一项' : '进行中';
+            state.string = i < d.got ? '已完成' : i === d.got && have === c.need ? '可领' : '进行中';
         });
         this.updateBrief(Date.now());
     }
