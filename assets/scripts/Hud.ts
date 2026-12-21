@@ -128,8 +128,13 @@ export class Hud {
         const nursery = sim.farm.path === 2
             ? `育雏构筑 · ${sim.farm.nurtureFocus === 'tempo' ? '攻速' : '伤害'} +${sim.farm.nurtureFocus === 'tempo' ? sim.nurtureSpeedBonus : sim.nurtureBonus}%`
             : '';
+        const farmBuild = sim.farm.path === 1
+            ? `丰收传承 · 下蛋速度 +${sim.farm.benefit}% · 卖蛋 +1能量`
+            : sim.farm.path === 3
+                ? `修缮传承 · 每波回春 +${sim.farm.benefit}HP`
+                : nursery;
         this.weatherLabel.string = SEASONS[sim.season].name+' · '+(sim.waveState==='prepare' ? (sim.waveTimer>5?'白昼':'黄昏') : '守夜')+' · '+weather;
-        if (nursery && sim.waveState === 'prepare') this.weatherLabel.string = nursery+' · '+weather;
+        if (farmBuild && sim.waveState === 'prepare') this.weatherLabel.string = farmBuild+' · '+weather;
         if (sim.waveState==='prepare' && sim.sunrise.life>0) this.weatherLabel.string=sim.sunrise.text;
         const combat = sim.waveState === 'spawning' || sim.waveState === 'fighting';
         this.rallyBtn.node.active = combat;
@@ -202,8 +207,8 @@ export class Hud {
             if (sim.watch.hunt.active) this.weatherLabel.string=`悬赏 ${(sim.wave-1)%5+1}/5 · ${huntStatus(sim)}`;
             if (flagStrength(sim) && sim.enemies.some(e=>flagUp(sim,e))) {
                 this.weatherLabel.string=hasVeil(sim)?`旗阵限距 ${VEIL_RANGE} · ${sim.book.lamp<0?'提灯破阵':'控旗破阵'}`:`军旗减伤 ${flagStrength(sim)}% · ${sim.book.lamp<0?'提灯压制':'破甲或眩晕'}`;
-            } else if (nursery && !sim.watch.trial && !sim.watch.hunt.active && !sim.packWarning && !sim.rushCountdown) {
-                this.weatherLabel.string=nursery+' · '+weather;
+            } else if (farmBuild && !sim.watch.trial && !sim.watch.hunt.active && !sim.packWarning && !sim.rushCountdown) {
+                this.weatherLabel.string=farmBuild+' · '+weather;
             }
             const buff = sim.rallySeconds;
             const color = buff > 0 ? ACTION.secondary : !sim.canRally ? ACTION.info : ACTION.primary;
