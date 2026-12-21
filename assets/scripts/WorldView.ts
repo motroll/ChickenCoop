@@ -1094,6 +1094,20 @@ export class WorldView {
             if (type==='boss') {
                 this.animal(-100-i,this.intruderLayer,hit.icon,x+32*(1-life),y+52*Math.sin(life*Math.PI),88*life,false);
                 fx.strokeColor=rgba('#ffda5d',life);fx.lineWidth=4;fx.circle(x,y,9+(1-life)*66);fx.stroke();
+            } else if (type==='clutch' && hit.icon==='lion') {
+                const progress=clamp(1-life/1.25,0,1), ease=progress*progress*(3-2*progress);
+                const sx=x,sy=y,tx=CONFIG.COOP_POS.x,ty=CONFIG.COOP_POS.y+18;
+                const lx=sx+(tx-sx)*ease,ly=sy+(ty-sy)*ease+Math.sin(progress*Math.PI)*28;
+                const id=-300000-i;
+                this.animal(id,this.intruderLayer,'lion',lx,ly,88+18*progress,false);
+                const lion=this.animals.get(id);
+                if (lion) lion.color=rgba('#fff1b7',.88+.12*Math.sin(progress*Math.PI));
+                if (progress>.68) {
+                    const impact=clamp((progress-.68)/.32,0,1);
+                    fx.strokeColor=rgba('#ffbd45',.9*(1-impact));fx.lineWidth=4;fx.circle(tx,ty,18+impact*54);fx.stroke();
+                    fx.strokeColor=rgba('#6b3825',.8);fx.lineWidth=3;
+                    fx.moveTo(tx-20,ty+8);fx.lineTo(tx-8,ty-9);fx.lineTo(tx+2,ty+3);fx.lineTo(tx+14,ty-12);fx.stroke();
+                }
             } else {
                 for(let k=0;k<24;k++) {
                     const a=k*2.4, r=46+(1.25-life)*100;
@@ -1229,6 +1243,11 @@ export class WorldView {
         const lightAlpha=(night>.15 ? .026 : .052);
         // Broad ground projection under the coop and a soft top-left key light.
         g.fillColor=rgba('#24151b',.16);g.ellipse(home.x+8,home.y-28,96,18);g.fill();
+        if (sim.nearDeathTriggered) {
+            g.strokeColor=rgba('#5a3024',.82);g.lineWidth=4;
+            g.moveTo(home.x-22,home.y+12);g.lineTo(home.x-10,home.y-5);g.lineTo(home.x,home.y+6);g.lineTo(home.x+13,home.y-10);g.stroke();
+            g.strokeColor=rgba('#f0b429',.55);g.lineWidth=2;g.moveTo(home.x-16,home.y+8);g.lineTo(home.x-8,home.y-1);g.lineTo(home.x+1,home.y+5);g.stroke();
+        }
         g.fillColor=rgba(light,lightAlpha);g.ellipse(-390,232,520,270);g.fill();
         g.fillColor=rgba('#1a1720',night>.2?.075:.035);g.ellipse(430,-208,430,300);g.fill();
         for (let i=0;i<sim.towers.length;i++) {

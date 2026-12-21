@@ -8,6 +8,8 @@ const {mutate,resolveEvent,chapter,contract,circuitPrize}=load('./Adventure');
     s.wave = 13; s.waveState = 'fighting';
     s.damageCoop(1);
     assert.equal(s.nearDeathTriggered, true);
+    assert.ok(s.highlights.some(h => h.type === 'clutch' && h.icon === 'lion'));
+    assert.equal(s.wave, 13);
     assert.equal(s.nearDeathWave, 13);
     assert.ok(s.nearDeathMinRatio < .15);
     const hp = s.coopHp;

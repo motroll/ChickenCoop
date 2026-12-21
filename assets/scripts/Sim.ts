@@ -2420,8 +2420,9 @@ export class Sim {
         this.nearDeathRecoveryTimer = 2.7;
         this.nearDeathCueLife = 2.2;
         this.hitStopTimer = Math.max(this.hitStopTimer, .16);
+        this.highlights.push({type:'clutch',x:-420,y:35,life:1.25,icon:'lion'});
         this.spawnParticles(CONFIG.COOP_POS.x, CONFIG.COOP_POS.y, '#ef4444', 22);
-        this.addFloatText('鸡舍告急 · 只剩 11%', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y + 76, '#ff6b61', 23, true);
+        this.addFloatText('狮王撞栏 · 鸡舍只剩 11%', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y + 76, '#ff6b61', 23, true);
         Sfx.playNearDeath();
     }
 
