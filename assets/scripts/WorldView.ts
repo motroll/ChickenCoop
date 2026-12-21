@@ -440,6 +440,10 @@ export class WorldView {
 
     /** 每帧动态渲染世界实体与动画 */
     public render(sim: Sim, dt: number): void {
+        // The campaign danger beat gets a restrained, deterministic camera jolt.
+        const clutch = clamp(sim.nearDeathCueLife / 2.2, 0, 1);
+        const shake = clutch > 0 ? clutch * 4.5 : 0;
+        this.root.setPosition(shake ? Math.sin(sim.sceneTime * 48) * shake : 0, shake ? Math.cos(sim.sceneTime * 43) * shake * .65 : 0);
         this.drawTrails(sim);
         const weather=sim.weather.key;
         this.weatherView.update(weather, dt, sim.region.index, sim.season);
@@ -1214,7 +1218,7 @@ export class WorldView {
         }
 
         // 9. 更新浮字 Label (使用对象池复用，无GC顿挫)
-        this.drawForeground(this.occlusionGfx, night, daylight);
+        this.drawForeground(this.occlusionGfx, night, daylight, sim.nearDeathCueLife);
         this.renderFloatTexts(sim);
     }
 
@@ -1248,7 +1252,7 @@ export class WorldView {
     }
 
     /** A restrained foreground layer gives the bottom edge and corners physical depth. */
-    private drawForeground(g:Graphics, night:number, daylight:string):void {
+    private drawForeground(g:Graphics, night:number, daylight:string, nearDeathCueLife=0):void {
         g.fillColor=rgba('#0d2721',.075+night*.035);g.rect(-640,-360,1280,18);g.fill();
         g.fillColor=rgba('#10271f',.045+night*.025);g.rect(-640,342,1280,18);g.fill();
         // Repeating grass silhouettes stay below the HUD and break the straight screen edge.
@@ -1263,6 +1267,13 @@ export class WorldView {
         g.rect(-640,-360,34,720);g.fill();g.rect(606,-360,34,720);g.fill();
         g.rect(-640,326,1280,34);g.fill();g.rect(-640,-360,1280,26);g.fill();
         g.fillColor=rgba(daylight,.018);g.ellipse(-410,250,270,120);g.fill();
+        if (nearDeathCueLife > 0) {
+            const pulse = .08 + .05 * Math.sin(this.clock * 18);
+            g.fillColor = rgba('#ef4444', pulse * clamp(nearDeathCueLife / 2.2, 0, 1));
+            g.rect(-640, -360, 1280, 720); g.fill();
+            g.strokeColor = rgba('#ff6b61', .72 * clamp(nearDeathCueLife / 2.2, 0, 1));
+            g.lineWidth = 7; g.rect(-630, -350, 1260, 700); g.stroke();
+        }
     }
 
     /** 浮空文字平滑更新（带Label复用池，防止重复创建与文字堆叠闪烁） */

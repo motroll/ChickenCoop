@@ -609,6 +609,17 @@ class SoundManager {
         this.duck(0.6, 180);
     }
 
+    /** Distinct campaign cue for the guaranteed low-HP story beat. */
+    public playNearDeath(): void {
+        if (!this.ready('NearDeath', 900)) return;
+        this.danger();
+        this.grainHit(180, 1.1, 0.42, 0.26, 'lowpass');
+        this.thump(64, 0.55, 0.34, 0.32, 'triangle');
+        this.playTone(196, 0.28, 'sawtooth', 0.13, 92);
+        setTimeout(() => this.playTone(110, 0.34, 'sawtooth', 0.1, 72), 120);
+        this.duck(0.42, 520);
+    }
+
     /** A single source switches from the instrumental title preview to the looping score. */
     public attach(parent: Node) {
         this.stopBgm();

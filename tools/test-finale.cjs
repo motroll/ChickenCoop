@@ -1,6 +1,24 @@
 // node tools/test-finale.cjs [Creator TypeScript module]
 const {assert,Sim,FarmSave,reload,storage,withRoll,load,enemy}=require('./test-workshop.cjs');
 const {mutate,resolveEvent,chapter,contract,circuitPrize}=load('./Adventure');
+
+// The campaign clutch is deterministic, recoverable, and scoped to story wave 13.
+{
+    const s = new Sim();
+    s.wave = 13; s.waveState = 'fighting';
+    s.damageCoop(1);
+    assert.equal(s.nearDeathTriggered, true);
+    assert.equal(s.nearDeathWave, 13);
+    assert.ok(s.nearDeathMinRatio < .15);
+    const hp = s.coopHp;
+    s.damageCoop(99999); // protected while the danger cue is active
+    assert.equal(s.coopHp, hp);
+    for (let i = 0; i < 40; i++) s.update(.1);
+    assert.equal(s.nearDeathRecovered, true);
+    assert.ok(s.coopHp >= s.coopMaxHp * .4);
+    s.init(); s.wave = 9; s.waveState = 'fighting'; s.damageCoop(1);
+    assert.equal(s.nearDeathTriggered, false);
+}
 {
     const s=new Sim();
     // Neither an ordinary mutation nor an unfinished clutch resets the king track.

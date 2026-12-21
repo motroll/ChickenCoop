@@ -68,6 +68,10 @@ export const WAVE_BEATS: Record<number,{name:string; rule:string}> = {
     30: {name:'终局护送', rule:'拆台鼬由精英护送，优先处理护卫'},
 };
 
+// A story-only set piece gives the campaign one memorable danger beat without
+// changing the opening balance or adding random failure to the run.
+export const STORY_CLUTCH_WAVE = 13;
+
 export interface Impact {
     kind: 'tesla' | 'frost' | 'bull' | 'fox' | 'popcorn' | 'stone';
     x: number; y: number; radius: number; life: number; duration: number;
@@ -133,6 +137,15 @@ export class Sim {
     public sceneTime=0;
     public construction: { start:number; from:number; to:number; tier:number } | null=null;
     public coopStruck=-Infinity;
+    /** Deterministic campaign danger beat, exposed for HUD and benchmark tooling. */
+    public nearDeathTriggered = false;
+    public nearDeathRecovered = false;
+    public nearDeathWave = 0;
+    public nearDeathMinRatio = 1;
+    public nearDeathCueLife = 0;
+    private nearDeathActive = false;
+    private nearDeathGuard = false;
+    private nearDeathRecoveryTimer = 0;
     public guardHits=new WeakMap<Tower,number>();
     public lunges=new WeakMap<Enemy,number>();
     private watchPressureHits=new WeakSet<Enemy>();
@@ -145,6 +158,14 @@ export class Sim {
         this.lastCrystal=new WeakMap();
         this.construction=null;
         this.coopStruck=-Infinity;
+        this.nearDeathTriggered=false;
+        this.nearDeathRecovered=false;
+        this.nearDeathWave=0;
+        this.nearDeathMinRatio=1;
+        this.nearDeathCueLife=0;
+        this.nearDeathActive=false;
+        this.nearDeathGuard=false;
+        this.nearDeathRecoveryTimer=0;
         this.lunges=new WeakMap();
         this.guardHits=new WeakMap();
     }
@@ -595,6 +616,8 @@ export class Sim {
             wave: this.wave, waveState: this.waveState, waveTimer: this.waveTimer,
             rallySeconds: this.rallySeconds, spawnTimer: this.spawnTimer, spawnQueue: this.spawnQueue, timeScale: this.timeScale,
             weatherSeconds: this.weatherSeconds, nextId: this.nextId,
+            nearDeathTriggered: this.nearDeathTriggered, nearDeathRecovered: this.nearDeathRecovered,
+            nearDeathWave: this.nearDeathWave, nearDeathMinRatio: this.nearDeathMinRatio,
         };
     }
 
@@ -607,7 +630,7 @@ export class Sim {
         this.sunrise.life=0;
         const fields = this.snapshot();
         for (const key of Object.keys(fields)) {
-            if (key !== 'farm') this[key] = data[key];
+            if (key !== 'farm' && data[key] !== undefined) this[key] = data[key];
         }
         const profile = new Farm();
         for (const key of Object.keys(profile)) profile[key] = data.farm[key];
@@ -689,6 +712,14 @@ export class Sim {
         this.lastCoopHitTextTime = 0;
         this.routeWarningTimer = 0;
         this.hitStopTimer = 0;
+        this.nearDeathTriggered = false;
+        this.nearDeathRecovered = false;
+        this.nearDeathWave = 0;
+        this.nearDeathMinRatio = 1;
+        this.nearDeathCueLife = 0;
+        this.nearDeathActive = false;
+        this.nearDeathGuard = false;
+        this.nearDeathRecoveryTimer = 0;
 
         // The saved breeder replaces one starter. Carry the breed and talent, never a production timer.
         const breeder = this.chickens.find(c => c.breeder && c.type === 'adult');
@@ -1513,6 +1544,11 @@ export class Sim {
         tickField(this,dt);
         this.weatherSeconds += dt;
         this.feedBoostTimer = Math.max(0, this.feedBoostTimer - dt);
+        this.nearDeathCueLife = Math.max(0, this.nearDeathCueLife - dt);
+        if (this.nearDeathActive) {
+            this.nearDeathRecoveryTimer -= dt;
+            if (this.nearDeathRecoveryTimer <= 0) this.recoverNearDeath();
+        }
 
         this.book.grain=Math.max(0,this.book.grain-dt);
         if (this.book.lamp>0) this.book.lamp=Math.max(0,this.book.lamp-dt);
@@ -1671,8 +1707,13 @@ export class Sim {
                 this.waveState = 'fighting';
             }
         } else if (this.waveState === 'fighting') {
+            if (this.wave === STORY_CLUTCH_WAVE && !this.nearDeathTriggered && this.enemies.some(e => !e.dead)) this.triggerNearDeath();
             if (this.enemies.length === 0) {
                 const completed = this.wave;
+                if (completed === this.nearDeathWave) {
+                    if (this.nearDeathActive) this.recoverNearDeath();
+                    this.nearDeathGuard = false;
+                }
                 for(const t of this.towers) delete t.volley;
                 finishHunt(this);
                 finishReport(this.reports,completed);
@@ -2357,9 +2398,40 @@ export class Sim {
         this.addFloatText('拆台冲击 -' + amount + '!', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y+82, '#ffb45b', 18);
         this.damageCoop(amount);
     }
+    /** Start the deterministic story danger beat at the first live contact of wave 13. */
+    private triggerNearDeath(): void {
+        if (this.nearDeathTriggered || this.wave !== STORY_CLUTCH_WAVE || this.wave > STORY_WAVES || this.coopHp <= 0) return;
+        const target = Math.max(1, Math.floor(this.coopMaxHp * .11));
+        this.coopHp = Math.min(this.coopHp, target);
+        this.nearDeathTriggered = true;
+        this.nearDeathWave = this.wave;
+        this.nearDeathMinRatio = this.coopHp / Math.max(1, this.coopMaxHp);
+        this.nearDeathActive = true;
+        this.nearDeathGuard = true;
+        this.nearDeathRecoveryTimer = 2.7;
+        this.nearDeathCueLife = 2.2;
+        this.hitStopTimer = Math.max(this.hitStopTimer, .16);
+        this.spawnParticles(CONFIG.COOP_POS.x, CONFIG.COOP_POS.y, '#ef4444', 22);
+        this.addFloatText('鸡舍告急 · 只剩 11%', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y + 76, '#ff6b61', 23, true);
+        Sfx.playNearDeath();
+    }
+
+    /** Recover the scripted danger beat at a safe, readable HP before the wave can fail. */
+    private recoverNearDeath(): void {
+        if (!this.nearDeathActive) return;
+        this.nearDeathActive = false;
+        this.nearDeathRecovered = true;
+        this.coopHp = Math.max(this.coopHp, Math.ceil(this.coopMaxHp * .42));
+        this.nearDeathCueLife = Math.max(this.nearDeathCueLife, 1.15);
+        this.addFloatText('鸡舍稳住了 · 还能撑！', CONFIG.COOP_POS.x, CONFIG.COOP_POS.y + 76, '#8ff0b0', 20, true);
+        Sfx.playTriumph();
+    }
+
     /** 鸡舍扣血（去重叠防抖，失守提示只出现一次） */
     private damageCoop(amount: number, attacker?:Enemy): void {
         if (this.coopHp <= 0) return;
+        // The scripted beat absorbs follow-up hits until the recovery cue lands.
+        if (this.nearDeathActive && this.wave === this.nearDeathWave) return;
 
         if (this.book.shield) {
             const hen=this.chickens.find(c=>this.intents.get(c.id)==='guard' && this.chickens.some(k=>k.type==='chick' && distSq(c,k)<38*38));
@@ -2373,6 +2445,18 @@ export class Sim {
         amount=answer(this,amount);
         if (!amount) return;
         if (this.wave===3 && attacker?.affix) this.field.resolved=true;
+
+        // First contact on story wave 13 always creates the same danger beat.
+        // It is deterministic, visible, and protected from turning into a loss.
+        if (this.wave === STORY_CLUTCH_WAVE && this.wave <= STORY_WAVES && !this.nearDeathTriggered) {
+            this.triggerNearDeath();
+            return;
+        }
+        if (this.nearDeathGuard && this.wave === this.nearDeathWave && this.nearDeathRecovered) {
+            const floor = Math.ceil(this.coopMaxHp * .34);
+            amount = Math.min(amount, Math.max(0, this.coopHp - floor));
+            if (!amount) return;
+        }
         this.book.hurt=true;
         if (attacker) this.reports.current.loss[attacker.isAir?2:attacker.pathSide==='left'?0:1]+=Math.min(this.coopHp,amount);
         this.coopHp -= amount;
