@@ -11,7 +11,7 @@ import { NAV } from './Nav';
 import { SCENES } from './Journal';
 import { CHAPTERS } from './Adventure';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { Card, CARDS, KEYS, LIMIT, rank, title, trialLeft } from './Album';
+import { albumLandingPage, Card, CARDS, KEYS, LIMIT, rank, title, trialLeft } from './Album';
 import { FarmSave } from './FarmSave';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sim } from './Sim';
@@ -83,7 +83,7 @@ export class AlbumView {
         this.badge = shortcut(parent, art, 'album', 'AlbumBadge', -498, -310, 264, 64, () => {
             if (this.open || this.blocked()) return;
             s.album.unread = 0;
-            this.overlay.active = true; this.show(0);
+            this.overlay.active = true; this.show(albumLandingPage(s.album));
         });
         this.badge.label.node.setPosition(21, 0);
         this.badge.node.active = !NAV.drawer;

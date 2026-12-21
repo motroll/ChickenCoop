@@ -27,6 +27,11 @@ export function album(now: number) {
         credit:undefined as FarmCredit|undefined, drillWon:false, raidOre: 0, raidCards: 0, friends: [] as string[], pending: null as Move | null, token: '', unread: 0 };
 }
 export type Album = ReturnType<typeof album>;
+// The existing farm badge should land on the actionable page when a theft is waiting.
+// Page 2 already contains the footprint/revenge controls; this only changes the first tab.
+export function albumLandingPage(a: Album): 0 | 2 {
+    return a.mine.tracks?.length || a.mine.incidents?.length ? 2 : 0;
+}
 export function rank(a: Album): number { return Math.min(20, 1 + Math.floor(a.fame / 100)); }
 export function title(a: Album): string { return TITLES[Math.floor(rank(a) / 5)]; }
 export function spend(a: Album, key: Card) {
