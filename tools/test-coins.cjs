@@ -48,6 +48,7 @@ for(const [kind,affix,role,count] of [['weasel',null,null,4],['tiger',null,null,
     s.coins.advance(0,before);
     for(let i=0;i<3;i++)s.applyDamage(enemy(s,'weasel',i*110),15000,true);
     assert.equal(s.gold,before+17); // 3 x 3G and the first three-kill objective
+    assert.ok(s.floatingTexts.some(v=>v.text==='连击 ×3'&&v.critical),'三连击应有战场飘字');
     s.coins.advance(.6,s.gold);assert.equal(s.coins.shown,before);
     for(let i=0;i<50;i++)s.coins.advance(1/60,s.gold);
     assert.equal(s.coins.caption,'连收 ×3');assert.equal(s.coins.jackpot,17);assert.equal(s.coins.shown,s.gold);

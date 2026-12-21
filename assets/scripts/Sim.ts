@@ -2345,7 +2345,10 @@ export class Sim {
         this.journal.kills++;
         advancePass(this,0,enemy.role==='leader' || enemy.kind.endsWith('_boss'));
         this.combo++; this.comboTime=1.65;
-        if (this.combo===3 || this.combo===5 || this.combo%10===0) Sfx.playCombo(this.combo);
+        if (this.combo===3 || this.combo===5 || this.combo%10===0) {
+            Sfx.playCombo(this.combo);
+            this.addFloatText(`连击 ×${this.combo}`,enemy.x,enemy.y+58,'#ffd34f',this.combo>=10?22:19,true);
+        }
         if (enemy.role==='leader') {
             if (hunt(this)) this.showDrop(enemy,10);
         }
