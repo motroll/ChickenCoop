@@ -56,6 +56,13 @@ export function validRookie(r:Rookie) {
 }
 // Farm progression persists across runs. Skipping combat lessons never grants farm levels.
 export const UNLOCK = { workshop:2, talents:3, village:4, season:5, cock:6 } as const;
+// Keep the first three minutes focused on defense and the first reinforcement choice.
+// The free computer steal remains available early in the run, but only after the
+// player has seen the first air threat and reached the first choice checkpoint.
+export const FIRST_SOCIAL_WAVE = 9;
+export function firstSocialLocked(wave:number, hasStealCard:boolean, trial:boolean):boolean {
+    return trial && !hasStealCard && wave < FIRST_SOCIAL_WAVE;
+}
 const milestones = [
     {level:UNLOCK.workshop, name:'工坊、庄园布置、孵化升级与蛋餐'},
     {level:UNLOCK.talents, name:'鸡群陪伴、天赋、套装与流派手册'},

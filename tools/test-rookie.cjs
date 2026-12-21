@@ -1,10 +1,16 @@
 // node tools/test-rookie.cjs [Creator TypeScript module]
 const {assert, Sim, FarmSave, reload, storage, enemy, load, withRoll}=require('./test-workshop.cjs');
 const {bonus,matchingGear,loot}=load('./Workshop');
-const {takePrize,farmAccess,nextUnlock,lessonStage}=load('./Rookie');
+const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,firstSocialLocked}=load('./Rookie');
 const {advancePass,collectPass,period}=load('./HarvestPass');
 const {claim}=load('./Journal');
 const {pairProblem}=load('./Orchard');
+{
+    assert.ok(firstSocialLocked(FIRST_SOCIAL_WAVE-1,false,true),'首访体验应在第9波前保持锁定');
+    assert.ok(!firstSocialLocked(FIRST_SOCIAL_WAVE,false,true),'第9波应开放首访体验');
+    assert.ok(!firstSocialLocked(1,true,true),'已有偷鸡卡时不应额外阻塞');
+    assert.ok(!firstSocialLocked(1,false,false),'非体验场景不应套用新手节奏门槛');
+}
 {
     // A skipped lesson must not grant access or consume items before the unlock.
     let s=new Sim();s.rookie.guided=false;s.rookie.accessFloor=1;s.bag[1]=3;

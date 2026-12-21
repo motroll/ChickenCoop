@@ -2,6 +2,7 @@ import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransfor
 import { crown } from './ArenaView';
 import { paintSign } from './FarmBoard';
 import { trialLeft } from './Album';
+import { FIRST_SOCIAL_WAVE, firstSocialLocked } from './Rookie';
 import { guardFrame, GuardArt } from './GuardArt';
 import { coopTier } from './Growth';
 import { skinKey } from './HarvestPass';
@@ -369,14 +370,18 @@ export class VillageMap {
             h.node.active=i<(pic?.birds||0);if(!h.node.active)return;
             this.art.show(h,i%3?'yard/hen_common':'yard/chick_common');
         });
+        const trialLocked=!own&&!this.c.online&&firstSocialLocked(this.s.wave,!!bag.steal,!!trialLeft(this.s.album));
+        this.choices[0].node.active=!trialLocked;
         this.choices[0].updateBg(helping?'#645342':red);
         this.choices[0].updateText(helping?'驻防中 · 暂停潜入':own?`布置逮贼卡  ×${bag.trap}`:`偷鸡  ·  ${bag.steal?'持卡 '+bag.steal:(!this.c.online&&trialLeft(this.s.album))?'体验 1 次':'无卡'}`);
         this.choices[1].updateText(own?'接鸡回家':`拜访送米  ·  持卡 ${bag.gift}`);
         const revenge=!!this.c.mine.tracks?.includes(y.id);
         this.choices[2].node.active=!own && (revenge||!!this.c.online);
         this.choices[2].updateText(revenge?'追踪反击':this.s.album.friends.includes(y.id)?'取消好友':'加为好友');
-        this.message((this.c.online?(own?'我的庄园':'邻居最近同步的庄园'):'电脑练习场')+'   ·   '+watchLabel(y.watch)+'   ·   只影响邻里鸡栏，主农场安全'+
-            (!own&&!this.c.online&&!bag.steal&&trialLeft(this.s.album)?'   ·   体验卡可用 1 次':''));
+        this.message(trialLocked
+            ? `电脑练习场   ·   第 ${FIRST_SOCIAL_WAVE} 波后开放首访体验   ·   先守住前几波`
+            : (this.c.online?(own?'我的庄园':'邻居最近同步的庄园'):'电脑练习场')+'   ·   '+watchLabel(y.watch)+'   ·   只影响邻里鸡栏，主农场安全'+
+                (!own&&!this.c.online&&!bag.steal&&trialLeft(this.s.album)?'   ·   体验卡可用 1 次':''));
         this.caseSecond=-1;this.lastFrame=-1;this.update();
     }
     celebrateLike(){this.likedAt=Date.now();}

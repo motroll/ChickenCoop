@@ -5,6 +5,7 @@ const { Sim, FarmSave, load, assert } = require('./test-workshop.cjs');
 const { prepare } = require('./bench-campaign.cjs');
 const Daily = load('./Daily');
 const { VillageClient } = load('./VillageClient');
+const { FIRST_SOCIAL_WAVE } = load('./Rookie');
 const { tickAlbum } = load('./Album');
 const { OPEN_DAY } = load('./HarvestPass');
 
@@ -59,7 +60,7 @@ async function run() {
             prepared = s.wave;
             prepare(s, 'mixed', ledger);
         }
-        if (!socialDone && elapsed >= 180) {
+        if (!socialDone && elapsed >= 270 && s.wave >= FIRST_SOCIAL_WAVE) {
             socialDone = true;
             const old = Math.random;
             Math.random = () => 0;
