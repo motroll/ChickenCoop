@@ -1,0 +1,23 @@
+# 木桶评分卡
+
+评估基线：2026-12-21，评分只采用现有 `tools/test-*.cjs`、`tools/bench-*.cjs` 的实跑输出，或源码中的具体分支/常量。当前仓库确认：`E:/AIGame/ChickenCoop`。
+
+| 木板 | 分数 | 证据（文件:行号 或 命令+关键输出行） | 到 8 分还差什么（一句可验证的话） |
+|---|---:|---|---|
+| 战斗手感与反馈 | 7.8 | `node tools/test-coins.cjs <typescript>` → `Coins: enemy tiers, early bounty, chests, flight, spending, reload, overflow and exact jackpot passed`；`node tools/test-report.cjs <typescript>` → `Watch reports, save migration, eagle lures, opening eggs, fallback placement and elite waves passed`；`assets/scripts/BattleReport.ts:44-53` 有空军拦截、破甲、密集火力、打断四类确定性归因。 | bench 需要证明普通击杀、暴击和金币飞行三档反馈在同一波次都能被记录且不丢失。 |
+| 难度与节奏 | 7.2 | `node tools/bench-challenge.cjs <typescript> 24 --profiles=combat,mixed,laser,farm` → combat/mixed 主线 `cleared:24, failed:0`；laser `cleared:5, failed:19`；combat 守夜 `cleared:24, below60:4`；combat 无响应 `cleared:15, failed:9`；`assets/scripts/Sim.ts:2478-2502` 固定第 13 波濒死并恢复。 | 主线至少一波必须有“需要玩家操作才能止损”的可复现机制，并用响应/不响应两组 bench 证明胜率和掉血差异。 |
+| 农场经营 | 7.3 | `node tools/test-balance.cjs <typescript>` → `permanent upgrades, legacy HP, fortification cap, wave pacing and hatch odds passed`；`assets/scripts/Sim.ts:392-399` 的 `farmRouteSummary` 输出丰收/育雏/修缮路线实际收益；当前 HUD 只在准备阶段显示该摘要。 | 同一存档经营路线切换前后，结算记录必须显示对应战斗收益且 bench 能给出可重复差值。 |
+| 养成与个体感 | 7.0 | `node tools/test-orchard.cjs <typescript>` → `personalities and shield passed`；`assets/scripts/Sim.ts:205-212` 的 `traitCue` 只生成运行时提示，`assets/scripts/Orchard.ts:84-126` 只计算 flee/guard/eat 意图；现有输出没有“某只鸡救过我”的可回看记录。 | 至少一只鸡的护雏/报信/觅食关键事件要写入现有战报并在名册可见，且同局重放顺序一致。 |
+| 邻里社交 | 7.3 | `node tools/bench-social-loop.cjs` → `samples:1000`、偷鸡 `rate:1`、被偷 `rate:0.939`、复仇条件成功率 `conditionalRate:1`；`assets/scripts/VillageMap.ts:380` 有 `追踪反击` 入口。 | bench 需要证明首日不会同时堆出全部社交事件，并且被偷提示能把玩家带到可用的反击入口。 |
+| 留存与每日 | 7.6 | `node tools/bench-return-path.cjs` → 第 2 天“守住 5 波 · 领第一份契约”、第 3 天“偷鸡 → 被偷 → 追踪反击”、第 7 天“领取丰收节 +12 米”；`node tools/bench-festival.cjs` → 新目标达成率 `8201/10000 = 0.8201`；`assets/scripts/Daily.ts:105-106` 在第 7 天只允许未领取时显示领取目标。 | 7 天路径还要有重复进入/重复点击不重复发奖的实跑断言，并输出每天只有一个主行动。 |
+| 表现与 UI | 7.4 | `node tools/verify-mobile-layout.cjs` → portrait `scale:0.428489`、landscape `scale:0.966666`；`node temp/coop-quality-gate.cjs` → `PASSED 40 /40`；`assets/scripts/UIKit.ts:12-55` 有统一字号、颜色、圆角和三色按钮 token。 | 主要弹窗需要有一条自动化布局断言，证明长标题、状态和按钮在竖屏不越界。 |
+| 技术稳定 | 8.5 | `node temp/coop-quality-gate.cjs` → `git diff --check OK`、`go vet ./... OK`、`go test ./... OK`、`go build ... OK`、`PASSED 40 /40`。 | 保持现状；若要继续加分，需要故障注入或存档兼容的新增实跑证据。 |
+| 上手友好 | 7.2 | `node tools/first-ten-minutes.cjs <typescript>` → 每日奖励 0.0 分钟、孵化/变异 2.0 分钟、三选一 2.8 分钟、偷鸡 4.5 分钟、被偷第 2 天、濒死 6.9 分钟；`node tools/bench-opening.cjs` → guide `defeats:0, meanHp:624.5, meanPlaced:3`，idle `defeats:8`。 | 首日首次社交必须有明确的“进入/查看”触达，同时不能让前三分钟再次堆叠两个以上新操作。 |
+
+## 第 1 步结论
+
+当前最低木板：**养成与个体感，7.0/10**。第 2 步只处理这一块，先把既有战报/名册机制接上个体事件记录，不新增系统或资源。
+
+## 复评记录
+
+（第 2 步完成后追加补前/补后分数、实跑命令和关键输出。）
