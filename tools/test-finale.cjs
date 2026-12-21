@@ -5,12 +5,22 @@ const {mutate,resolveEvent,chapter,contract,circuitPrize}=load('./Adventure');
 // The campaign clutch is deterministic, recoverable, and scoped to story wave 13.
 {
     const s = new Sim();
-    s.wave = 13; s.waveState = 'fighting';
-    s.damageCoop(1);
+    s.wave = 13; s.waveState = 'prepare'; s.waveTimer = 0;
+    s.update(.1);
+    const clutchSlot = s.spawnQueue.find(p => p.kind === 'lion' && p.clutch);
+    assert.ok(clutchSlot, '第 13 波必须真实编入一只撞栏狮王');
+    for (let i = 0; i < 120 && !s.enemies.some(e => e.kind === 'lion'); i++) s.update(.1);
+    const lion = s.enemies.find(e => e.kind === 'lion');
+    assert.ok(lion && lion.clutch, '第 13 波撞栏事件必须由真实狮王触发');
+    lion.x = 0; lion.y = 0;
+    s.bite(lion);
     assert.equal(s.nearDeathTriggered, true);
     assert.ok(s.highlights.some(h => h.type === 'clutch' && h.icon === 'lion'));
     assert.equal(s.wave, 13);
     assert.equal(s.nearDeathWave, 13);
+    assert.equal(s.nearDeathLionId, lion.id);
+    assert.ok(Math.hypot(lion.x, lion.y) < 45, `撞栏狮王位置应贴近鸡舍：${lion.x},${lion.y}`);
+    console.log(`clutch-proof wave=13 kind=${lion.kind} id=${lion.id} pos=${lion.x.toFixed(1)},${lion.y.toFixed(1)}`);
     assert.ok(s.nearDeathMinRatio < .15);
     const hp = s.coopHp;
     s.damageCoop(99999); // protected while the danger cue is active

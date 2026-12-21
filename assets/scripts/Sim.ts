@@ -143,6 +143,7 @@ export class Sim {
     public nearDeathWave = 0;
     public nearDeathMinRatio = 1;
     public nearDeathCueLife = 0;
+    public nearDeathLionId = 0;
     private nearDeathActive = false;
     private nearDeathGuard = false;
     private nearDeathRecoveryTimer = 0;
@@ -163,6 +164,7 @@ export class Sim {
         this.nearDeathWave=0;
         this.nearDeathMinRatio=1;
         this.nearDeathCueLife=0;
+        this.nearDeathLionId=0;
         this.nearDeathActive=false;
         this.nearDeathGuard=false;
         this.nearDeathRecoveryTimer=0;
@@ -636,7 +638,7 @@ export class Sim {
             rallySeconds: this.rallySeconds, spawnTimer: this.spawnTimer, spawnQueue: this.spawnQueue, timeScale: this.timeScale,
             weatherSeconds: this.weatherSeconds, nextId: this.nextId,
             nearDeathTriggered: this.nearDeathTriggered, nearDeathRecovered: this.nearDeathRecovered,
-            nearDeathWave: this.nearDeathWave, nearDeathMinRatio: this.nearDeathMinRatio,
+            nearDeathWave: this.nearDeathWave, nearDeathMinRatio: this.nearDeathMinRatio, nearDeathLionId: this.nearDeathLionId,
         };
     }
 
@@ -1268,7 +1270,7 @@ export class Sim {
             for (let j = 0; j < count(ground); j++) {
                 const n = j + Math.floor(ground * i / batches);
                 const heavy = phase === 0 || phase === 3;
-                const lion = w >= 15 && phase !== 1 && j === 0 && (last || (heavy && i === 1));
+                const lion = (w === STORY_CLUTCH_WAVE && i === 0 && j === 0) || (w >= 15 && phase !== 1 && j === 0 && (last || (heavy && i === 1)));
                 const tiger = w >= 10 && phase !== 1 && n % (heavy ? 6 : 8) === 2;
                 const wolf = w >= 6 && n % (phase === 1 ? 7 : 4) === 1;
                 group.push(lion ? 'lion' : tiger ? 'tiger' : wolf ? 'wolf' : 'weasel');
@@ -1289,6 +1291,7 @@ export class Sim {
                 if (j < eagleAt) delay = 6 / eagleAt;
                 if (w === 3 && kind === 'eagle') delay = 1.5;
                 const slot:Arrival={ kind, rush: rush && j === 0, delay: j === group.length - 1 ? 4.8 : delay };
+                if (w === STORY_CLUTCH_WAVE && kind === 'lion') slot.clutch = true;
                 if (crossfire && j>=1 && j<=6) slot.lane=j%2?'left':'right';
                 this.spawnQueue.push(slot);
             });
@@ -1493,6 +1496,7 @@ export class Sim {
         if (slot?.escort) enemy.escort=true;
         if (role) enemy.role=role;
         if (role==='siege') startRaid(this,enemy,WINDUP);
+        if (slot?.clutch) enemy.clutch = true;
         if (role==='leader') {
             enemy.hp=enemy.maxHp=Math.round(hp*2.35); enemy.speed*=.88; enemy.goldReward=24;
         } else if (role==='treasure') {
@@ -1740,8 +1744,7 @@ export class Sim {
                 this.waveState = 'fighting';
             }
         } else if (this.waveState === 'fighting') {
-            if (this.wave === STORY_CLUTCH_WAVE && !this.nearDeathTriggered && this.enemies.some(e => !e.dead)) this.triggerNearDeath();
-            if (this.enemies.length === 0) {
+                if (this.enemies.length === 0) {
                 const completed = this.wave;
                 if (completed === this.nearDeathWave) {
                     if (this.nearDeathActive) this.recoverNearDeath();
@@ -2338,6 +2341,9 @@ export class Sim {
     /** 对敌人结算伤害 (带随机微散开防重叠) */
     public applyDamage(enemy: Enemy, dmg: number, pierce = false, roar = false, source?:TowerType, critical = false): void {
         if (enemy.dead) return;
+        // The story lion cannot be accidentally deleted before its scripted collision.
+        // It becomes damageable again after reaching the coop and triggering the cue.
+        if (enemy.clutch && !this.nearDeathTriggered) return;
         if (enemy.isAir && this.contract?.key==='sky') dmg=Math.round(dmg*1.2);
         if (enemy.shock > 0) dmg=Math.round(dmg*1.12);
         if (!pierce && !enemy.fractured) {
@@ -2432,11 +2438,12 @@ export class Sim {
         this.damageCoop(amount);
     }
     /** Start the deterministic story danger beat at the first live contact of wave 13. */
-    private triggerNearDeath(): void {
+    private triggerNearDeath(lion?: Enemy): void {
         if (this.nearDeathTriggered || this.wave !== STORY_CLUTCH_WAVE || this.wave > STORY_WAVES || this.coopHp <= 0) return;
         const target = Math.max(1, Math.floor(this.coopMaxHp * .11));
         this.coopHp = Math.min(this.coopHp, target);
         this.nearDeathTriggered = true;
+        this.nearDeathLionId = lion?.id || 0;
         this.nearDeathWave = this.wave;
         this.nearDeathMinRatio = this.coopHp / Math.max(1, this.coopMaxHp);
         this.nearDeathActive = true;
@@ -2482,8 +2489,8 @@ export class Sim {
 
         // First contact on story wave 13 always creates the same danger beat.
         // It is deterministic, visible, and protected from turning into a loss.
-        if (this.wave === STORY_CLUTCH_WAVE && this.wave <= STORY_WAVES && !this.nearDeathTriggered) {
-            this.triggerNearDeath();
+        if (this.wave === STORY_CLUTCH_WAVE && this.wave <= STORY_WAVES && !this.nearDeathTriggered && attacker?.clutch) {
+            this.triggerNearDeath(attacker);
             return;
         }
         if (this.nearDeathGuard && this.wave === this.nearDeathWave && this.nearDeathRecovered) {

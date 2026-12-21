@@ -73,6 +73,7 @@ export interface Enemy {
     spent?: boolean;
     role?: EnemyRole;
     escort?: boolean;
+    clutch?: boolean; // Story wave 13 lion that visibly collides with the coop.
     dig?: number;
     dug?: boolean;
     prepared?: boolean;

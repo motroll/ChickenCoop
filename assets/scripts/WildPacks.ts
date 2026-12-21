@@ -7,7 +7,7 @@ import { distSq } from './Utils';
 type Lane=Enemy['pathSide'];
 export interface Arrival {
     kind:EnemyKind; delay:number; rush?:boolean; role?:Enemy['role']; affix?:Affix;
-    maneuver?:true; fork?:Lane; lane?:Lane; signal?:'flank'|'pincer'; escort?:boolean;
+    maneuver?:true; fork?:Lane; lane?:Lane; signal?:'flank'|'pincer'; escort?:boolean; clutch?:boolean;
 }
 // The last two groups overlap on late ambush nights. No extra units or loot.
 export function highFlightWave(wave:number) {return wave>=18 && wave%5===3;}
