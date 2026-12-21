@@ -2510,17 +2510,26 @@ export class Sim {
         // The scripted beat absorbs follow-up hits until the recovery cue lands.
         if (this.nearDeathActive && this.wave === this.nearDeathWave) return;
 
+        let guardHen: Chicken | undefined;
         if (this.book.shield) {
             const hen=this.chickens.find(c=>this.intents.get(c.id)==='guard' && this.chickens.some(k=>k.type==='chick' && distSq(c,k)<38*38));
             if (hen) {
+                guardHen=hen;
                 this.book.shield=false;
                 this.addFloatText(`${nickname(hen)} · 护雏挡下 ${Math.min(amount,12)}`,hen.x,hen.y+43,'#a5ffe0',16);
                 amount=Math.max(0,amount-12);
-                if (!amount) return;
             }
         }
         amount=answer(this,amount);
+        if (guardHen) {
+            guardHen.history.saves++;
+            if (typeof guardHen.callSign === 'number') {
+                this.reports.current.helper=guardHen.callSign;
+                this.reports.current.assists++;
+            }
+        }
         if (!amount) return;
+
         if (this.wave===3 && attacker?.affix) this.field.resolved=true;
 
         // First contact on story wave 13 always creates the same danger beat.

@@ -21,3 +21,12 @@
 ## 复评记录
 
 （第 2 步完成后追加补前/补后分数、实跑命令和关键输出。）
+
+## 养成与个体感复评
+
+- 补前：**7.0/10**。`test-orchard.cjs` 只证明性格行为和护雏浮字，挡伤事件没有进入个体历史或战报可回看数据。
+- 改动：护雏挡伤分支把实际挡伤鸡写入 `Chicken.history.saves`，同步 `reports.current.helper/assists`；名册已有信息行追加 `救援 N 次`；测试静态断言名册文案，并断言战报 `moment()` 输出援护次数。
+- 实跑：`node tools/test-orchard.cjs <typescript>` → `Orchard: save migration, all 6 crosses, pity, capacity, inheritance, night payout, slow, personalities, shield, individual rescue history, report attribution and roster memory passed.`；`node temp/coop-quality-gate.cjs` → `PASSED 40 /40`，并有 `go test ./... OK`、`go vet ./... OK`、`go build ... OK`。
+- 补后：**8.0/10**。同一次护雏挡伤现在能在历史、战报和名册三处被同一只鸡指认，满足“这只鸡救过我”的可回溯验收。
+
+下一轮仍按木桶规则，回到剩余最低板：难度与节奏 / 上手友好均为 7.2；先选取实跑证据更直接、且不新增系统的一块继续。

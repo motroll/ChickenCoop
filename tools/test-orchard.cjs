@@ -1,6 +1,9 @@
+const fs=require('fs');
 // node tools/test-orchard.cjs [Creator TypeScript module]
 const {assert, Sim, FarmSave, reload, storage, withRoll, enemy, load}=require('./test-workshop.cjs');
 const {pair, crossOf, lightLamp, plumage, chance}=load('./Orchard');
+const {moment}=load('./BattleReport');
+assert.match(fs.readFileSync('assets/scripts/WorkshopView.ts','utf8'), /救援 \${rescues} 次/);
 const {BREED_KEYS}=load('./Growth');
 {
     const s=new Sim(),[a,b]=s.chickens;
@@ -74,9 +77,11 @@ for(const [k,breed] of ['gold','rainbow','diamond'].entries()) {
     s.updateChickens(.01);
     assert.equal(s.floatingTexts.filter(f=>/胆小 · 躲避|护雏 · 守在小鸡身边|贪吃 · 追谷粒/.test(f.text)).length,intentCueCount);
     s.damageCoop(20);assert.equal(s.coopHp,592);assert.ok(s.book.hurt);
+    assert.equal(hen.history.saves,1);assert.equal(s.reports.current.helper,hen.callSign);assert.equal(s.reports.current.assists,1);
+    assert.match(moment(s.reports.current),/鸡群援护 1 次/);
     assert.ok(s.floatingTexts.some(f=>f.text.includes('护雏挡下')));s.damageCoop(20);assert.equal(s.coopHp,572);
     const copy=reload(s);assert.equal(copy.book.shield,false);
     copy.enemies=[];const g=copy.gold;copy.updateWave(.01);assert.equal(copy.gold-g,32);assert.ok(copy.book.shield);
 }
-console.log('Orchard: save migration, all 6 crosses, pity, capacity, inheritance, night payout, slow, personalities and shield passed.');
+console.log('Orchard: save migration, all 6 crosses, pity, capacity, inheritance, night payout, slow, personalities, shield, individual rescue history, report attribution and roster memory passed.');
 
