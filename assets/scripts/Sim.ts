@@ -4,7 +4,7 @@ import { CoinRain } from './CoinRain';
 import { kingFor, POUNCE_TIME, threatenedByTiger, withinMark, wolfSpots } from './BeastKings';
 import { reports, finishReport, recordHit } from './BattleReport';
 import { Team, TEAMS, TEAM_LEVEL, primed, partners, shielded, counterattack, discharge, intercept } from './Teamwork';
-import { answer, newHistory, affection, command, homecoming, nextName } from './FarmLife';
+import { answer, newHistory, affection, command, homecoming, nextName, nickname } from './FarmLife';
 import { forkFor, splitBatch, onPad, HEIGHT_BONUS } from './Trails';
 import { endAssault, highTarget, maneuverStep, planManeuver } from './Maneuvers';
 import { Arrival, organize } from './WildPacks';
@@ -199,6 +199,14 @@ export class Sim {
         }
     }
     public motions = new Map<number,Motion>();
+    // Personality cues are presentation-only and never enter the save file.
+    private traitCueAt = new Map<number, number>();
+    public traitCue(c: Chicken, text: string, color: string): void {
+        const last = this.traitCueAt.get(c.id) ?? -Infinity;
+        if (this.sceneTime - last < 1.25) return;
+        this.traitCueAt.set(c.id, this.sceneTime);
+        this.addFloatText(text, c.x, c.y + 52, color, 16);
+    }
     public welcome(c:Chicken,target:{x:number;y:number}=c) {
         if (!this.motions.has(c.id)) this.motions.set(c.id,{key:'bond',age:0,duration:.85,tx:target.x,ty:target.y});
     }
@@ -1627,7 +1635,7 @@ export class Sim {
                 if (intent==='eat' && this.book.grain>0) {
                     this.book.grain=0;c.peckTimer=1;
                     if (c.type==='adult') c.eggTimer+=6; else c.age+=6;
-                    this.addFloatText('抢到谷粒 +6秒',c.x,c.y+34,'#ffdc72',15);
+                    this.addFloatText(`${nickname(c)} · 贪吃捡到谷粒 · 产蛋 +6秒`,c.x,c.y+34,'#ffdc72',15);
                 }
             } else if (d < 5) {
                 c.peckTimer = rnd(1.5, 4.0);
@@ -2478,7 +2486,7 @@ export class Sim {
             const hen=this.chickens.find(c=>this.intents.get(c.id)==='guard' && this.chickens.some(k=>k.type==='chick' && distSq(c,k)<38*38));
             if (hen) {
                 this.book.shield=false;
-                this.addFloatText('护雏 · 挡下 '+Math.min(amount,12),hen.x,hen.y+43,'#a5ffe0',16);
+                this.addFloatText(`${nickname(hen)} · 护雏挡下 ${Math.min(amount,12)}`,hen.x,hen.y+43,'#a5ffe0',16);
                 amount=Math.max(0,amount-12);
                 if (!amount) return;
             }

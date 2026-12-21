@@ -1,6 +1,7 @@
 import type { Training } from './Estate';
 import type { Chicken, Egg } from './Types';
 import type { Sim } from './Sim';
+import { nickname } from './FarmLife';
 import { farmAccess, UNLOCK } from './Rookie';
 import { BREED_KEYS } from './Growth';
 import { CONFIG } from './Config';
@@ -90,8 +91,12 @@ export function instincts(s:Sim,intents:Map<number,Intent>) {
         let x:number,y:number,mode:Intent;
         if (c.type==='chick') {
             const danger=alarm || s.enemies.some(e=>!e.dead && !e.dig && distSq(c,e)<105*105);
+            const wasSheltered=!!c.shelter;
             const startle=danger && !c.shelter && c.trait===0 && distSq(c,DOOR)>16*16;
-            if (danger) c.shelter=1.1;
+            if (danger) {
+                c.shelter=1.1;
+                if (!wasSheltered && c.trait===0) s.traitCue(c, `${nickname(c)} · 胆小报信`, '#f0b429');
+            }
             if (c.shelter && !startle) {
                 c.targetX=DOOR.x;c.targetY=DOOR.y;c.peckTimer=0;
                 intents.set(c.id,'shelter');continue;

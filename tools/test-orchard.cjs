@@ -64,7 +64,10 @@ for(const [k,breed] of ['gold','rainbow','diamond'].entries()) {
     s.waveState='fighting';enemy(s,'weasel',-60);s.updateChickens(.01);
     assert.ok(timid.x< -120);assert.ok(hen.targetX>young.x && hen.targetX< -60);
     assert.equal(s.book.grain,0);assert.ok(eater.eggTimer-before>6);
-    s.damageCoop(20);assert.equal(s.coopHp,592);assert.ok(s.book.hurt);s.damageCoop(20);assert.equal(s.coopHp,572);
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('胆小报信')));
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('贪吃捡到谷粒')));
+    s.damageCoop(20);assert.equal(s.coopHp,592);assert.ok(s.book.hurt);
+    assert.ok(s.floatingTexts.some(f=>f.text.includes('护雏挡下')));s.damageCoop(20);assert.equal(s.coopHp,572);
     const copy=reload(s);assert.equal(copy.book.shield,false);
     copy.enemies=[];const g=copy.gold;copy.updateWave(.01);assert.equal(copy.gold-g,32);assert.ok(copy.book.shield);
 }
