@@ -125,7 +125,11 @@ export class Hud {
         this.art.show(this.house, skinKey(sim.pass.skin, sim.farm.tier));
         this.resumeBtn.active = sim.regrouping;
         const weather = sim.weather.key === 'rain' ? '雨 · 雷羊 +50%' : sim.weather.key === 'snow' ? '雪 · 减速 25%' : sim.weather.name;
+        const nursery = sim.farm.path === 2
+            ? `育雏构筑 · ${sim.farm.nurtureFocus === 'tempo' ? '攻速' : '伤害'} +${sim.farm.nurtureFocus === 'tempo' ? sim.nurtureSpeedBonus : sim.nurtureBonus}%`
+            : '';
         this.weatherLabel.string = SEASONS[sim.season].name+' · '+(sim.waveState==='prepare' ? (sim.waveTimer>5?'白昼':'黄昏') : '守夜')+' · '+weather;
+        if (nursery && sim.waveState === 'prepare') this.weatherLabel.string = nursery+' · '+weather;
         if (sim.waveState==='prepare' && sim.sunrise.life>0) this.weatherLabel.string=sim.sunrise.text;
         const combat = sim.waveState === 'spawning' || sim.waveState === 'fighting';
         this.rallyBtn.node.active = combat;
@@ -198,6 +202,8 @@ export class Hud {
             if (sim.watch.hunt.active) this.weatherLabel.string=`悬赏 ${(sim.wave-1)%5+1}/5 · ${huntStatus(sim)}`;
             if (flagStrength(sim) && sim.enemies.some(e=>flagUp(sim,e))) {
                 this.weatherLabel.string=hasVeil(sim)?`旗阵限距 ${VEIL_RANGE} · ${sim.book.lamp<0?'提灯破阵':'控旗破阵'}`:`军旗减伤 ${flagStrength(sim)}% · ${sim.book.lamp<0?'提灯压制':'破甲或眩晕'}`;
+            } else if (nursery && !sim.watch.trial && !sim.watch.hunt.active && !sim.packWarning && !sim.rushCountdown) {
+                this.weatherLabel.string=nursery+' · '+weather;
             }
             const buff = sim.rallySeconds;
             const color = buff > 0 ? ACTION.secondary : !sim.canRally ? ACTION.info : ACTION.primary;
