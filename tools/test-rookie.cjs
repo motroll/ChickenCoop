@@ -43,9 +43,10 @@ const {pairProblem}=load('./Orchard');
     assert.ok(!new FarmSave(new Sim(),'floor').load());
 }
 {
-    const {recordFirst,firstRun,firstReport}=load('./Rookie');
+    const {recordFirst,firstRun,firstReport,firstVillageHint}=load('./Rookie');
     const s=new Sim();recordFirst(s,.5,true);assert.match(firstReport(s),/旧版本/);
-    s.rookie.first=firstRun();recordFirst(s,.5);recordFirst(s,.5,true);assert.ok(s.rookie.first.at[5]>=0 && s.rookie.first.at[5]<5,'开局 3 分钟内首访村庄可被记录');recordFirst(s,.5,true,true);
+    s.rookie.first=firstRun();assert.ok(firstVillageHint(s),'新存档应持续提示首次查看村庄');s.wave=30;assert.ok(firstVillageHint(s),'未查看前提示不应在第5波后消失');s.wave=1;
+    recordFirst(s,.5);recordFirst(s,.5,true);assert.ok(s.rookie.first.at[5]>=0 && s.rookie.first.at[5]<5,'开局 3 分钟内首访村庄可被记录');assert.ok(!firstVillageHint(s),'打开村庄后提示应熄灭');recordFirst(s,.5,true,true);
     const c=reload(s);assert.deepEqual(c.rookie.first.at,[-1,-1,-1,-1,-1,1,1,-1]);
     c.damageCoop(99999);assert.equal(c.rookie.first.end,1);c.init();recordFirst(c,.5);
     assert.equal(reload(c).rookie.first.seconds,1.5);assert.match(firstReport(c),/第 1 波失守/);

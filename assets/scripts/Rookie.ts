@@ -60,6 +60,11 @@ export const UNLOCK = { workshop:2, talents:3, village:4, season:5, cock:6 } as 
 // The free computer steal remains available early in the run, but only after the
 // player has seen the first air threat and reached the first choice checkpoint.
 export const FIRST_SOCIAL_WAVE = 9;
+// Keep the existing village destination visibly actionable until the player actually
+// opens it. The marker is cleared by AlbumView.openMap via recordFirst(..., true).
+export function firstVillageHint(s:Sim): boolean {
+    return !!s.rookie.first && s.rookie.first.at[5] < 0;
+}
 export function firstSocialLocked(wave:number, hasStealCard:boolean, trial:boolean):boolean {
     return trial && !hasStealCard && wave < FIRST_SOCIAL_WAVE;
 }

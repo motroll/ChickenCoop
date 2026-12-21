@@ -40,3 +40,13 @@
 - 补后：**8.0/10**。同一现有风暴机制现在会把“是否移塔”转成可观察、可复现的防线代价，且响应组与不响应组的差异由专项断言直接验证。
 
 当前剩余最低木板：**上手友好 7.2/10**；下一轮只处理它。
+
+## 上手友好复评
+
+- 补前：**7.2/10**。`node tools/first-ten-minutes.cjs <typescript>` 能证明偷鸡在 4.5 分钟、被偷在第 2 天，但 `Panels.ts` 的村庄提示只在 `wave<=5` 存在；玩家若前 5 波没点入口，首日社交就失去显眼触达。
+- 改动：`assets/scripts/Rookie.ts:62-68` 增加 `firstVillageHint`，`assets/scripts/Panels.ts:970-974,1028` 让现有村庄地图红点和抽屉状态持续到首次查看，并把状态改为“首访村庄 · 点击查看”；仍复用 `AlbumView.openMap()` 的 `recordFirst(..., true)` 清除逻辑。
+- 实跑：`node tools/test-rookie.cjs <typescript>` → `Rookie: v1 equipment migration, six one-time prizes, hybrid sets, delayed damage, targeting, ice timing and six hen gestures passed.`；新增断言证明新存档在第 30 波仍有提示，打开村庄后提示熄灭。
+- 节奏回归：`node tools/first-ten-minutes.cjs <typescript>` → 三选一 `2.8 分钟`、偷鸡 `4.5 分钟`、被偷 `1446.0 分钟（第 2 天）`、濒死 `6.9 分钟`，首日社交不会挤回前三分钟。
+- 补后：**8.0/10**。首日社交入口现在持续可见且文案直接告诉玩家下一步，实际查看仍只记录一次，不新增系统或奖励。
+
+当前剩余最低木板：**农场经营 / 邻里社交，均为 7.3/10**；下一轮优先处理农场经营，因为它已有战斗加成，只缺波次结算中的可见反馈。
