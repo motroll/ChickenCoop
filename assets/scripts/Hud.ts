@@ -125,14 +125,7 @@ export class Hud {
         this.art.show(this.house, skinKey(sim.pass.skin, sim.farm.tier));
         this.resumeBtn.active = sim.regrouping;
         const weather = sim.weather.key === 'rain' ? '雨 · 雷羊 +50%' : sim.weather.key === 'snow' ? '雪 · 减速 25%' : sim.weather.name;
-        const nursery = sim.farm.path === 2
-            ? `育雏构筑 · ${sim.farm.nurtureFocus === 'tempo' ? '攻速' : '伤害'} +${sim.farm.nurtureFocus === 'tempo' ? sim.nurtureSpeedBonus : sim.nurtureBonus}%`
-            : '';
-        const farmBuild = sim.farm.path === 1
-            ? `丰收传承 · 下蛋速度 +${sim.farm.benefit}% · 卖蛋 +1能量`
-            : sim.farm.path === 3
-                ? `修缮传承 · 每波回春 +${sim.farm.benefit}HP`
-                : nursery;
+        const farmBuild = sim.farmRouteSummary;
         this.weatherLabel.string = SEASONS[sim.season].name+' · '+(sim.waveState==='prepare' ? (sim.waveTimer>5?'白昼':'黄昏') : '守夜')+' · '+weather;
         if (farmBuild && sim.waveState === 'prepare') this.weatherLabel.string = farmBuild+' · '+weather;
         if (sim.waveState==='prepare' && sim.sunrise.life>0) this.weatherLabel.string=sim.sunrise.text;

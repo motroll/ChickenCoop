@@ -383,6 +383,17 @@ export class Sim {
     /** Visible nursery focus: damage is the legacy default, tempo trades damage for attack speed. */
     public get nurtureBonus() { return this.farm.nurtureFocus === 'damage' ? this.nurtureAdultBonus : 0; }
     public get nurtureSpeedBonus() { return this.farm.path === 2 && this.farm.nurtureFocus === 'tempo' ? this.nurtureAdultBonus : 0; }
+    /** One deterministic sentence shared by HUD and settlement for the chosen farm route. */
+    public get farmRouteSummary(): string {
+        if (this.farm.path === 1) return `丰收传承 · 下蛋速度 +${this.farm.benefit}% · 卖蛋 +1能量`;
+        if (this.farm.path === 2) {
+            const focus = this.farm.nurtureFocus === 'tempo' ? '攻速' : '伤害';
+            const value = this.farm.nurtureFocus === 'tempo' ? this.nurtureSpeedBonus : this.nurtureBonus;
+            return `育雏传承 · ${focus} +${value}% · 成年鸡 ${this.chickens.filter(c=>c.type==='adult').length} 只`;
+        }
+        if (this.farm.path === 3) return `修缮传承 · 每波回春 +${this.farm.benefit}HP`;
+        return '';
+    }
     public setNurtureFocus(focus: 'damage' | 'tempo'): boolean {
         if (this.farm.path !== 2 || (focus !== 'damage' && focus !== 'tempo')) return false;
         if (this.farm.nurtureFocus === focus) return true;

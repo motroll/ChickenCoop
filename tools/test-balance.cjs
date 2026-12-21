@@ -84,6 +84,11 @@ assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
     const ordinary = new Sim(); ordinary.journey.energy = 0;
     ordinary.sellBatch('egg', 3);
     assert.equal(ordinary.journey.energy, 0);
+    assert.match(harvest.farmRouteSummary, /丰收传承/);
+    const repair = new Sim(); repair.farm.path = 3; repair.farm.generation = 1;
+    assert.match(repair.farmRouteSummary, /修缮传承/);
+    const nursery = new Sim(); nursery.farm.path = 2; nursery.farm.generation = 1;
+    assert.match(nursery.farmRouteSummary, /育雏传承/);
 }
 {
     const s=new Sim(),a=s.journey;
