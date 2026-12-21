@@ -502,7 +502,15 @@ export class WorkshopView {
         this.lamp.node.active=stage>=5 && (s.waveState==='spawning' || s.waveState==='fighting') && !s.regrouping && !this.blocked() && !this.open && !this.hideHint();
         if (this.lamp.node.active) {
             const b=s.book;
-            this.lamp.updateText(b.lamp<0 ? `提灯 · 减速 35% / ${lampDuration(s)}秒\n${b.hurt?'每晚可用一次':'无伤不用灯，晨奖多 6G'}` : b.lamp>0 ? `灯火正盛 · ${Math.ceil(b.lamp)} 秒\n敌群减速 35%` : '灯油已尽 · 下晚补充');
+            const urgent=b.lamp<0 && !!s.field.front && s.field.front.left<=4;
+            this.lamp.node.setScale(urgent ? 1+.045*Math.sin(s.sceneTime*10) : 1, urgent ? 1+.045*Math.sin(s.sceneTime*10) : 1, 1);
+            this.lamp.updateBg(urgent ? '#f0b429' : amber);
+            this.lamp.updateText(urgent
+                ? `现在点提灯 · ${Math.ceil(s.field.front!.left)}秒\n可免本次受击`
+                : b.lamp<0 ? `提灯 · 减速 35% / ${lampDuration(s)}秒\n${b.hurt?'每晚可用一次':'无伤不用灯，晨奖多 6G'}`
+                : b.lamp>0 ? `灯火正盛 · ${Math.ceil(b.lamp)} 秒\n敌群减速 35%` : '灯油已尽 · 下晚补充');
+        } else {
+            this.lamp.node.setScale(1,1,1);
         }
         this.watchEntry.node.active=workshop && canChoose(s) && !this.open && !this.blocked() && !this.hideHint();
         if (this.watchEntry.node.active) {
