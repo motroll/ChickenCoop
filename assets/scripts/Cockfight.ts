@@ -148,17 +148,17 @@ export function statsOf(c: Chicken, bonus?: [number, number, number, number]): C
 /** 面板上展示的总战力，只用于排序和对手匹配。 */
 export const might = (s: CockStats) => Math.round(s.power * 2 + s.speed * 1.5 + s.stamina * 1.2 + s.spirit * 1.3);
 
-export interface Fighter { name: string; stats: CockStats; hp: number; max: number }
+export interface Fighter { name: string; stats: CockStats; hp: number; max: number; trait?: number }
 export type Tactic = 0 | 1 | 2;
 export const TACTICS = ['猛攻', '稳守', '游斗'];
 export const TACTIC_NOTE = ['伤害 +28%，命中 -8%', '受到伤害 -25%，自身伤害 -14%', '闪避 +12%'];
 
-export function fighter(name: string, s: CockStats): Fighter {
+export function fighter(name: string, s: CockStats, trait?: number): Fighter {
     const max = Math.round(48 + s.stamina * 6);
-    return { name, stats: s, hp: max, max };
+    return { name, stats: s, hp: max, max, trait };
 }
 
-export interface LogLine { side: 0 | 1; text: string; kind: 'hit' | 'crit' | 'miss' | 'cheer' | 'end' }
+export interface LogLine { side: 0 | 1; text: string; kind: 'hit' | 'crit' | 'miss' | 'cheer' | 'trait' | 'end' }
 export interface Duel {
     a: Fighter; b: Fighter;
     round: number;
@@ -168,6 +168,7 @@ export interface Duel {
     foeTactic: Tactic; // 对手每场随机一个战术，避免固定套路被吃死
     skills: number[];  // 我方已学技能（CockKit.SKILLS 下标）
     lines: LogLine[];
+    traitNotes: [boolean, boolean];
 }
 
 export function createDuel(a: Fighter, b: Fighter, skills: number[] = []): Duel {
@@ -176,7 +177,7 @@ export function createDuel(a: Fighter, b: Fighter, skills: number[] = []): Duel 
     b.hp = b.max;
     return {
         a, b, round: 1, over: 0, cheers: COCK_CHEERS, tactic: 0,
-        foeTactic: Math.floor(Math.random() * 3) as Tactic, skills, lines: [],
+        foeTactic: Math.floor(Math.random() * 3) as Tactic, skills, lines: [], traitNotes: [false, false],
     };
 }
 
@@ -194,6 +195,11 @@ export function rollDamage(me: CockStats, rnd: () => number): { dmg: number; cri
 function strike(d: Duel, side: 0 | 1, rnd: () => number): void {
     const me = side ? d.b : d.a, foe = side ? d.a : d.b;
     if (d.over || me.hp <= 0 || foe.hp <= 0) return;
+    if (!d.traitNotes[side] && me.trait !== undefined && me.trait >= 0 && me.trait <= 2) {
+        const cue = ['抢先闪身 · 速度 +4', '护住鸡群 · 耐力 +6', '贪吃蓄力 · 力量 +5'][me.trait];
+        d.lines.push({ side, text: `${me.name} ${cue}`, kind: 'trait' });
+        d.traitNotes[side] = true;
+    }
     const mine = side === 0 ? d.tactic : d.foeTactic;
     const theirs = side === 0 ? d.foeTactic : d.tactic;
     // 猛攻降命中、游斗降对手命中，稳守的减伤在下面按"防守方"结算。

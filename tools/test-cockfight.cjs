@@ -188,6 +188,13 @@ for (let i = 0; i < 300; i++) {
     };
     const results=[0,1,2].map(wins);
     ok(Math.max(...results)-Math.min(...results)>=8,'同装备不同性格应产生可测胜率差：'+results.join('/'));
+
+    const shown=[0,1,2].map(trait=>{
+        const d=C.createDuel(C.fighter('鸡',stats(trait),trait),C.fighter('对手',foeStats),[]);
+        d.foeTactic=0; C.exchange(d,()=>.01);
+        return d.lines.some(line=>line.kind==='trait' && line.text.includes(['速度 +4','耐力 +6','力量 +5'][trait]));
+    });
+    ok(shown.every(Boolean),'三种性格必须各有一次确定性战斗反馈');
 }
 // 11. 技能实际生效：固定随机数，比较有无技能的同一击
 const fixed = () => .5;

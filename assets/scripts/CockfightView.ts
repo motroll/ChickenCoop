@@ -258,7 +258,7 @@ export class CockfightView {
             this.book=saved;
         }
         this.sparring=practice;this.feedback='';
-        this.duel=createDuel(fighter('我方',statsOf(bird,kitBonus(this.kit))),this.foe,[...this.kit.skills]);
+        this.duel=createDuel(fighter('我方',statsOf(bird,kitBonus(this.kit)),bird.trait),this.foe,[...this.kit.skills]);
         this.duel.tactic=this.preferred;this.phase='fight';this.tick=0;
         Sfx.playTriumph();
         this.paint();
@@ -359,8 +359,12 @@ export class CockfightView {
             this.art.show(this.foeArt, 'yard/hen_gold');
             meter(this.mineBar, this.duel.a.hp / this.duel.a.max, 200, '#5fd08a');
             meter(this.foeBar, this.duel.b.hp / this.duel.b.max, 200, '#e2705a');
-            const lines = this.duel.lines.slice(-3).map(l => l.text);
-            this.log.forEach((l, i) => { l.string = lines[i] || ''; });
+            const lines = this.duel.lines.slice(-3);
+            this.log.forEach((l, i) => {
+                const line = lines[i];
+                l.string = line?.text || '';
+                l.color = hexColor(line?.kind === 'trait' ? '#f0b429' : '#e8dcc0');
+            });
         } else {
             this.foeName.string = bird && stats
                 ? `${this.foe.name} · ${might(this.foe.stats)}`
@@ -368,7 +372,7 @@ export class CockfightView {
             this.art.show(this.foeArt, 'yard/hen_gold');
             meter(this.mineBar, 1, 200, '#5fd08a');
             meter(this.foeBar, 1, 200, '#e2705a');
-            this.log.forEach(l => { l.string = ''; });
+            this.log.forEach(l => { l.string = ''; l.color = hexColor('#e8dcc0'); });
             this.log[1].string = bird ? '正式赛每家限一次 · 中断按弃权计' : '没有成年鸡，先去孵一只';
         }
         this.tactics.forEach((b,i)=>b.updateBg(this.preferred===i?ACTION.secondary:ACTION.info));
