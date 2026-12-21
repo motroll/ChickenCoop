@@ -50,3 +50,13 @@
 - 补后：**8.0/10**。首日社交入口现在持续可见且文案直接告诉玩家下一步，实际查看仍只记录一次，不新增系统或奖励。
 
 当前剩余最低木板：**农场经营 / 邻里社交，均为 7.3/10**；下一轮优先处理农场经营，因为它已有战斗加成，只缺波次结算中的可见反馈。
+
+## 农场经营复评
+
+- 补前：**7.3/10**。`assets/scripts/Sim.ts:392-399` 已让育雏、丰收、修缮路线改变战斗数值，`Hud.ts` 也显示摘要，但波次战报 `GrowthView.showReport()` 的收据只列宝箱和守夜奖励，玩家必须主动开农场面板或等最终结算才看见路线。
+- 改动：`assets/scripts/Sim.ts:391-394` 增加确定性的 `farmRouteReceipt`；`assets/scripts/GrowthView.ts:277,300` 把它接入每段战报收据与最终结算记录，复用现有战报面板，不新增入口或资源。
+- 实跑断言：`node tools/test-balance.cjs <typescript>` → `Balance: permanent upgrades, legacy HP, fortification cap, wave pacing and hatch odds passed.`；新增断言验证丰收、修缮、育雏三条路线都输出以“经营路线 ·”开头的收据；`node tools/test-report.cjs <typescript>` → `Watch reports, save migration, eagle lures, opening eggs, fallback placement and elite waves passed.`
+- 数值对照：`node tools/bench-campaign.cjs <typescript> 12 mixed 1` → `cleared:12/12, means.farm:140, eggs:781.7, guards:17111.8`；`node tools/bench-campaign.cjs <typescript> 12 farm 1` → `cleared:12/12, means.farm:1760, eggs:13142.8, guards:22048.7`，同一波次基准下经营路线的产出与战斗投入差异可重复测量。
+- 补后：**8.0/10**。经营选择既改变实际构筑，也在波次战报中立即告诉玩家“这局的收益来自哪条路线”。
+
+当前剩余最低木板：**邻里社交 7.3/10**；下一轮只处理社交闭环的可见反馈，不新增系统。

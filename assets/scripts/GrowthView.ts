@@ -274,6 +274,7 @@ export class GrowthView {
         if (!back) {
             receipt=`首领宝箱 ×${s.chests}  ·  ${s.chestGold}G  ·  ${s.chestXP} 经验`;
             if (s.watch.last>=0 && s.wave%5===1) receipt+='    已入袋：'+prize(s.wave-1,s.watch.last).text;
+            if (s.farmRouteReceipt) receipt += `\n${s.farmRouteReceipt}`;
         }
         const stars=end<=STORY_WAVES && end%5===0 && this.previous ? s.watch.hunt.stars[end/5-1] : 0;
         const title=stars ? `${caption} · 本章最佳 ${'★'.repeat(stars)}` : caption;
@@ -296,7 +297,7 @@ export class GrowthView {
         const best=wave>receipt.previousBest?'刷新纪录':`最高 ${s.farm.bestWave} 波`;
         this.record.string=(receipt.chests?`首领宝箱 ×${receipt.chests}   ·   `:'')+`${best}   ·   鸡舍 ${Math.ceil(s.coopHp)}/${s.coopMaxHp}   ·   鸡群 ${s.chickens.length} 只   ·   护卫 ${s.towers.length} 位`;
         this.record.string += `\n${runInsight(s.reports.previous || s.reports.current)}`;
-        if (s.farmRouteSummary) this.record.string += `\n${s.farmRouteSummary}`;
+        if (s.farmRouteReceipt) this.record.string += `\n${s.farmRouteReceipt}`;
         const finalChapter=CHAPTERS[CHAPTERS.length-1];
         const reward=story ? (receipt.first ? `首通 · ${finalChapter.prize}` : '') : `史诗${circuitPrize(circuit(wave)).name}`;
         const gold=(story?CLEAR_GOLD:0)+receipt.chests*CHEST_GOLD, xp=(story?CLEAR_XP:0)+receipt.chests*CHEST_XP;

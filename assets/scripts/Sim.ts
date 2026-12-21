@@ -389,6 +389,9 @@ export class Sim {
     public get nurtureBonus() { return this.farm.nurtureFocus === 'damage' ? this.nurtureAdultBonus : 0; }
     public get nurtureSpeedBonus() { return this.farm.path === 2 && this.farm.nurtureFocus === 'tempo' ? this.nurtureAdultBonus : 0; }
     /** One deterministic sentence shared by HUD and settlement for the chosen farm route. */
+    public get farmRouteReceipt(): string {
+        return this.farmRouteSummary ? `经营路线 · ${this.farmRouteSummary}` : '';
+    }
     public get farmRouteSummary(): string {
         if (this.farm.path === 1) return `丰收传承 · 下蛋速度 +${this.farm.benefit}% · 卖蛋 +1能量`;
         if (this.farm.path === 2) {
