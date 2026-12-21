@@ -3,6 +3,7 @@ const {assert,Sim,FarmSave,reload,storage,load}=require('./test-workshop.cjs');
 const D=load('./Daily');
 const {VillageClient}=load('./VillageClient');
 const {waitingForFirstMove}=load('./Rookie');
+const {run: runReturnPath}=require('./bench-return-path.cjs');
 const DAY=86400000, midnight=Date.UTC(2026,11,20,16);
 const realNow=Date.now;
 let now=midnight-1;
@@ -116,7 +117,11 @@ async function run(){
         now+=DAY;
     }
     panelLifecycle();
-    console.log('Daily: gameplay, ordered payouts, failed writes, midnight, streaks, v1 migration and panel lifecycle passed');
+    const returnReport=await runReturnPath();
+    assert.equal(returnReport.rows.length,7);
+    assert.ok(returnReport.loop.stole&&returnReport.loop.stolen&&returnReport.loop.revenge);
+    assert.equal(returnReport.festival.paid,true);
+    console.log('Daily: gameplay, ordered payouts, failed writes, midnight, streaks, v1 migration, panel lifecycle and seven-day return gate passed');
 }
 
 // Renderless Cocos nodes: run the actual panel, buttons, clock and save callbacks.

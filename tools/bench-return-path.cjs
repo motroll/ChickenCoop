@@ -63,6 +63,9 @@ async function run() {
                 const progress = village.festivalProgress();
                 assert.ok(progress.total >= progress.goal, `第 7 天丰收节未达成：${progress.total}/${progress.goal}`);
                 assert.match(village.claimFestival(), /丰收节奖励.*已领取/);
+                const festivalRice = village.mine.rice;
+                assert.match(village.claimFestival(), /已领取/);
+                assert.equal(village.mine.rice, festivalRice, '第 7 天重复领取不能重复发米');
             }
             rows.push({ day: day + 1, focus, main: mainActions[day], festival: day === 6 ? village.festivalProgress() : undefined });
             if (day === 6) assert.match(focus, /领取丰收节/);
@@ -73,4 +76,5 @@ async function run() {
     assert.ok(stole && stolen && revenge, '第 3 天偷鸡闭环必须完成');
     return { rows, loop: { stole, stolen, revenge }, festival: village.festivalProgress() };
 }
-run().then(report => console.log(JSON.stringify(report, null, 2))).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { run };
+if (require.main === module) run().then(report => console.log(JSON.stringify(report, null, 2))).catch(error => { console.error(error); process.exitCode = 1; });
