@@ -640,7 +640,7 @@ export class Panels {
         const effect = (n: number) => n > stock.ordinary
             ? `含 ${n-stock.ordinary} ${unit}${egg ? '特殊蛋' : '稀有鸡'} · ${rule}` : `普通${egg ? '蛋' : '鸡'}优先 · ${rule}`;
         return {
-            title, detail: `可卖 ${limit} ${unit} · 共 ${stock.totals[limit]}G\n${rule}\n点击选择数量，普通${egg ? '蛋' : '鸡'}优先`,
+            title, detail: `可卖 ${limit} ${unit} · 共 ${stock.totals[limit]}G\n${rule}\n${egg && s.farm.path===1 ? '丰收传承：每卖 1 枚蛋额外 +1 能量\n' : ''}点击选择数量，普通${egg ? '蛋' : '鸡'}优先`,
             blocked: limit ? '' : `暂无可卖的${title.slice(1)}\n${rule}`,
             batch: { limit, unit, effect, stock },
             action: n => {
@@ -1130,7 +1130,7 @@ export class Panels {
             const eta = (times: number[]) => times.length ? `${Math.max(0, Math.ceil(Math.min(...times)))}秒` : '—';
             this.meal.updateText(s.journey.meal ? '已开餐 · 本波伤害 +10%' : `蛋餐助阵 · ${s.mealCost} 蛋换伤害 +10%`);
             this.eggSale.updateText(`卖鸡蛋\n共${s.eggIncome}G`);
-            this.status.string = `鸡窝  ${s.chickens.length} / ${s.nestCapacity}   ·   饲养中 ${chicks.filter(c=>c.raising).length}`;
+            this.status.string = `鸡窝  ${s.chickens.length} / ${s.nestCapacity}   ·   饲养中 ${chicks.filter(c=>c.raising).length}${s.farm.path===1 ? '   ·   丰收卖蛋 +1 能量/枚' : ''}`;
             [adults.length,chicks.length,s.eggs.length-eggs.length,eggs.length].forEach((n,i)=>this.counters[i].string=String(n));
             this.status.color = hexColor(s.nestFull ? '#ffac78' : '#ffda84');
             const boost = s.feedBoostTimer > 0 ? ` 加速${Math.ceil(s.feedBoostTimer)}秒` : '';

@@ -74,6 +74,17 @@ assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
     const restored = new Sim(); restored.restore(heavy.snapshot());
     assert.equal(restored.farm.nurtureFocus, 'tempo');
 }
+// Harvest inheritance turns egg sales into a visible combat resource.
+{
+    const harvest = new Sim(); harvest.farm.path = 1; harvest.journey.energy = 0;
+    const before = harvest.gold;
+    assert.equal(harvest.sellBatch('egg', 3), 9);
+    assert.equal(harvest.journey.energy, 3);
+    assert.equal(harvest.gold, before + 9);
+    const ordinary = new Sim(); ordinary.journey.energy = 0;
+    ordinary.sellBatch('egg', 3);
+    assert.equal(ordinary.journey.energy, 0);
+}
 {
     const s=new Sim(),a=s.journey;
     assert.equal(nextMutationRate(a,'king'),.0025);

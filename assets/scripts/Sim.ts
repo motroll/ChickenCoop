@@ -876,6 +876,17 @@ export class Sim {
         }
     }
 
+    /** Selling eggs through the harvest legacy also charges the run's skill meter. */
+    private grantHarvestEnergy(count: number): number {
+        if (this.farm.path !== 1 || count < 1) return 0;
+        const gained = Math.min(count, 100 - this.journey.energy);
+        if (gained > 0) {
+            this.journey.energy += gained;
+            this.addFloatText(`丰收供能 +${gained} 能量`, -100, 105, '#9bffc3', 16);
+        }
+        return gained;
+    }
+
     /** 按品种卖掉指定的蛋 */
     public sellEgg(eggId: number): boolean {
         const idx = this.eggs.findIndex((e) => e.id === eggId);
@@ -883,6 +894,7 @@ export class Sim {
             const value = this.eggPrice(this.eggs[idx].breed, this.eggs[idx].parentTalent);
             this.eggs.splice(idx, 1);
             this.gold += value;
+            this.grantHarvestEnergy(1);
             Sfx.playSell();
             this.addFloatText(`+${value}G 卖蛋`, rnd(-15, 15), 70 + rnd(-6, 6), '#facc15', 15);
             return true;
@@ -923,6 +935,7 @@ export class Sim {
         else this.chickens = this.chickens.filter(c => !ids.has(c.id));
         const total = stock.totals[count];
         this.gold += total;
+        if (kind === 'egg') this.grantHarvestEnergy(count);
         Sfx.playSell();
         const label = kind === 'egg' ? '枚鸡蛋' : kind === 'chick' ? '只小鸡' : '只大鸡';
         this.addFloatText(`+${total}G 卖出${count}${label}`, rnd(-15, 15), 70, '#4ade80', 18);
