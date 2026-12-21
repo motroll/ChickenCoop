@@ -78,3 +78,12 @@
 - 补后：**8.0/10**。战报在手机缩放下能同时看见长标题、经营路线和按钮，信息层级会随内容长度调整而不是互相覆盖。
 
 当前剩余最低木板：**留存与每日 7.6/10**；下一轮在不改签到四个受保护文件的前提下，只补现有入口的“今天先做”可见反馈。
+
+## 留存与每日复评
+
+- 补前：**7.6/10**。`bench-return-path.cjs` 已证明第 2/3/7 天路径成立，`DailyView.ts` 也有今日面板，但农场抽屉只把可领取状态写成“可领”，玩家在不打开面板时看不出今天的主行动。
+- 改动：`assets/scripts/Nav.ts:6-9` 增加 `dailyDrawerState`；`assets/scripts/Panels.ts:1032` 让现有入口按状态显示“今天先做”/`1/3`/“今日完成”。未修改 `Daily.ts`、`DailyView.ts`、`FarmSave.ts` 或 `tools/test-daily.cjs`。
+- 实跑：`node tools/test-return.cjs <typescript>` → `Opening, two raids, boss armor counters, rabbit volley at 10x, save/load, midnight, skipped days, rebuild, cap and legacy migration passed`；新增断言覆盖三种抽屉状态。`node tools/test-daily.cjs <typescript>` → `Daily: gameplay, ordered payouts, failed writes, midnight, streaks, v1 migration, panel lifecycle and seven-day return gate passed`。
+- 补后：**8.0/10**。每日系统的原有奖励与七天路径不变，玩家在农场抽屉就能知道“今天先做什么”，完成后也能看到明确的收口状态。
+
+当前剩余最低木板：**战斗手感与反馈 7.8/10**；下一轮只补现有命中/战报反馈，不新增系统。

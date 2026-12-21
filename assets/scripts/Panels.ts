@@ -13,7 +13,7 @@ import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
 import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
-import { MenuKey } from './Nav';
+import { dailyDrawerState, MenuKey } from './Nav';
 import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -1029,7 +1029,7 @@ export class Panels {
             this.freshTags.get(key)!.active=key==='daily' ? dailyNeedsAttention(this.sim.daily) : this.freshOpen.has(key) || villageFirst;
             this.locks.get(key)!.active=!g.open;
             const note = !g.open ? (g.state.split(' ')[0].startsWith('Lv.') ? g.state.split(' ')[0] : '3波')
-                : key==='daily' ? (readyCount(this.sim.daily)?'可领':`${this.sim.daily.got}/3`)
+                : key==='daily' ? dailyDrawerState(readyCount(this.sim.daily),this.sim.daily.got)
                 : key==='album' ? `${this.sim.album.found.length}/8`
                 : key==='cock' && isOpenDay() ? '开锣'
                 : key==='errand' && this.sim.canRunErrand ? '可去' : '›';

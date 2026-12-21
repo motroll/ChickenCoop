@@ -4,6 +4,8 @@ const {care,companion,reunionDue,promiseText}=load('./FarmLife');
 const {openingSpot,waitingForFirstMove}=load('./Rookie');
 const {validJournal}=load('./Journal');
 const {CONFIG}=load('./Config');
+const {dailyDrawerState}=load('./Nav');
+assert.equal(dailyDrawerState(1,0),'今天先做');assert.equal(dailyDrawerState(0,1),'1/3');assert.equal(dailyDrawerState(0,3),'今日完成');
 function clear(s) {
     s.journey.due=100;s.waveState='fighting';s.enemies=[];s.updateWave(.1);
     if(s.choices.length)s.choose(s.choices[0]);
