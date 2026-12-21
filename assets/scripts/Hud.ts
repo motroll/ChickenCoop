@@ -5,7 +5,7 @@ import { captain, ORDERS } from './FarmLife';
  * 鸡舍塔防游戏 - 顶部 HUD 状态栏
  */
 
-import { Graphics, Label, Node, Sprite, UIOpacity } from 'cc';
+import { Graphics, Label, Node, Sprite, UITransform, UIOpacity } from 'cc';
 import { EVOLUTIONS, laneName } from './WildPacks';
 import { waitingForFirstMove } from './Rookie';
 import { doubleRaid, hasRaid, raidDamage } from './Siege';
@@ -90,8 +90,12 @@ export class Hud {
         wave.setPosition(-104, 0);
         this.waveLabel = gameLabel(wave, '', F.body, C.gold);
         this.waveLabel.node.setPosition(0, 12);
+        this.waveLabel.overflow = Label.Overflow.SHRINK;
+        this.waveLabel.node.getComponent(UITransform)!.setContentSize(220, F.body * 1.4);
         this.weatherLabel = gameLabel(wave, '', F.note, C.sub, false);
         this.weatherLabel.node.setPosition(0, -16);
+        this.weatherLabel.overflow = Label.Overflow.SHRINK;
+        this.weatherLabel.node.getComponent(UITransform)!.setContentSize(236, F.note * 1.4);
         const advance = gameButton(this.root, 'NextWaveBtn', 152, '迎敌', 'primary',
             () => this.onNextWaveClick?.(), paintSign, true);
         this.nextWaveBtnNode = advance.node;
@@ -102,6 +106,8 @@ export class Hud {
         farmIcon(this.rallyBtn.node,'rally',-48,12);
         this.rallyHint = gameLabel(this.rallyBtn.node, '', F.note, C.sub);
         this.rallyHint.node.setPosition(0, -12);
+        this.rallyHint.overflow = Label.Overflow.SHRINK;
+        this.rallyHint.node.getComponent(UITransform)!.setContentSize(140, F.note * 1.4);
         this.restartBtnNode = gameButton(this.root, 'RestartBtn', 152, '重建鸡舍', 'primary',
             () => this.onRestartClick?.(), paintSign, true).node;
         this.resumeBtn = gameButton(this.root, 'ResumeGuard', 152, '继续守卫', 'secondary', callbacks?.onResume, paintSign, true).node;
