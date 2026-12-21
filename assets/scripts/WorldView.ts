@@ -1,4 +1,5 @@
 import { ManorArt } from './ManorArt';
+import { FESTIVAL_DECOR } from './Manor';
 import type { Layout } from './Manor';
 import { isKing, kingHint, LAND_RADIUS, POUNCE_TIME, ROAR_RADIUS, withinMark, wolfSpots } from './BeastKings';
 import { onPad, HEIGHT_BONUS, PAD_RADIUS } from './Trails';
@@ -451,7 +452,8 @@ export class WorldView {
         Sfx.ambience(weather, sim.season, night, dt, Math.min(1, sim.enemies.length / 12));
         const decor=(this.preview || sim.manor).decor;
         this.garden.draw(sim.farm,this.clock,night,snow>.12 || sim.season===3,sim.season===2,sim.journal.scene,sim.region.index,decor);
-        this.manorArt.draw(decor,this.clock,night,snow>.12 || sim.season===3);
+        const memorial=!decor.includes(FESTIVAL_DECOR) && sim.manor.owned.includes(FESTIVAL_DECOR);
+        this.manorArt.draw(decor,this.clock,night,snow>.12 || sim.season===3,memorial);
         this.air.draw(this.clock,sim.weather.key,sim.region.index,night,sim.season);
         this.twilight.node.active=this.windows.node.active=night>0;
         this.twilight.color=rgba('#ffffff',night*(lamp?.66:1));

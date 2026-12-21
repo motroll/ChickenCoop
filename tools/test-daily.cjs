@@ -47,6 +47,13 @@ async function run(){
     assert.match(festivalClient.claimFestival(),/已领取/);
     assert.equal(festivalSim.album.mine.rice,festivalRice,'重复领取不能重复发米');
     assert.equal(festivalSim.manor.decor.filter(id=>id===FESTIVAL_DECOR).length,1,'重复领取不能重复发摆件');
+    const fullSim=new Sim(),fullSave=new FarmSave(fullSim,'festival-full'),fullClient=new VillageClient(fullSim,fullSave);
+    const {part}=load('./Manor');
+    fullSim.manor.decor.fill(part(0,2,0));fullSim.album.mine.harvest=5;
+    assert.match(fullClient.claimFestival(),/丰收节奖励.*已领取/);
+    assert.ok(fullSim.manor.owned.includes(FESTIVAL_DECOR));
+    assert.equal(fullSim.manor.decor.includes(FESTIVAL_DECOR),false,'满位不能覆盖原有摆件');
+    assert.equal(fullClient.postcard().memorial,true,'满位纪念必须出现在分享预览');
     assert.match(await client.play('like'),/请选择/);
     const broken=new VillageClient(s,{flush:()=>false});
     assert.match(await broken.play('like',broken.neighbors[0]),/撤回/);

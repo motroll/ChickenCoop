@@ -1,5 +1,5 @@
 import { validLayout, watchLabel } from './Manor';
-import { paintDecorLayer } from './ManorArt';
+import { paintDecorLayer, paintFestivalMemorial } from './ManorArt';
 import { counterPlan, exampleTrail, replay } from './Sneak';
 import { SneakView } from './SneakView';
 import { plots } from './VillageAtlas';
@@ -255,9 +255,10 @@ export class AlbumView {
         const p=row.preview;
         const scene=Number.isInteger(p.scene) && SCENES[p.scene!] ? p.scene! : 0;
         if (scene) for (const pic of this.visiting) {pic.node.active=true;this.art.show(pic,'yard/scenery_'+scene);}
-        if(p.decor && validLayout(p.decor) && p.decor.some(Boolean)) {
+        if(p.decor && validLayout(p.decor) && (p.decor.some(Boolean) || p.memorial)) {
             this.visitingGarden.clear();
             for(let l=0;l<3;l++)paintDecorLayer(this.visitingGarden,p.decor,l,0,0,false,.365);
+            if(p.memorial)paintFestivalMemorial(this.visitingGarden,0,0,false,.365);
         } else visitGarden(this.visitingGarden,row.prosperity || 0,p.chapter,scene);
         const tier=coopTier(row.level), skin=p.skin||0;
         this.caption.string=`${row.name} · ${CHAPTERS[p.chapter].name} · ${THEMES[skin-1]?.house || COOPS[tier].name} Lv.${row.level}`;

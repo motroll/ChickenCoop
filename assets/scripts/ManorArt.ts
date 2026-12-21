@@ -1,5 +1,5 @@
 import { Graphics, Node } from 'cc';
-import { design, PLOTS, style } from './Manor';
+import { design, FESTIVAL_DECOR, PLOTS, style } from './Manor';
 import { uiNode } from './UIKit';
 import { rgba, TAU } from './Utils';
 
@@ -98,6 +98,10 @@ export function paintDecorLayer(g:Graphics,decor:number[],l:number,clock:number,
         paintPart(g,id,dx+(x+(beside?31:0))*scale,dy+(y+offset)*scale,(l===0?.84:l===1?.78:.55)*scale,clock,night,snow);
     });
 }
+// When every ornament slot is occupied, keep the festival keepsake visible in the same art language without replacing a player piece.
+export function paintFestivalMemorial(g:Graphics,clock:number,night=0,snow=false,scale=1,dx=0,dy=0) {
+    paintPart(g,FESTIVAL_DECOR,dx+350*scale,dy-120*scale,.55*scale,clock,night,snow);
+}
 export class ManorArt {
     private layers:Graphics[]=[];
     private lights:Graphics;
@@ -110,8 +114,8 @@ export class ManorArt {
     constructor(parent:Node) {
         for(const key of ['Ground','Buildings','Ornaments']) this.layers.push(uiNode('Manor'+key,parent).addComponent(Graphics));
     }
-    draw(decor:number[],clock:number,night:number,snow:boolean) {
-        if(!decor.some(Boolean)) {
+    draw(decor:number[],clock:number,night:number,snow:boolean,memorial=false) {
+        if(!decor.some(Boolean) && !memorial) {
             if(this.hasDecor) {
                 for(const g of this.layers)g.clear();
                 this.cache=['','',''];this.lights.node.active=false;this.hasDecor=false;
@@ -131,6 +135,7 @@ export class ManorArt {
             if(this.cache[l]===key)continue;
             this.cache[l]=key;g.clear();
             paintDecorLayer(g,decor,l,clock,night,snow);
+            if(l===2 && memorial)paintFestivalMemorial(g,clock,night,snow);
         }
         // Windows and lanterns shine through the night tint, underneath guards and paths.
         const g=this.lights;

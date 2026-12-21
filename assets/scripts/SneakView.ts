@@ -4,7 +4,7 @@ import { guardFrame, GuardArt } from './GuardArt';
 import { coopTier } from './Growth';
 import { skinKey } from './HarvestPass';
 import { watchLabel } from './Manor';
-import { paintDecorLayer } from './ManorArt';
+import { paintDecorLayer, paintFestivalMemorial } from './ManorArt';
 import { GATE, HEN, LIMIT, Sneak, TICK } from './Sneak';
 import { Sfx } from './Sfx';
 import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
@@ -129,6 +129,7 @@ export class SneakView {
         this.art.show(this.guard,guardFrame(GUARD_KEYS[patrol?.[0]||0],patrol?.[3]||1));
         const g=this.floor;g.clear();
         if(p?.decor)for(let i=0;i<3;i++)paintDecorLayer(g,p.decor,i,0,1);
+        if(p?.memorial)paintFestivalMemorial(g,0,1,false);
         box(g,-640,-360,1280,720,'#081636',0,.64);
         g.lineWidth=2;g.strokeColor=rgba('#abddd8',.4);g.roundRect(-549,-237,1098,474,36);g.stroke();
         for(const x of [this.run.guardX,this.run.dogX])for(let y=-144;y<=144;y+=18)disc(g,x,y,2.5,'#ffd4a2',.64);

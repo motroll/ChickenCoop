@@ -6,7 +6,7 @@ import { guardFrame, GuardArt } from './GuardArt';
 import { coopTier } from './Growth';
 import { skinKey } from './HarvestPass';
 import { design, watchLabel } from './Manor';
-import { paintDecorLayer, paintPart } from './ManorArt';
+import { paintDecorLayer, paintFestivalMemorial, paintPart } from './ManorArt';
 import type { Sim } from './Sim';
 import { reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
 import { clamp, hexColor, rgba } from './Utils';
@@ -422,8 +422,10 @@ export class VillageMap {
         const second=Math.floor(t);
         if(second!==this.caseSecond){this.caseSecond=second;this.showIncident();}
         this.hens.forEach((h,i)=>{if(h.node.active)h.node.setPosition(-380+i*44+8*Math.sin(t+i),-55+19*Math.cos(i*7+t*.5));});
-        const decor=this.rows.find(p=>p.yard.id===this.selected)?.preview?.decor;
-        this.garden.clear();if(!decor)return;
-        for(let l=0;l<3;l++)paintDecorLayer(this.garden,decor,l,t,0,false,.71,-160);
+        const row=this.rows.find(p=>p.yard.id===this.selected);
+        const decor=row?.preview?.decor;
+        this.garden.clear();if(!decor && !row?.preview?.memorial)return;
+        if(decor)for(let l=0;l<3;l++)paintDecorLayer(this.garden,decor,l,t,0,false,.71,-160);
+        if(row?.preview?.memorial)paintFestivalMemorial(this.garden,t,0,false,.71,-160);
     }
 }

@@ -20,7 +20,7 @@ export const VILLAGE_URL = location?.protocol === 'https:' ? location.origin + '
 export const GUARD_KEYS = HEROES;
 export interface Standing {
     id:string; name:string; best:number; level:number; nest:number; value?:number; power?:number; score?:number; prosperity?:number;
-    preview:{decor?:number[];chapter:number;birds:number;skin?:number;season?:number;scene?:number;guards:number[][]};
+    preview:{decor?:number[];memorial?:boolean;chapter:number;birds:number;skin?:number;season?:number;scene?:number;guards:number[][]};
 }
 export interface Weekly {
     base?:number[]; boosts?:number[]; ore?:number; cards?:number;
@@ -294,14 +294,14 @@ export class VillageClient {
     private preview() {
         refreshPass(this.sim);
         // Local previews remain useful for practice, never submit inventory or pass scores.
-        const {decor,skin,chapter,scene,guards}=this.postcard();
-        return {progress:this.sim.farm,postcard:{decor,skin,chapter,scene,guards,birds:0}};
+        const {decor,memorial,skin,chapter,scene,guards}=this.postcard();
+        return {progress:this.sim.farm,postcard:{decor,memorial,skin,chapter,scene,guards,birds:0}};
     }
     public postcard() {
         const flock = Array(8).fill(0);
         for (const c of this.sim.chickens) flock[BREED_KEYS.indexOf(c.breed) + (c.type === 'adult' ? 0 : 4)]++;
         const pass=this.sim.pass;
-        const postcard = {decor:this.sim.manor.decor.slice(),skin:pass.skin,season:period(pass.day)+1,points:pass.points,flock, rare:this.sim.chickens.filter(c => c.mutation).length, chapter:this.sim.region.index, scene:this.sim.journal.scene, birds:this.sim.chickens.length,
+        const postcard = {decor:this.sim.manor.decor.slice(),memorial:this.sim.manor.owned.includes(FESTIVAL_DECOR) && !this.sim.manor.decor.includes(FESTIVAL_DECOR),skin:pass.skin,season:period(pass.day)+1,points:pass.points,flock, rare:this.sim.chickens.filter(c => c.mutation).length, chapter:this.sim.region.index, scene:this.sim.journal.scene, birds:this.sim.chickens.length,
             guards:this.sim.towers.slice(0,24).map(t => [GUARD_KEYS.indexOf(t.type),Math.round(t.x),Math.round(t.y),t.level])};
         return postcard;
     }
