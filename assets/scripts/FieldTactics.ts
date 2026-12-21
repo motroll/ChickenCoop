@@ -3,7 +3,7 @@ import type { Sim } from './Sim';
 import type { Tower } from './Types';
 import type { WeatherKey } from './Weather';
 import { distSq } from './Utils';
-import { clawHit, protector, RAID_RADIUS, roadGap } from './Siege';
+import { clawHit, guardHP, protector, RAID_RADIUS, roadGap } from './Siege';
 
 export const RESCUE_TIME=8, STRIKE_TIME=4;
 export const HAZE_TIME=2.5, HAZE_RANGE=230;
@@ -144,11 +144,23 @@ export function tickField(s:Sim,dt:number) {
         t.dazed=Math.max(t.dazed||0,(guarded?.5:1)*f.stun*power);
     }
     // Midgame storm prompts are a real manual choice: the existing lantern cancels the coop breach.
-    // Waves 15 and 17 are readable set pieces rather than hidden HP taxes.
+    // Waves 15 and 17 are readable set pieces rather than hidden HP taxes. If the player
+    // leaves the marked formation in place, the storm also tears down one exposed guard;
+    // relocating before impact prevents that structural loss.
     if ((s.wave===15 || s.wave===17) && s.book.lamp<=0 && hits>=1) {
         const breach = s.wave===15 ? 58 : 72;
         s.siegeShock(breach);
         s.addFloatText('未点提灯 · 鸡舍缺口 -'+breach,-100,150,'#ff8f62',18);
+        if (!a.moved && hits>=2) {
+            const victim=targets.filter(t=>s.towers.includes(t) && t.type!=='bull')
+                .sort((u,v)=>(guardHP(u)-(u.wear||0))-(guardHP(v)-(v.wear||0)))[0]
+                ?? targets.find(t=>s.towers.includes(t));
+            if (victim) {
+                const name=victim.type;
+                s.hitGuard(victim,Math.max(1,guardHP(victim)-(victim.wear||0)));
+                s.addFloatText('风暴拆台 · '+name+'失守',victim.x,victim.y+62,'#ff8264',18,true);
+            }
+        }
     }
     // A packed formation opens a breach. The lamp prevents the surge even if it has just been lit.
     if (hits>=3 && s.book.lamp<=0) {

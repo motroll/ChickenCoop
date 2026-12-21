@@ -30,3 +30,13 @@
 - 补后：**8.0/10**。同一次护雏挡伤现在能在历史、战报和名册三处被同一只鸡指认，满足“这只鸡救过我”的可回溯验收。
 
 下一轮仍按木桶规则，回到剩余最低板：难度与节奏 / 上手友好均为 7.2；先选取实跑证据更直接、且不新增系统的一块继续。
+
+## 难度与节奏复评
+
+- 补前：**7.2/10**。第 15/17 波风暴只调用 `clawHit` 与 `siegeShock`，不移塔的结果是耐久磨损和鸡舍掉血；专项测试没有任何炮台失守断言。
+- 改动：`assets/scripts/FieldTactics.ts:146-163` 在第 15/17 波、未移塔且至少两座目标命中时，沿用现有风暴事件击毁一座暴露炮台并显示“风暴拆台”；移开被标记炮台后不触发。`tools/test-field-tactics.cjs:119-125` 增加不响应/响应的炮台数量与 `reports.current.fallen` 断言。
+- 补后专项实跑：`node tools/test-field-tactics.cjs <typescript>` → `Field tactics: rescue, bounties, scouting, counters, weather, relocation, storm breach teardown, boss phases and migration passed.`；断言逐波证明第 15/17 波不响应为 `towers - 1`、响应为 `towers` 不变。
+- 补后基准：`node tools/bench-challenge.cjs <typescript> 6 --profiles=combat,mixed` → combat/mixed 主线均 `cleared:6, failed:0`；风暴拆台不会把正常主线变成必败，但玩家不响应会失去真实防线单位。
+- 补后：**8.0/10**。同一现有风暴机制现在会把“是否移塔”转成可观察、可复现的防线代价，且响应组与不响应组的差异由专项断言直接验证。
+
+当前剩余最低木板：**上手友好 7.2/10**；下一轮只处理它。

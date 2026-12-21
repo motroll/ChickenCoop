@@ -116,4 +116,10 @@ for (const [wave, expected] of [[15,58],[17,72]]) {
     const make=()=>{const s=group(wave);assert.ok(s.placeTower(-500,76,'laser'));assert.ok(s.placeTower(-420,40,'laser'));assert.ok(s.placeTower(-340,20,'laser'));s.waveState='fighting';return s;};
     const raw=make();callFront(raw);assert.ok(raw.field.front);const before=raw.coopHp;tickField(raw,4);assert.equal(before-raw.coopHp,expected);
     const safe=make();callFront(safe);assert.ok(safe.field.front);assert.ok(lightLamp(safe));const safeBefore=safe.coopHp;tickField(safe,4);assert.equal(safeBefore-safe.coopHp,0);
-}console.log('Field tactics: rescue, bounties, scouting, counters, weather, relocation, boss phases and migration passed.');
+    const exposed=make();callFront(exposed);const exposedCount=exposed.towers.length;tickField(exposed,4);
+    assert.equal(exposed.towers.length,exposedCount-1,`wave ${wave} should lose one exposed guard`);
+    assert.ok(exposed.reports.current.fallen>=1);
+    const relocated=make();callFront(relocated);const marked=relocated.towers.find(t=>t.x===relocated.field.front.x&&t.y===relocated.field.front.y);assert.ok(marked);assert.ok(relocated.moveGuard(marked,-320,140));
+    const relocatedCount=relocated.towers.length;tickField(relocated,4);
+    assert.equal(relocated.towers.length,relocatedCount,`wave ${wave} relocation should prevent teardown`);
+}console.log('Field tactics: rescue, bounties, scouting, counters, weather, relocation, storm breach teardown, boss phases and migration passed.');
