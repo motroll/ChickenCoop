@@ -55,6 +55,16 @@ for(const wave of [1,2,3,5,10,15]) {
     }
 }
 assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
+
+// Nursery inheritance turns the number of grown chickens into a visible combat build.
+{
+    const light = new Sim(); light.farm.path = 2; light.farm.generation = 1;
+    const heavy = new Sim(); heavy.farm.path = 2; heavy.farm.generation = 1;
+    for (let i = 0; i < 4; i++) heavy.addChicken('adult');
+    assert.ok(heavy.nurtureBonus > light.nurtureBonus);
+    assert.ok(heavy.damageFor(heavy.towers[0]) > light.damageFor(light.towers[0]));
+    assert.equal(new Sim().nurtureBonus, 0);
+}
 {
     const s=new Sim(),a=s.journey;
     assert.equal(nextMutationRate(a,'king'),.0025);

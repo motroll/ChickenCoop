@@ -8,7 +8,7 @@ import type { Sim } from './Sim';
 
 function effect(f:Farm,path:number,generation:number) {
     const n=f.boost(path,generation);
-    return ['',`产蛋速度 +${n}%`,`孵化与成长速度 +${n}%`,`每波修复 ${n} 点耐久`][path];
+    return ['',`产蛋速度 +${n}%`,`孵化与成长速度 +${n}% · 每只成年鸡护卫伤害 +${Math.max(2,Math.floor(n/4))}%（最多 +12%）`,`每波修复 ${n} 点耐久`][path];
 }
 
 export class LegacyView {

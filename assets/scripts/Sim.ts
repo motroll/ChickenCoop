@@ -363,7 +363,16 @@ export class Sim {
         const boost = this.perks.lastStand && this.coopHp <= this.coopMaxHp * .35 ? .4 : 0;
         return t.fireRate / (1 + watch + boost + (this.journey.haste > 0 ? .6 : 0) + gearPercent(this.watch, t.gear?.[2]) / 100);
     }
-    public get flockBonus() { return this.perks.flock ? Math.min(24, this.chickens.filter(c => c.type === 'adult').length * 2) : 0; }
+    /** The inherited nursery route makes grown chickens part of the battle build. */
+    public get nurtureBonus() {
+        if (this.farm.path !== 2) return 0;
+        const perAdult = Math.max(2, Math.floor(this.farm.benefit / 4));
+        return Math.min(12, this.chickens.filter(c => c.type === 'adult').length * perAdult);
+    }
+    public get flockBonus() {
+        const flock = this.perks.flock ? this.chickens.filter(c => c.type === 'adult').length * 2 : 0;
+        return Math.min(24, flock + this.nurtureBonus);
+    }
     public get goldBonus() { return this.perks.savings ? Math.min(20, 2 * Math.floor(this.gold / 50)) : 0; }
     public get interest() { return this.perks.savings ? Math.min(25, Math.floor(this.gold / 20)) : 0; }
     public bravery(t: {x: number; y: number}): number {

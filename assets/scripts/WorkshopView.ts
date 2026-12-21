@@ -829,7 +829,8 @@ export class WorkshopView {
                 status.color = hexColor(active ? '#9bffc3' : '#c2d1c9');
             });
             const base = PERK_KEYS.filter(k => !STYLES.includes(k) && s.perks[k]).map(k => `${PERKS[k].name} ×${s.perks[k]}`);
-            this.note.string = '每守住 3 波选一次 · 流派可以搭配，常规强化可以叠加 · 重建后重新选择';
+            const nurture = s.farm.path === 2 ? `育雏传承 · 成年鸡护卫伤害 +${s.nurtureBonus}%` : '';
+            this.note.string = [nurture, '每守住 3 波选一次 · 流派可以搭配，常规强化可以叠加 · 重建后重新选择'].filter(Boolean).join('  ·  ');
             this.summary.string = base.length ? base.slice(0, 3).join('    ') + '\n' + base.slice(3).join('    ') : '本局还没有常规强化';
         } else {
             const t = s.towers[this.guard];
