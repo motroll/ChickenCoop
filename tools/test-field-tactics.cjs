@@ -112,4 +112,8 @@ for(const [i,{key}] of WEATHER.entries())for(const lit of [true,false]) {
     assert.ok(read());data.run.field={...fieldOrders(),rescue:4};assert.ok(!read());
     data.run.field={...fieldOrders(),front:{key:'bogus',left:2,x:10,y:40,moved:false}};assert.ok(!read());
 }
-console.log('Field tactics: rescue, bounties, scouting, counters, weather, relocation, boss phases and migration passed.');
+for (const [wave, expected] of [[15,58],[17,72]]) {
+    const make=()=>{const s=group(wave);assert.ok(s.placeTower(-500,76,'laser'));assert.ok(s.placeTower(-420,40,'laser'));assert.ok(s.placeTower(-340,20,'laser'));s.waveState='fighting';return s;};
+    const raw=make();callFront(raw);assert.ok(raw.field.front);const before=raw.coopHp;tickField(raw,4);assert.equal(before-raw.coopHp,expected);
+    const safe=make();callFront(safe);assert.ok(safe.field.front);assert.ok(lightLamp(safe));const safeBefore=safe.coopHp;tickField(safe,4);assert.equal(safeBefore-safe.coopHp,0);
+}console.log('Field tactics: rescue, bounties, scouting, counters, weather, relocation, boss phases and migration passed.');

@@ -1769,7 +1769,7 @@ export class Sim {
                 const first=completed===STORY_WAVES && !(this.journey.claimed & (1<<this.region.index));
                 this.farm.bestWave = Math.max(previousBest, completed);
                 this.gainXP(25);
-                if (completed % 3 === 0) this.choices = rollPerks(this.perks, this.towers.map(t => t.type));
+                if (completed === 7 || (completed >= 9 && completed % 3 === 0)) this.choices = rollPerks(this.perks, this.towers.map(t => t.type));
                 const income = this.interest;
                 if (income) {
                     this.gold += income;

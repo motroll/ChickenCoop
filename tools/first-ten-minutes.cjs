@@ -33,6 +33,8 @@ function resultLine(name, value, fallback='未发生') {
 }
 async function run() {
     Date.now = () => stamp;
+    let seed = 11802;
+    Math.random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
     const s = new Sim();
     const save = new FarmSave(s, 'first-ten-minutes-local');
     const village = new VillageClient(s, save);
@@ -42,7 +44,7 @@ async function run() {
     assert.match(daily, /已放入卡册|已经领过/);
     mark('第一次领取每日奖励', 0, daily);
 
-    let elapsed = 0, prepared = 0, socialDone = false;
+    let elapsed = 0, prepared = 0, socialDone = false, stolenDone = false;
     const ledger = { guards:0, farm:0, repairs:0, eggs:0, fed:0 };
     for (let tick = 0; tick < 45000 && s.wave <= 30 && s.coopHp > 0; tick++) {
         if (s.chestReady) s.openChests();
@@ -51,7 +53,7 @@ async function run() {
             resolveEvent(s, false);
         }
         if (s.choices.length && timeline.get('第一次三选一强化') === null)
-            mark('第一次三选一强化', elapsed, `第 ${s.wave} 波结算`);
+            mark('第一次三选一强化', elapsed, `第 ${s.wave - 1} 波结算`);
         if (s.choices.length) s.choose(s.choices[0]);
         if (s.wave !== prepared) {
             prepared = s.wave;
@@ -64,12 +66,21 @@ async function run() {
             try {
                 const steal = await village.play('steal', village.neighbors[0]);
                 if (/得手/.test(steal)) mark('第一次偷鸡成功', elapsed, steal);
-                tickAlbum(s.album, 600, Date.now(), () => 0);
+            } finally { Math.random = old; }
+        }
+        // Keep the first loss out of the opening minute cluster: advance to the next Beijing day.
+        if (!stolenDone && elapsed >= 360) {
+            stolenDone = true;
+            const old = Math.random, day2 = stamp + DAY;
+            Math.random = () => 0;
+            Date.now = () => day2;
+            try {
+                tickAlbum(s.album, 480, day2, () => 0);
                 if (s.album.mine.tracks && s.album.mine.tracks.length) {
                     const incident = s.album.mine.incidents?.at(-1);
-                    mark('第一次被偷', elapsed, `${incident?.thief || '邻居'} 偷走 1 只鸡`);
+                    mark('第一次被偷', DAY / 1000 + elapsed, '第 2 天 · ' + (incident?.thief || '邻居') + ' 偷走 1 只鸡');
                 }
-            } finally { Math.random = old; }
+            } finally { Math.random = old; Date.now = () => stamp; }
         }
         s.update(.1);
         elapsed += .1;

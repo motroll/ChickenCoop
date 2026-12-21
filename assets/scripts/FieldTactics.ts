@@ -25,9 +25,9 @@ export function fieldOrders():Orders {
     return {rescue:0,haze:0,resolved:false,plan:'',x:0,y:0,front:null};
 }
 const scoutNight=(w:number)=>w>=6 && w<=30 && (w===6 || (w>=12 && w%5===2) || w%5===3);
-export const flankingStorm=(w:number)=>w===13 || w===18;
+export const flankingStorm=(w:number)=>w===13 || w===15 || w===18;
 export const rangedGuard=(t:Tower)=>['laser','fox','slingshot','tesla'].includes(t.type);
-export const stormNight=(w:number,hunt=false)=>flankingStorm(w) || (w>=21 && (w<=30 || hunt) && (w%5===3 || w%5===0));
+export const stormNight=(w:number,hunt=false)=>flankingStorm(w) || w===17 || (w>=21 && (w<=30 || hunt) && (w%5===3 || w%5===0));
 export function validOrders(o:Orders,w:number,preparing:boolean,hunt=false) {
     if (!o || typeof o.resolved!=='boolean' || !Number.isFinite(o.rescue) || o.rescue<0 || o.rescue>RESCUE_TIME
         || (o.rescue && (w!==1 || preparing || o.resolved)) || !['','left','right','cluster','rear'].includes(o.plan)
@@ -142,6 +142,13 @@ export function tickField(s:Sim,dt:number) {
         const power=flankingStorm(s.wave) ? (fed ? .45 : .75) : (fed ? .6 : 1);
         clawHit(s,t,Math.round(f.damage*power));
         t.dazed=Math.max(t.dazed||0,(guarded?.5:1)*f.stun*power);
+    }
+    // Midgame storm prompts are a real manual choice: the existing lantern cancels the coop breach.
+    // Waves 15 and 17 are readable set pieces rather than hidden HP taxes.
+    if ((s.wave===15 || s.wave===17) && s.book.lamp<=0 && hits>=1) {
+        const breach = s.wave===15 ? 58 : 72;
+        s.siegeShock(breach);
+        s.addFloatText('未点提灯 · 鸡舍缺口 -'+breach,-100,150,'#ff8f62',18);
     }
     // A packed formation opens a breach. The lamp prevents the surge even if it has just been lit.
     if (hits>=3 && s.book.lamp<=0) {

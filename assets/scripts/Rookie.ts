@@ -10,7 +10,7 @@ export const LESSONS = [
     {name:'安顿鸡群', hint:'在「养鸡」点击饲养小鸡或孵化鸡蛋', item:7},
     {name:'穿上装备', hint:'首次击杀掉装备，进工坊选护卫穿戴', item:13},
     {name:'吹响战鼓', hint:'敌人进场后点顶部「鼓舞」', item:37},
-    {name:'初试流派', hint:'守住第 3 波，选择一次强化', item:43},
+    {name:'初试流派', hint:'守住第 7 波，选择一次强化', item:43},
     {name:'双王之战', hint:'守住第 5 波，留 30 能量打断首领', item:26},
     {name:'邻里来信', hint:'当天游玩满 10 分钟，领取首批技能卡', item:32},
     {name:'蛋液强化', hint:'点场上一位护卫，在管理面板点击「喂蛋」', item:19},
@@ -19,7 +19,7 @@ export const LESSONS = [
 export const LESSON_ORDER=[0,6,1,2,3,4,5];
 export const ALL_LESSONS=(1<<LESSONS.length)-1;
 // Local first-run milestones. No user identifiers, network requests or wall-clock timestamps.
-const STEPS=['首次布防','首次饲养或入孵','首次喂蛋','守住第 3 波','首只变异鸡','首次进村','首次打开演练','守住第 5 波'];
+const STEPS=['首次布防','首次饲养或入孵','首次喂蛋','守住第 7 波','首只变异鸡','首次进村','首次打开演练','守住第 5 波'];
 export function firstRun(){return {seconds:0,at:STEPS.map(()=>-1),end:0};}
 function validFirst(v:ReturnType<typeof firstRun>){
     return !!v && Number.isFinite(v.seconds) && v.seconds>=0 && Number.isInteger(v.end) && v.end>=0 && v.end<=31
@@ -33,7 +33,7 @@ export function recordFirst(s:Sim,dt:number,visit=false,drill=false){
     if(s.towers.length>CONFIG.STARTER_TOWERS.length)mark(0);
     if(s.rookie.done&1)mark(1);
     if(s.rookie.done&64)mark(2);
-    if(s.wave>3)mark(3);
+    if(s.wave>7)mark(3);
     if(s.journey.seen.length)mark(4);
     if(visit)mark(5);
     if(drill)mark(6);

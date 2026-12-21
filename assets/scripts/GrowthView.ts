@@ -360,7 +360,7 @@ export class GrowthView {
             this.birds[i].string = `${BREEDS[k].name} · ${f.discovered.includes(k) ? count + ' 只' : '未发现'}\n基础蛋价 ${s.eggPrice(k)}G`;
         });
         const perks = PERK_KEYS.filter(k => s.perks[k]).map(k => `${PERKS[k].name} ×${s.perks[k]}`);
-        this.active.string = `第 ${s.wave} 波 · 本局强化${perks.length > 6 ? '（全部见工坊）' : ''}\n` + (perks.length ? [perks.slice(0, 3), perks.slice(3, 6)].filter(row => row.length).map(row => row.join('    ')).join('\n') : '每守住 3 波可三选一，每 5 波迎战双首领');
+        this.active.string = `第 ${s.wave} 波 · 本局强化${perks.length > 6 ? '（全部见工坊）' : ''}\n` + (perks.length ? [perks.slice(0, 3), perks.slice(3, 6)].filter(row => row.length).map(row => row.join('    ')).join('\n') : '第 7 波首次三选一，第 9 波起每 3 波一次');
         const goal=nextUnlock(s);
         let remaining = -f.xp;
         if (goal) for (let lv=f.level;lv<goal.level;lv++) remaining+=xpFor(lv);

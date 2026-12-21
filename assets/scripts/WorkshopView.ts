@@ -49,7 +49,7 @@ const jade = '#296754', blue = '#314f61', amber = '#9e4b21';
 const GUIDES = [
     '左边是护卫身上的三个槽，右边点一件装备 → 穿戴',
     '点一只鸡，看它的天赋、喜好和要不要留种',
-    '每守住 3 波可选强化，已激活的流派会在这里点亮',
+    '第 7 波首次强化，第 9 波起每 3 波一次',
     '同一个护卫凑 2 件或 3 件，自动触发套装效果',
     '按顺序做手记，做完一步领一份奖励',
     '选两只成年鸡，下一枚蛋的血统由它们决定',
@@ -848,7 +848,7 @@ export class WorkshopView {
             const nurture = nursery
                 ? `育雏构筑 · ${focus} +${focus === '护卫攻速' ? s.nurtureSpeedBonus : s.nurtureBonus}% · 成年鸡 ${s.chickens.filter(c => c.type === 'adult').length} 只`
                 : '';
-            this.note.string = [nurture, '每守住 3 波选一次 · 流派可以搭配，常规强化可以叠加 · 重建后重新选择'].filter(Boolean).join('  ·  ');
+            this.note.string = [nurture, '第 7 波首选，第 9 波起每 3 波一次 · 重建后重选'].filter(Boolean).join('  ·  ');
             this.summary.string = base.length ? base.slice(0, 3).join('    ') + '\n' + base.slice(3).join('    ') : '本局还没有常规强化';
         } else {
             const t = s.towers[this.guard];

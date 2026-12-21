@@ -61,8 +61,14 @@ const {tickAdventure}=load('./Adventure');
     const s=new Sim(), t=s.towers[0];s.farm.level=2;assert.ok(!takePrize(s,0));
     s.hatchAllEggs();assert.ok(takePrize(s,0));assert.ok(s.equip(t,7));assert.ok(takePrize(s,1));
     s.waveState='fighting';s.wave=3;const e=enemy(s);assert.ok(s.rally());assert.ok(takePrize(s,2));
-    withRoll(.99,()=>s.applyDamage(e,20000));s.enemies=[];s.updateWave(.1);assert.ok(s.choose(s.choices[0]));
-    assert.ok(takePrize(s,3));s.wave=5;s.waveState='fighting';s.updateWave(.1);assert.ok(takePrize(s,4));
+    withRoll(.99,()=>s.applyDamage(e,20000));s.enemies=[];s.updateWave(.1);assert.equal(s.choices.length,0);
+    s.journey.due=7;
+    for(let wave=4;wave<=7;wave++){
+        s.waveState='fighting';s.updateWave(.1);
+        assert.equal(s.choices.length,wave===7?3:0);
+        if(wave===5)assert.ok(takePrize(s,4));
+    }
+    s.journey.event=-1;assert.ok(s.choose(s.choices[0]));assert.ok(takePrize(s,3));
     s.journey.event=-1;s.playClock(599);assert.ok(!takePrize(s,5));s.playClock(1);assert.ok(takePrize(s,5));
     assert.equal(s.album.drops,2);assert.equal(reload(s).rookie.claimed,63);
     s.bag[5]=1;assert.deepEqual(matchingGear(t,s.bag,0),[5,13]);
