@@ -56,6 +56,57 @@ export function validRookie(r:Rookie) {
 }
 // Farm progression persists across runs. Skipping combat lessons never grants farm levels.
 export const UNLOCK = { workshop:2, talents:3, village:4, season:5, cock:6 } as const;
+
+/**
+ * The first-run ladder is intentionally expressed as data and pure predicates.
+ * UI code consumes these helpers so an unopened system has no reason to create
+ * an entry node just to paint it disabled.
+ */
+export const ONBOARDING_SEQUENCE = ['养成','任务','签到','赛季','社交'] as const;
+export type OnboardingStage = 0 | 1 | 2 | 3 | 4 | 5;
+export function firstChoiceComplete(s:Sim): boolean {
+    // Bit 8 is written by Sim.choose(). Older saves that already reached the
+    // first choice checkpoint are treated as complete for one-time migration.
+    return !!(s.rookie.done & 8) || s.farm.bestWave >= 7;
+}
+export function dailyStageUnlocked(s:Sim): boolean {
+    // Daily is deliberately a level-4/second-day tea break. The existing Daily
+    // record does not persist the first calendar day, so level 4 is the safe
+    // deterministic fallback for brand-new saves.
+    return farmAccess(s) >= UNLOCK.village && (!firstRunActive(s) || openingSeconds(s) >= 600);
+}
+export function seasonStageUnlocked(s:Sim): boolean {
+    // Keep the sign-in tea break alone on its first minute for a new player.
+    return farmAccess(s) >= UNLOCK.season && dailyStageUnlocked(s)
+        && (!firstRunActive(s) || openingSeconds(s) >= 660);
+}
+export function socialStageUnlocked(s:Sim): boolean {
+    // A successful steal is the one existing, player-driven social milestone
+    // that can open the gate early without adding a new save field.
+    return farmAccess(s) >= UNLOCK.cock || !!s.album.mine.tracks?.length;
+}
+export function taskStageUnlocked(s:Sim): boolean {
+    // Let the first choice breathe for one more checkpoint before the next
+    // system appears; this prevents two new concepts landing in one minute.
+    return farmAccess(s) >= UNLOCK.talents && firstChoiceComplete(s) && (s.wave >= 8 || s.farm.bestWave >= 8);
+}
+export function onboardingStage(s:Sim): OnboardingStage {
+    if (farmAccess(s) < UNLOCK.workshop) return 0;
+    if (!taskStageUnlocked(s)) return 1;
+    if (!dailyStageUnlocked(s)) return 2;
+    if (!seasonStageUnlocked(s)) return 3;
+    if (!socialStageUnlocked(s)) return 4;
+    return 5;
+}
+export function nextOnboardingUnlock(s:Sim): {stage:OnboardingStage; level:number; text:string} | undefined {
+    const a=farmAccess(s);
+    if (a < UNLOCK.workshop) return {stage:0,level:UNLOCK.workshop,text:'Lv.2 开放工坊'};
+    if (!taskStageUnlocked(s)) return {stage:1,level:UNLOCK.talents,text:'Lv.3 开放天赋、套装与流派手册'};
+    if (!dailyStageUnlocked(s)) return {stage:2,level:UNLOCK.village,text:'Lv.4 开放今日签到'};
+    if (!seasonStageUnlocked(s)) return {stage:3,level:UNLOCK.season,text:'Lv.5 开放赛季手册'};
+    if (!socialStageUnlocked(s)) return {stage:4,level:UNLOCK.cock,text:'Lv.6 开放村庄与斗鸡'};
+    return undefined;
+}
 // Keep the first three minutes focused on defense and the first reinforcement choice.
 // The free computer steal remains available early in the run, but only after the
 // player has seen the first air threat and reached the first choice checkpoint.

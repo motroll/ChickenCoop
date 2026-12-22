@@ -12,7 +12,7 @@
 | 长线留存 | 7.5 | `node tools/bench-return-path.cjs` → 第 2 天“守住 5 波 · 领第一份契约”、第 3 天“偷鸡 → 被偷 → 追踪反击”、第 7 天“领取丰收节”；`node tools/bench-festival.cjs` → 丰收节目标 5 的达标率 `82.01%`；`assets/scripts/Daily.ts:105-106` 只在未领取时显示第 7 天领取目标。 | 需要把七天路径的“每天一个主行动”和重复进入/重复点击不重复发奖做成自动化断言，并持续通过回归。 |
 | 表现与 UI | 7.4 | `node tools/verify-mobile-layout.cjs` → portrait `scale:0.428489,width:308.51,height:548.47`，landscape `scale:0.966666,width:1237.33,height:696`；`assets/scripts/UIKit.ts:12-55` 集中定义字号、颜色、圆角和三色按钮 token；`assets/scripts/ReportView.ts:10-19,116-121` 对长标题/双行收据切换布局。 | 需要给主要弹窗补自动化越界断言，至少覆盖长标题、状态文字和按钮在竖屏下不裁切。 |
 | 技术完成度 | 8.0 | `node temp/coop-quality-gate.cjs` → `git diff --check OK`、`go vet ./... OK`、`go test ./... OK`、`go build ... OK`、`PASSED 40 /40`；但 `village/main.go:260` 仍执行 `user.merge(*req.Progress)`，客户端整包进度可被服务端直接合并。 | 将 `village/main.go:260` 的进度写入改为服务端按操作裁决，并为伪造/越权/重复结算补 Go 测试后，才有依据升到 8.5。 |
-| 上手友好 | 7.2 | `node tools/first-ten-minutes.cjs <typescript>` → 每日奖励 `0.0` 分钟、孵化/变异 `2.0` 分钟、三选一 `2.8` 分钟（第 7 波）、偷鸡 `4.5` 分钟、被偷 `1446.0` 分钟（第 2 天）、濒死 `6.8` 分钟（第 13 波）；`node tools/bench-opening.cjs <typescript> 24` → idle `defeats:8/24`，guide `defeats:0/24`。 | 需要首日社交第一次触达有明确的“进入/查看”路径，同时自动化证明前三分钟不会再次堆叠两个以上新操作。 |
+| 上手友好 | 7.2 → 8.0 | `node tools/first-ten-minutes.cjs <typescript>` → `新系统数量：6 · 0–2分钟：1 · 每分钟上限：1`，签到 `10.0 分钟`、任务 `3.0 分钟`、赛季 `11.0 分钟`；`node tools/test-rookie.cjs <typescript>` → staged opening、老存档迁移与入口节点断言通过；全量门禁 → `PASSED 40 /40`、TypeScript/Go/diff check 全 OK。 | 已满足“0–2 分钟只有塔防、每分钟最多一个系统、签到不早于 10 分钟、未解锁入口不创建、解锁间隔显示下一步预告”；后续只需真人试玩校准文字是否易懂。 |
 
 ## 方法说明
 

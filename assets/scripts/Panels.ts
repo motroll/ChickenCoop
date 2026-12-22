@@ -6,14 +6,14 @@ import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketAr
 import { skinKey } from './HarvestPass';
 import { onPad } from './Trails';
 import { JOBS } from './Estate';
-import { farmAccess, firstVillageHint, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
+import { farmAccess, firstVillageHint, nextOnboardingUnlock, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
 import { BASE_HP, coverRange, protector, guardHP, repairPrice, salvage } from './Siege';
 import { partners, teamFor, teammate, TEAM_LEVEL, shielded } from './Teamwork';
 import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
 import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
-import { dailyDrawerState, MenuKey, nextDrawerUnlock } from './Nav';
+import { dailyDrawerState, drawerEntriesFor, MenuKey, nextDrawerUnlock } from './Nav';
 import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -150,6 +150,8 @@ export class Panels {
     private menuWasOpen = new Map<MenuKey, boolean>();
     private drawerRows = new Map<MenuKey, Node>();
     private drawerOrder: MenuKey[] = [];
+    private drawerSpecs: [MenuKey,string][] = [];
+    private drawerView?: Node;
     private hpValue:Label;
     private farmHP:Graphics;
     private techHouse:Sprite;
@@ -918,33 +920,11 @@ export class Panels {
         const stops: [MenuKey,string][] = [['daily','今日'],['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
             ['adventure','冒险契约'],['life','农场手记'],['season','赛季手册'],['cock','斗鸡擂台'],
             ['atlas','村庄地图']];
+        this.drawerView=view;
+        this.drawerSpecs=stops;
         this.drawerOrder = stops.map(([key])=>key);
-        stops.forEach(([key,name],i)=>{
-            const b=gameButton(view,`Menu_${key}`,232,name,'secondary',()=>{
-                if (this.modalOpen || this.placing) return;
-                const gate=this.menuGate.get(key)!();
-                if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
-                else this.show(`${name} · 未开放`,gate.state,true);
-            },paintSign);
-            b.node.setPosition(0,192-i*UI.height.compact);
-            b.label.node.setPosition(-16,0);
-            const icon=this.art.sprite(b.node,'Destination',40);
-            icon.node.setPosition(-88,0);
-            this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
-            onReveal(icon.node,.82,.023*i);
-            this.drawerRows.set(key,b.node);
-            this.destinations.set(key,icon);
-            const lock=uiNode('Lock',b.node);lock.setPosition(-72,-8);
-            const g=lock.addComponent(Graphics);g.fillColor=hexColor(UI.color.gold);
-            g.roundRect(-8,-8,16,12,3);g.fill();g.strokeColor=hexColor(UI.color.gold);g.lineWidth=3;
-            g.moveTo(-4,4);g.lineTo(-4,10);g.lineTo(4,10);g.lineTo(4,4);g.stroke();
-            this.locks.set(key,lock);
-            const tag=uiNode('NewTag',b.node);tag.setPosition(-72,12);
-            const dot=tag.addComponent(Graphics);dot.fillColor=hexColor(UI.color.danger);dot.circle(0,0,7);dot.fill();
-            this.freshTags.set(key,tag);
-            const state=gameLabel(b.node,'',UI.font.note,UI.color.gold);
-            state.node.setPosition(72,0);this.menuStates.set(key,state);
-        });
+        const allowed=new Set(drawerEntriesFor(this.sim));
+        stops.forEach(([key,name],i)=>{ if (allowed.has(key)) this.createDrawerRow(view,key,name,i); });
         this.menuGate.set('album', () => ({ open: true, state: `已收录 ${this.sim.album.found.length} / 8` }));
         this.menuGate.set('daily', () => {
             const d = this.sim.daily;
@@ -1006,6 +986,42 @@ export class Panels {
         this.wipeButton=wipe;
     }
 
+    private createDrawerRow(view:Node,key:MenuKey,name:string,i:number): void {
+        if (this.drawerRows.has(key)) return;
+        const b=gameButton(view,`Menu_${key}`,232,name,'secondary',()=>{
+            if (this.modalOpen || this.placing) return;
+            const gate=this.menuGate.get(key)!();
+            if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
+            else this.show(`${name} · 未开放`,gate.state,true);
+        },paintSign);
+        b.node.setPosition(0,192-i*UI.height.compact);
+        b.label.node.setPosition(-16,0);
+        const icon=this.art.sprite(b.node,'Destination',40);
+        icon.node.setPosition(-88,0);
+        this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
+        onReveal(icon.node,.82,.023*i);
+        this.drawerRows.set(key,b.node);
+        this.destinations.set(key,icon);
+        const lock=uiNode('Lock',b.node);lock.setPosition(-72,-8);
+        const g=lock.addComponent(Graphics);g.fillColor=hexColor(UI.color.gold);
+        g.roundRect(-8,-8,16,12,3);g.fill();g.strokeColor=hexColor(UI.color.gold);g.lineWidth=3;
+        g.moveTo(-4,4);g.lineTo(-4,10);g.lineTo(4,10);g.lineTo(4,4);g.stroke();
+        this.locks.set(key,lock);
+        const tag=uiNode('NewTag',b.node);tag.setPosition(-72,12);
+        const dot=tag.addComponent(Graphics);dot.fillColor=hexColor(UI.color.danger);dot.circle(0,0,7);dot.fill();
+        this.freshTags.set(key,tag);
+        const state=gameLabel(b.node,'',UI.font.note,UI.color.gold);
+        state.node.setPosition(72,0);this.menuStates.set(key,state);
+    }
+
+    private ensureDrawerRows(): void {
+        if (!this.drawerView) return;
+        const allowed=new Set(drawerEntriesFor(this.sim));
+        this.drawerSpecs.forEach(([key,name],i)=>{
+            if (allowed.has(key)) this.createDrawerRow(this.drawerView!,key,name,i);
+        });
+    }
+
     /** 抽屉底部的清档确认：4 秒内不点第二下就自己收回。 */
     private resetWipe(): void {
         if (!this.wipeArmed || Date.now() <= this.wipeArmed) return;
@@ -1026,11 +1042,14 @@ export class Panels {
     }
 
     private refreshFarm(): void {
+        this.ensureDrawerRows();
         const gates=new Map<MenuKey,{open:boolean;state:string}>();
         this.menuGate.forEach((gate,key)=>gates.set(key,gate()));
         const next=nextDrawerUnlock(key=>gates.get(key)?.open===true);
         let slot=0;
+        const allowed=new Set(drawerEntriesFor(this.sim));
         this.drawerOrder.forEach(key=>{
+            if (!allowed.has(key) || !this.drawerRows.has(key)) return;
             const g=gates.get(key)!;
             const visible=g.open || key===next;
             const row=this.drawerRows.get(key)!;
@@ -1081,9 +1100,10 @@ export class Panels {
             this.tags.get('Raise')!.node.setPosition(56,first?77:7);
             this.eggSale.node.setPosition(-56,first?77:72);
             this.tags.get('Hatch')!.node.setPosition(first?0:56,first?5:72);
-            this.farmNote.node.active=openingOnly && !s.rookie.muted;
+            const preview=nextOnboardingUnlock(s);
+            this.farmNote.node.active=!s.rookie.muted && (openingOnly || !!preview);
             this.farmNote.node.setPosition(0,first?-84:-125);
-            this.farmNote.string=growthLocked?'先堆塔 · 3分钟后开放养成':first?'守住第 1 波开科技':`Lv.${UNLOCK.workshop} 开放工坊`;
+            this.farmNote.string=growthLocked?'先堆塔 · 3分钟后开放养成':first?'守住第 1 波开科技':preview?.text || '';
             this.guardNote.node.active=stage<3 && !s.rookie.muted;
             this.guardNote.string=first?'留 45G 防飞鹰':'巡空鸮可以对空';
             this.refreshRows();
@@ -1120,7 +1140,7 @@ export class Panels {
     }
 
     public update(): void {
-        this.loginDot.active = dailyNeedsAttention(this.sim.daily);
+        this.loginDot.active = this.drawerRows.has('daily') && dailyNeedsAttention(this.sim.daily);
         this.gearFlight.update(this.sim.highlights);
         this.animateReceipt();
         this.guide();

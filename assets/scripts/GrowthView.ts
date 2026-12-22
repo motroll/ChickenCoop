@@ -6,7 +6,7 @@ import { FRIENDS, reunionDue, promiseText, nickname } from './FarmLife';
 import { LegacyView } from './LegacyView';
 import { EstateView } from './EstateView';
 import { PROJECTS } from './Estate';
-import { lessonStage, nextUnlock } from './Rookie';
+import { lessonStage, nextUnlock, socialStageUnlocked } from './Rookie';
 import { skinKey, THEMES } from './HarvestPass';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CHAPTERS, STORY_WAVES, CLEAR_GOLD, CLEAR_XP, circuitPrize, chapter, circuit } from './Adventure';
@@ -49,6 +49,9 @@ function label(node: Node, value: string, y: number, size = 16, color = '#fff5dc
 /** The profile and rewards share one input blocker, above the world and shop. */
 export class GrowthView {
     private badge: UIButton;
+    private villageLocator?: UIButton;
+    private villageOpen?:()=>void;
+    private shell: Node;
     private bar: Graphics;
     private lastProgress = '';
     private overlay: Node;
@@ -100,7 +103,8 @@ export class GrowthView {
     public get open(): boolean { return this.overlay.active; }
 
     constructor(parent: Node, private s: Sim, private save: FarmSave, resumed: boolean, private art: GuardArt, dialogs = parent, private restart = (inherited=false) => { if (!inherited) s.init(); }) {
-        this.badge = shortcut(parent, art, 'battle_rank', 'FarmLevel', 510, 312, 252, 80, () => this.showProfile(false));
+        this.shell=parent;
+        this.badge = shortcut(parent, art, 'battle_rank', 'FarmLevel', 480, 312, 192, 80, () => this.showProfile(false));
         this.badge.label.node.setPosition(32, 8);
         styleLabel(this.badge.label,UI.font.note);
         this.bar = uiNode('Experience', this.badge.node, 156, 8).addComponent(Graphics);
@@ -380,7 +384,29 @@ export class GrowthView {
         this.back.updateText(resumed && s.waveState !== 'over' ? '继续守护' : '返回农场');
         this.show(this.profile);
     }
+    /** The village shortcut is created only after the social stage is unlocked. */
+    public bindVillage(open:()=>void): void {
+        this.villageOpen=open;
+        this.ensureVillageLocator();
+    }
+    private ensureVillageLocator(): void {
+        if (this.villageLocator || !this.villageOpen || !socialStageUnlocked(this.s)) return;
+        this.villageLocator=shortcut(this.shell,this.art,'atlas','VillageLocator',604,312,52,80,this.villageOpen);
+        this.villageLocator.label.string='村庄\n自家';
+        this.villageLocator.label.fontSize=14;
+        this.villageLocator.label.lineHeight=17;
+        this.villageLocator.label.node.setPosition(0,-17);
+        const icon=this.art.sprite(this.villageLocator.node,'VillageIcon',30);
+        icon.node.setPosition(0,17);
+        this.art.show(icon,'yard/board_icon_barn');
+    }
+    private refreshVillageLocator(): void {
+        this.ensureVillageLocator();
+        if (this.villageLocator) this.villageLocator.node.active=socialStageUnlocked(this.s);
+    }
+
     public update(dt=0): void {
+        this.refreshVillageLocator();
         if (this.open) this.life?.update(dt);
         const s = this.s, f = s.farm;
         const progress = `${f.level}:${f.xp}:${f.reputation}:${this.save.status}`;

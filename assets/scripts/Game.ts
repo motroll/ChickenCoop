@@ -64,7 +64,7 @@ export class Game extends Component {
     private layoutPortrait = false;
     private hidden = false;
     private hide() { this.hidden = true; Sfx.setHidden(true); this.save?.suspend(); }
-    private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; this.daily?.openIfNew(); }
+    private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; }
     private save!: FarmSave;
     private gameStarted = false;
     private modalSeen = new WeakSet<Node>();
@@ -189,6 +189,7 @@ export class Game extends Component {
             else if (key === 'atlas') this.album.openMap();
             else if (key === 'daily') this.daily?.openPanel();
         };
+        this.growth.bindVillage(()=>this.album.openMap());
         this.album.openArenaMap=()=>this.atlas?.openPanel();
         this.cockfight.bindVillage(this.album.client);
         this.atlas.openLive=()=>this.cockfight?.openLive();
@@ -213,8 +214,7 @@ export class Game extends Component {
         Sfx.startBgm();
         if (typeof location !== 'undefined' && location.search.includes('atlas')) this.atlas?.openPanel();
         if (resumed) this.sim.addFloatText(`欢迎回来，${identity.nickname}`, 0, 110, '#e6c98b', 20);
-        // 每天第一次进游戏，先把"今天做什么、明天回来拿什么"摆在眼前。
-        this.daily?.openIfNew();
+        // 签到是角落入口里的茶点，不在首屏自动弹窗；入口由 Panels 按成长阶段创建。
     }
 
     onDestroy() {
