@@ -6,7 +6,7 @@ import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketAr
 import { skinKey } from './HarvestPass';
 import { onPad } from './Trails';
 import { JOBS } from './Estate';
-import { farmAccess, firstVillageHint, nextOnboardingUnlock, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
+import { farmAccess, firstVillageHint, growthStageUnlocked, growthUpgradeComplete, nextOnboardingUnlock, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
 import { BASE_HP, coverRange, protector, guardHP, repairPrice, salvage } from './Siege';
 import { partners, teamFor, teammate, TEAM_LEVEL, shielded } from './Teamwork';
 import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
@@ -217,7 +217,7 @@ export class Panels {
             this.sim.rookie.muted=true;
             this.update();
         },paintSign);
-        this.skip.node.setPosition(-515,-305);
+        this.skip.node.setPosition(-472,-304);
         this.farmNote=text(this.views.get('poultry')!,'',0,-78,14,'#ffdfa1');
         styleLabel(this.farmNote,UI.font.note,UI.color.sub);
         this.guardNote=text(this.views.get('defense')!,'',0,-89,14,'#ffdfa1');
@@ -931,8 +931,8 @@ export class Panels {
             return { open: true, state: todayTask(d) };
         });
         this.menuGate.set('workshop', () => {
-            const a = farmAccess(this.sim);
-            return { open: a >= UNLOCK.workshop && !openingGrowthLocked(this.sim), state: openingGrowthLocked(this.sim) ? "先堆塔 · 3分钟后开放养成" : a >= UNLOCK.workshop ? "装备与育种" : this.lockedNote(UNLOCK.workshop) };
+            const a = farmAccess(this.sim), upgraded=growthUpgradeComplete(this.sim);
+            return { open: growthStageUnlocked(this.sim) && !openingGrowthLocked(this.sim), state: openingGrowthLocked(this.sim) ? "先堆塔 · 3分钟后开放养成" : !upgraded ? "先升级一座护卫" : a >= UNLOCK.workshop ? "装备与育种" : this.lockedNote(UNLOCK.workshop) };
         });
         this.menuGate.set('errand', () => {
             const s = this.sim;
@@ -1082,8 +1082,12 @@ export class Panels {
             this.access=access;
             this.stage=stage;
             const growthLocked=openingGrowthLocked(s), small=access<UNLOCK.workshop, first=stage===1 && small, openingOnly=growthLocked || small;
+            const firstDefenseOnly=!!s.rookie.first && !!s.rookie.guided && s.wave<=1;
+            const techReady=!s.rookie.first || s.coopHp<s.coopMaxHp || s.wave>=4;
             this.openingPhase=openingPhase;
-            this.tabs.get('tech')!.node.active=!openingOnly;
+            this.tabs.get('tech')!.node.active=!firstDefenseOnly && techReady && !openingOnly;
+            this.tabs.get('farm')!.node.active=!firstDefenseOnly;
+            this.tabs.get('poultry')!.node.active=!firstDefenseOnly;
             this.tabs.get('farm')!.node.setPosition(first?62:88.5,248);
             this.tabs.get('poultry')!.node.setPosition(first?-62:-88.5,248);
             this.tabs.get('defense')!.node.setPosition(first?0:-29.5,248);

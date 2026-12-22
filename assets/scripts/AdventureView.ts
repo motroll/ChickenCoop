@@ -467,7 +467,7 @@ export class AdventureView {
     // Quick casts share the handbook's validation, targeting and save path. This strip never pauses play.
     private updateBelt(dt:number, placing:boolean) {
         const s=this.s, a=s.journey;
-        this.belt.active=NAV.drawer && lessonStage(s)>=4 && !openingSkillsLocked(s) && !placing && !this.open && !this.blocked()
+        this.belt.active=NAV.drawer && s.wave>=5 && lessonStage(s)>=4 && !openingSkillsLocked(s) && !placing && !this.open && !this.blocked()
             && !s.regrouping && !s.awaitingReward && s.waveState!=='over';
         if (!this.belt.active) {this.hintTime=0;return;}
         if (this.lastCharge!==a.energy) {

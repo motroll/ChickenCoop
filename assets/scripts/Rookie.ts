@@ -73,7 +73,7 @@ export function dailyStageUnlocked(s:Sim): boolean {
     // Daily is deliberately a level-4/second-day tea break. The existing Daily
     // record does not persist the first calendar day, so level 4 is the safe
     // deterministic fallback for brand-new saves.
-    return farmAccess(s) >= UNLOCK.village && (!firstRunActive(s) || openingSeconds(s) >= 600);
+    return farmAccess(s) >= UNLOCK.village && (!firstRunActive(s) || s.wave >= 5);
 }
 export function seasonStageUnlocked(s:Sim): boolean {
     // Keep the sign-in tea break alone on its first minute for a new player.
@@ -85,10 +85,16 @@ export function socialStageUnlocked(s:Sim): boolean {
     // that can open the gate early without adding a new save field.
     return farmAccess(s) >= UNLOCK.cock || !!s.album.mine.tracks?.length;
 }
+export function growthUpgradeComplete(s:Sim): boolean {
+    return s.towers.some(t=>t.level>1);
+}
+export function growthStageUnlocked(s:Sim): boolean {
+    return farmAccess(s) >= UNLOCK.workshop && growthUpgradeComplete(s) && (!firstRunActive(s) || s.wave >= 11);
+}
 export function taskStageUnlocked(s:Sim): boolean {
     // Let the first choice breathe for one more checkpoint before the next
     // system appears; this prevents two new concepts landing in one minute.
-    return farmAccess(s) >= UNLOCK.talents && firstChoiceComplete(s) && (s.wave >= 8 || s.farm.bestWave >= 8);
+    return farmAccess(s) >= UNLOCK.talents && firstChoiceComplete(s) && (s.wave >= 13 || s.farm.bestWave >= 13) && (!firstRunActive(s) || s.wave >= 13);
 }
 export function onboardingStage(s:Sim): OnboardingStage {
     if (farmAccess(s) < UNLOCK.workshop) return 0;
@@ -100,7 +106,9 @@ export function onboardingStage(s:Sim): OnboardingStage {
 }
 export function nextOnboardingUnlock(s:Sim): {stage:OnboardingStage; level:number; text:string} | undefined {
     const a=farmAccess(s);
-    if (a < UNLOCK.workshop) return {stage:0,level:UNLOCK.workshop,text:'Lv.2 开放工坊'};
+    if (a < UNLOCK.workshop) return {stage:0,level:UNLOCK.workshop,text:'Lv.2 开放升级'};
+    if (!growthUpgradeComplete(s)) return {stage:1,level:UNLOCK.workshop,text:'先升级一座护卫，再开放工坊'};
+    if (!growthStageUnlocked(s)) return {stage:1,level:UNLOCK.workshop,text:'守到第 11 波，再开放工坊'};
     if (!taskStageUnlocked(s)) return {stage:1,level:UNLOCK.talents,text:'Lv.3 开放天赋、套装与流派手册'};
     if (!dailyStageUnlocked(s)) return {stage:2,level:UNLOCK.village,text:'Lv.4 开放今日签到'};
     if (!seasonStageUnlocked(s)) return {stage:3,level:UNLOCK.season,text:'Lv.5 开放赛季手册'};

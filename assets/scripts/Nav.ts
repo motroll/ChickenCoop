@@ -3,7 +3,7 @@
 export const NAV = { drawer: true };
 export type MenuKey = 'daily' | 'album' | 'workshop' | 'errand' | 'adventure' | 'life' | 'season' | 'cock' | 'atlas';
 import type { Sim } from './Sim';
-import { dailyStageUnlocked, farmAccess, firstChoiceComplete, seasonStageUnlocked, socialStageUnlocked, UNLOCK } from './Rookie';
+import { dailyStageUnlocked, farmAccess, growthStageUnlocked, seasonStageUnlocked, taskStageUnlocked, socialStageUnlocked, UNLOCK } from './Rookie';
 
 // Keep the existing daily drawer entry focused on one action without touching Daily data.
 export function dailyDrawerState(ready:number,got:number): string {
@@ -21,10 +21,10 @@ export function nextDrawerUnlock(isOpen:(key:MenuKey)=>boolean): MenuKey|undefin
 /** Entries that are allowed to exist in the drawer at this growth stage. */
 export function drawerEntriesFor(s:Sim): MenuKey[] {
     const a=farmAccess(s), out:MenuKey[]=[];
-    if (a >= UNLOCK.workshop) out.push('workshop');
+    if (growthStageUnlocked(s)) out.push('workshop');
     // The first choice is the hand-off from "put down towers" to the wider
     // growth layer. Before it, the next unlock is previewed in one line only.
-    if (a >= UNLOCK.talents && firstChoiceComplete(s)) out.push('adventure','life','album');
+    if (taskStageUnlocked(s)) out.push('adventure','life','album');
     if (dailyStageUnlocked(s)) out.push('daily');
     if (a >= UNLOCK.season && seasonStageUnlocked(s)) out.push('season');
     if (socialStageUnlocked(s)) out.push('errand','cock');

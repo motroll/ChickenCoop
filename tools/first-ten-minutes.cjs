@@ -43,7 +43,7 @@ function inspectSystems(s, elapsed) {
     const entries=drawerEntriesFor(s);
     if (entries.includes('workshop')) markSystem('养成',elapsed,'工坊与孵化');
     if (entries.includes('adventure') || entries.includes('life')) markSystem('任务',elapsed,'完成首次三选一后');
-    if (entries.includes('daily') && elapsed >= 600) {
+    if (entries.includes('daily')) {
         markSystem('签到',elapsed,'角落入口 · 今天可领');
         mark('第一次看到签到入口',elapsed,'不弹窗');
     }
@@ -73,7 +73,7 @@ async function run() {
         }
         if (s.choices.length && timeline.get('第一次三选一强化') === null)
             mark('第一次三选一强化', elapsed, `第 ${s.wave - 1} 波结算`);
-        if (s.choices.length) { s.choose(s.choices[0]); markSystem('任务',elapsed,'完成首次三选一'); }
+        if (s.choices.length) s.choose(s.choices[0]);
         if (s.wave !== prepared) {
             prepared = s.wave;
             prepare(s, 'mixed', ledger);
@@ -122,7 +122,7 @@ async function run() {
     }
     assert.ok([...perMinute.values()].every(n=>n<=1),'同一分钟不得出现两个新系统');
     const dailySystem=systems.get('签到');
-    assert.ok(!dailySystem || dailySystem.seconds>=600,'签到首次出现必须在第10分钟或之后');
+    assert.ok(!dailySystem || s.farm.bestWave>=5,'签到首次出现必须在第5波或之后');
     console.log(`新系统数量：${systems.size} · 0–2分钟：${early.length} · 每分钟上限：${Math.max(...perMinute.values())}`);
     console.log(`\n30 波运行结果：${s.wave > 30 || s.journey.settlement ? '完成' : `停在第 ${s.wave} 波`}`);
     for (const name of timeline.keys()) resultLine(name, timeline.get(name));

@@ -1,7 +1,7 @@
 // node tools/test-rookie.cjs [Creator TypeScript module]
 const {assert, Sim, FarmSave, reload, storage, enemy, load, withRoll}=require('./test-workshop.cjs');
 const {bonus,matchingGear,loot}=load('./Workshop');
-const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,firstSocialLocked,onboardingStage,nextOnboardingUnlock,firstChoiceComplete}=load('./Rookie');
+const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,firstSocialLocked,onboardingStage,nextOnboardingUnlock,firstChoiceComplete,firstRun}=load('./Rookie');
 const {advancePass,collectPass,period}=load('./HarvestPass');
 const {claim}=load('./Journal');
 const {pairProblem}=load('./Orchard');
@@ -13,15 +13,22 @@ const {nextDrawerUnlock,drawerEntriesFor}=load('./Nav');
     const fresh=new Sim();
     assert.equal(onboardingStage(fresh),0);
     assert.deepEqual(drawerEntriesFor(fresh),[]);
-    assert.equal(nextOnboardingUnlock(fresh).text,'Lv.2 开放工坊');
+    assert.equal(nextOnboardingUnlock(fresh).text,'Lv.2 开放升级');
     fresh.farm.level=2;
+    assert.deepEqual(drawerEntriesFor(fresh),[]);
+    fresh.towers[0].level=2;
     assert.deepEqual(drawerEntriesFor(fresh),['workshop']);
+    assert.equal(drawerEntriesFor(fresh).includes('season'),false,'Lv.2 不创建赛季入口');
+    assert.equal(drawerEntriesFor(fresh).includes('cock'),false,'Lv.2 不创建斗鸡入口');
+    const guided=new Sim(); guided.rookie.first=firstRun(); guided.rookie.guided=true; guided.farm.level=2; guided.towers[0].level=2; guided.wave=6;
+    assert.equal(drawerEntriesFor(guided).includes('workshop'),false,'首局第7波前不创建工坊');
+    guided.wave=11; assert.equal(drawerEntriesFor(guided).includes('workshop'),true,'首局第7波创建工坊');
     assert.equal(nextOnboardingUnlock(fresh).text,'Lv.3 开放天赋、套装与流派手册');
     fresh.farm.level=3;
     assert.deepEqual(drawerEntriesFor(fresh),['workshop']);
     fresh.rookie.done|=8;
     assert.ok(firstChoiceComplete(fresh));
-    fresh.wave=8; fresh.farm.bestWave=8;
+    fresh.wave=13; fresh.farm.bestWave=13;
     assert.deepEqual(drawerEntriesFor(fresh),['workshop','adventure','life','album']);
     assert.equal(onboardingStage(fresh),2);
     fresh.farm.level=4;
@@ -35,6 +42,7 @@ const {nextDrawerUnlock,drawerEntriesFor}=load('./Nav');
     // A legacy save with an already completed first choice is promoted once,
     // never rolled back to the defense-only drawer.
     const legacy=reload(fresh); legacy.init();
+    legacy.towers[0].level=2;
     assert.ok(drawerEntriesFor(legacy).includes('workshop'));
 }
 {

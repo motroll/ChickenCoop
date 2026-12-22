@@ -140,7 +140,7 @@ export class Hud {
         if (farmBuild && sim.waveState === 'prepare') this.weatherLabel.string = farmBuild+' · '+weather;
         if (sim.waveState==='prepare' && sim.sunrise.life>0) this.weatherLabel.string=sim.sunrise.text;
         const combat = sim.waveState === 'spawning' || sim.waveState === 'fighting';
-        this.rallyBtn.node.active = combat;
+        this.rallyBtn.node.active = combat && sim.wave >= 3;
         const danger = combat && sim.threatened;
         const low = sim.coopHp <= sim.coopMaxHp * .3;
         this.hpLabel.color = hexColor(danger || low ? C.danger : C.text);
