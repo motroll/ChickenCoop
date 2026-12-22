@@ -36,7 +36,7 @@ export function validAwake(t:Tower,next:number) {
         (v.fired-1)*def.gap<=v.elapsed+.00001 && (v.fired===def.hits || v.elapsed<v.fired*def.gap);
 }
 export function charge(t:Tower,amount:number) {
-    if (t.level===5 && !t.volley) t.charge=Math.min(100,(t.charge||0)+amount);
+    if (t.level>=5 && !t.volley) t.charge=Math.min(100,(t.charge||0)+amount);
 }
 export function warded(s:Sim,e:Enemy) {
     return s.wave>=RESIST_WAVE && !!e.resolve && !e.fractured && s.book.lamp<=0;

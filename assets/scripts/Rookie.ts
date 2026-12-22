@@ -135,7 +135,7 @@ const milestones = [
     {level:UNLOCK.cock, name:'斗鸡擂台 · 装备改装与周期折算'},
     {level:PROJECTS.nursery.levels[0], name:'庄园建设 · 育雏房'},
     {level:7, name:'赤尾狐'},
-    {level:8, name:'护卫队长与终阶升级'},
+    {level:8, name:'护卫队长与高级升级'},
     {level:SPECIALTY, name:'护卫转职'},
     {level:PROJECTS.pasture.levels[0], name:'牧场扩建'},
     {level:RECIPES[0].level, name:'定向培育 · 财神鸡和冰晶鸡'},

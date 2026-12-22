@@ -788,7 +788,7 @@ export class Panels {
             const id = this.selectedTowerId;
             const t = this.sim.towers.find(t => t.id === id);
             const full = !t || t.level >= this.sim.guardCap;
-            const limit = this.sim.guardCap === 5 ? '护卫已满级' : `农场 ${this.sim.guardCap === 3 ? 5 : 8} 级开放下一级`;
+            const limit = this.sim.guardCapUnlock ? `农场 Lv.${this.sim.guardCapUnlock} 开放 Lv.${this.sim.guardCap + 1}` : '护卫已满级';
             return { title: '升级护卫', price: full ? undefined : this.sim.towerUpgradeCost(t),
                 detail: full ? limit : t.level >= 3 ? '伤害提高 30%，范围提高 6%\n攻击间隔缩短 6%，最低 0.08 秒' : t.level === 2 ? `进化为${(this.nextPath?ALTERNATE:EVOLUTION)[t.type].name}\n${(this.nextPath?ALTERNATE:EVOLUTION)[t.type].skill}` : '伤害提高 35%，范围提高 15%\n攻击间隔缩短，最低 0.08 秒',
                 blocked: full ? limit : '',
@@ -796,7 +796,7 @@ export class Panels {
             };
         });
         this.upgrade.node.setPosition(0, 1);
-        const chosen=()=>this.sim.towers.find(t=>t.id===this.selectedTowerId && t.level===5);
+        const chosen=()=>this.sim.towers.find(t=>t.id===this.selectedTowerId && t.level>=5);
         this.awaken=sign(view,'Awaken',146,41,'','#315477',()=>{
             const t=chosen();if (!t || this.modalOpen) return;
             const why=castAwake(this.sim,t);
@@ -1220,7 +1220,7 @@ export class Panels {
             const job=s.book.training?.type===t.type ? JOBS[s.book.training.job]+'·' : '';
             this.inspectTitle.string = `${job}${t.level===2?def.name:evolution?.name || def.name} · Lv.${t.level}`;
             this.inspectTitle.fontSize=job ? 14 : 16;
-            const skill=t.level===5 && alt ? MASTERY_SKILL[t.type] : evolution?.skill || def.desc;
+            const skill=t.level>=5 && alt ? MASTERY_SKILL[t.type] : evolution?.skill || def.desc;
             const shield=t.type==='bull'?`${coverRange(t)} 内挡${alt?85:60}%`:protector(s.towers,t)?'铁牛保护':'';
             this.inspectStats.fontSize=skill.length>15 || t.level===2 || t.type==='bull'?12:13;
             this.inspectStats.string = `${t.level===2?'预览 · ':''}${skill}\n伤害 ${s.damageFor(t)}  ·  ${onPad(s.region.trails,t)?'高台射程':'范围'} ${s.rangeFor(t)}\n攻击间隔 ${s.intervalFor(t).toFixed(2)} 秒\n耐久 ${guardHP(t)-(t.wear||0)} / ${guardHP(t)}${shield?' · '+shield:''}`;
@@ -1230,11 +1230,11 @@ export class Panels {
                 : stock ? `喂 ${Math.min(stock,CONFIG.EGG_FEED_MAX-fed)} 枚蛋 · 强化 ${fed}/${CONFIG.EGG_FEED_MAX}`
                     : `喂蛋强化 ${fed}/${CONFIG.EGG_FEED_MAX} · 暂无普通蛋`);
             this.feedBtn.label.fontSize=14;
-            this.upgrade.updateText(t.level >= s.guardCap ? (s.guardCap === 5 ? '已进化 · 满级' : `农场 Lv.${s.guardCap === 3 ? 5 : 8} 解锁升级`) : `${t.level === 2 ? '进化为'+evolution.name : t.level === 4 ? '终阶觉醒' : '升级护卫'} · ${s.towerUpgradeCost(t)}G`);
+            this.upgrade.updateText(t.level >= s.guardCap ? (s.guardCapUnlock ? `农场 Lv.${s.guardCapUnlock} 开放 Lv.${s.guardCap + 1}` : '已进化 · 满级') : `${t.level === 2 ? '进化为'+evolution.name : t.level === 4 ? '觉醒准备' : t.level >= 5 ? '强化护卫' : '升级护卫'} · ${s.towerUpgradeCost(t)}G`);
             this.upgrade.label.fontSize=t.level===2?14:16;
-            this.upgrade.node.active=t.level!==5;
-            this.awaken.node.active=this.mode.node.active=t.level===5;
-            if (t.level===5) {
+            this.upgrade.node.active=t.level < s.guardCap;
+            this.awaken.node.active=this.mode.node.active=t.level>=5;
+            if (t.level>=5) {
                 const ability=AWAKEN[t.type],amount=Math.floor(t.charge||0),busy=s.towers.find(p=>p.volley)?.volley;
                 const status=busy?`${(RECOVERY-busy.elapsed).toFixed(1)}s`:t.dazed?'眩晕':amount===100?'释放':amount+'%';
                 const title=ability.name+' '+status,mode=t.manual?'手动':'自动';

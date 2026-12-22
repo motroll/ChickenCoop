@@ -25,6 +25,24 @@ const { rollPerks } = load('./Growth');
 const { CONFIG } = load('./Config');
 const { loot } = load('./Workshop');
 const { outfitProfile, outfitChangedSlots } = load('./HenOutfit');
+// Tower growth is a shared-budget choice: caps unlock across farm milestones,
+// and late upgrades cost materially more than the opening tutorial upgrades.
+{
+    const s = new Sim();
+    assert.equal(s.guardCap, 3);
+    s.farm.level = 5; assert.equal(s.guardCap, 4);
+    s.farm.level = 8; assert.equal(s.guardCap, 5);
+    s.farm.level = 12; assert.equal(s.guardCap, 6);
+    s.farm.level = 16; assert.equal(s.guardCap, 7);
+    const t = s.towers[0];
+    const prices = [];
+    for (let i = 0; i < 6; i++) { prices.push(s.towerUpgradeCost(t)); t.level++; }
+    assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
+    assert.ok(prices[3] > prices[2] * 1.5);
+    t.level = 1; s.gold = 100000;
+    for (let i = 0; i < 6; i++) assert.ok(s.upgradeTower(t.id));
+    assert.equal(t.level, 7);
+}
 // Outfit profiles keep all four body silhouettes inside the same visual slots.
 {
     const profiles = ['common','gold','rainbow','diamond'].map(b => outfitProfile(b));

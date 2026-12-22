@@ -185,7 +185,12 @@ export class Sim {
         // First three at list price, then +25% per extra copy (up to triple).
         return Math.round(CONFIG.TOWERS[type].cost * (1 + .25 * clamp(copies - 2, 0, 8)));
     }
-    public get guardCap(): number { return this.farm.level >= 8 ? 5 : this.farm.level >= 5 ? 4 : 3; }
+    public get guardCap(): number {
+        return this.farm.level >= 16 ? 7 : this.farm.level >= 12 ? 6 : this.farm.level >= 8 ? 5 : this.farm.level >= 5 ? 4 : 3;
+    }
+    public get guardCapUnlock(): number {
+        return this.guardCap >= 7 ? 0 : this.guardCap === 6 ? 16 : this.guardCap === 5 ? 12 : this.guardCap === 4 ? 8 : 5;
+    }
     private tune(t: Tower): void {
         const def = CONFIG.TOWERS[t.type];
         t.damage = def.damage; t.range = def.range; t.fireRate = def.fireRate;
@@ -195,9 +200,9 @@ export class Sim {
             t.fireRate = Math.max(.08, t.fireRate * (i <= 3 ? .9 : .94));
         }
         if (t.alternate) {
-            if (t.type==='popcorn') t.fireRate/=t.level===5 ? 1.75 : 1.55;
+            if (t.type==='popcorn') t.fireRate/=t.level>=5 ? 1.75 : 1.55;
             if (t.type==='laser' || t.type==='slingshot') t.range=Math.round(t.range*1.2);
-            if (t.type==='slingshot') t.damage=Math.round(t.damage*(t.level===5 ? 1.55 : 1.35));
+            if (t.type==='slingshot') t.damage=Math.round(t.damage*(t.level>=5 ? 1.55 : 1.35));
         }
     }
     public motions = new Map<number,Motion>();
@@ -1177,7 +1182,9 @@ export class Sim {
     }
 
     public towerUpgradeCost(tower: Tower): number {
-        return Math.round(CONFIG.TOWERS[tower.type].cost * 0.8 * tower.level);
+        // Early upgrades teach the loop; Lv.4+ deliberately competes with farm growth.
+        const multipliers = [.8, 1.6, 3.0, 7.0, 11.0, 16.0];
+        return Math.round(CONFIG.TOWERS[tower.type].cost * (multipliers[tower.level - 1] || 10.0));
     }
 
     public specialize(t:Tower,alternate:boolean):boolean {
@@ -1205,7 +1212,7 @@ export class Sim {
         Sfx.playBuild();
         this.spawnParticles(tower.x, tower.y, '#fbbf24', 18);
         const path=(tower.alternate?ALTERNATE:EVOLUTION)[tower.type];
-        this.addFloatText(tower.level === 5 ? `终阶 · ${path.name}` : tower.level === 3 ? `进化 · ${path.name}` : `升级 Lv.${tower.level}!`, tower.x, tower.y + 30, '#f59e0b', 18);
+        this.addFloatText(tower.level === 5 ? `觉醒 · ${path.name}` : tower.level === 3 ? `进化 · ${path.name}` : `强化 Lv.${tower.level}!`, tower.x, tower.y + 30, '#f59e0b', 18);
         return true;
     }
 
@@ -2094,7 +2101,7 @@ export class Sim {
     private fireTower(tower: Tower, target: Enemy): void {
         // Let a pose finish even if ten simulation steps fire again in the same display frame.
         if (!tower.recoilTimer) tower.recoilTimer = ACTION_TIME.guard;
-        const alt=tower.alternate, final=tower.level===5;
+        const alt=tower.alternate, final=tower.level>=5;
         const evolved = tower.level >= 3 && !alt;
         const crit = worn(tower, 0)?.crit || 0;
         const roar = crit > 0;

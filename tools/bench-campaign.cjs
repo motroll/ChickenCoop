@@ -69,7 +69,7 @@ function play(s,mode,seed,lamp=false){
         if(change)loss[prepared]=(loss[prepared]||0)+change;
     }
     assert.ok(s.coopHp<=0 || (s.wave===31 && s.journey.settlement),`stalled ${mode} seed ${seed} wave ${s.wave}`);
-    return {mode,seed,initial,hatches:s.farm.hatched-hatched,held:s.wave-1,hp:s.coopHp,damage,level:s.farm.level,towers:s.towers.length,gold:s.gold,...ledger,checkpoints,loss};
+    return {mode,seed,initial,hatches:s.farm.hatched-hatched,held:s.wave-1,hp:s.coopHp,damage,level:s.farm.level,towers:s.towers.length,towerLevels:s.towers.reduce((n,t)=>n+t.level,0),maxTowerLevel:s.towers.length?Math.max(...s.towers.map(t=>t.level)):0,gold:s.gold,...ledger,checkpoints,loss};
 }
 // Also allow bench-defense to audit this exact purchasing policy against passive placements.
 module.exports={play,prepare};
@@ -93,7 +93,7 @@ if (require.main===module) {
             rows.forEach((row,i)=>{
                 const avg=k=>Math.round(row.reduce((n,r)=>n+r[k],0)/samples*10)/10;
                 console.log(JSON.stringify({strategy,lamp,run:i+1,samples,perfect:row.filter(r=>r.held===30 && !r.damage).length,cleared:row.filter(r=>r.held===30).length,
-                    held:row.map(r=>r.held),means:Object.fromEntries(['initial','held','hp','damage','level','towers','gold','guards','farm','repairs','eggs','fed','hatches'].map(k=>[k,avg(k)])),damagingWaves:Array.from({length:30},(_,j)=>[j+1,row.filter(r=>r.loss[j+1]).length]).filter(v=>v[1]),firstCheckpoints:row[0].checkpoints}));
+                    held:row.map(r=>r.held),means:Object.fromEntries(['initial','held','hp','damage','level','towers','gold','guards','farm','repairs','eggs','fed','hatches'].map(k=>[k,avg(k)])),towerLevels:row.map(r=>r.towerLevels),maxTowerLevel:row.map(r=>r.maxTowerLevel),damagingWaves:Array.from({length:30},(_,j)=>[j+1,row.filter(r=>r.loss[j+1]).length]).filter(v=>v[1]),firstCheckpoints:row[0].checkpoints}));
             });
         }
     } finally {Math.random=random;}

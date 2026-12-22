@@ -614,7 +614,7 @@ export class WorldView {
             pedestal(base,type,x,y-9,r,snow);
             moveGuard(node,g,tower,cy,size,sim.sceneTime);
             dressGuard(this.art,node,tower===this.movingGuard?undefined:tower,80,slotSize<=78);
-            if (level===5 && (selected===tower || tower.charge===100)) {
+            if (level>=5 && (selected===tower || tower.charge===100)) {
                 const color=AWAKEN[type].color, full=tower.charge===100;
                 const pulse=full?Math.sin(sim.sceneTime*5)*1.3:0;
                 base.lineWidth=2.5;base.strokeColor=rgba(color,.85);
@@ -681,7 +681,7 @@ export class WorldView {
             for (let i = 0; i < level; i++) {
                 const px = x + (i - (level - 1) / 2) * 8;
                 g.fillColor = hexColor('#683a2c'); g.circle(px, y - 16, 3.8); g.fill();
-                g.fillColor = hexColor(level===5?'#c0faff':'#ffd04b'); g.circle(px, y - 16, 2.6); g.fill();
+                g.fillColor = hexColor(level>=5?'#c0faff':'#ffd04b'); g.circle(px, y - 16, 2.6); g.fill();
             }
         }
 

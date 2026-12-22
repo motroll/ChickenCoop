@@ -9,7 +9,7 @@ export const BASE_HP:Record<TowerType,number> = {
     bull:260, trap:180, popcorn:120, frost:120, tesla:105, slingshot:85, fox:90, laser:80,
 };
 export function guardHP(t: Tower): number { return BASE_HP[t.type] + 40 * (t.level - 1); }
-export function coverRange(t?:Tower) { return t?.alternate ? (t.level===5 ? 165 : 145) : 115; }
+export function coverRange(t?:Tower) { return t?.alternate ? (t.level>=5 ? 165 : 145) : 115; }
 export function protector(towers:Tower[], point:Point, moving?:Tower) {
     let best:Tower|undefined, gap=Infinity;
     for (const t of towers) {
