@@ -5,6 +5,12 @@ const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,firstSocial
 const {advancePass,collectPass,period}=load('./HarvestPass');
 const {claim}=load('./Journal');
 const {pairProblem}=load('./Orchard');
+const {nextDrawerUnlock}=load('./Nav');
+{
+    assert.equal(nextDrawerUnlock(key=>['daily','album','errand','atlas'].includes(key)),'workshop');
+    assert.equal(nextDrawerUnlock(key=>key!=='adventure'),'adventure');
+    assert.equal(nextDrawerUnlock(()=>true),undefined);
+}
 {
     assert.ok(firstSocialLocked(FIRST_SOCIAL_WAVE-1,false,true),'首访体验应在第9波前保持锁定');
     assert.ok(!firstSocialLocked(FIRST_SOCIAL_WAVE,false,true),'第9波应开放首访体验');

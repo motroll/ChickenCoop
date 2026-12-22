@@ -8,3 +8,9 @@ export function dailyDrawerState(ready:number,got:number): string {
     if (ready>0) return '今天先做';
     return got>=3 ? '今日完成' : `${got}/3`;
 }
+
+// Show one future destination at a time so the drawer teaches the next step instead of listing every lock.
+export const DRAWER_PROGRESSION: readonly MenuKey[] = ['workshop','adventure','life','season','cock'];
+export function nextDrawerUnlock(isOpen:(key:MenuKey)=>boolean): MenuKey|undefined {
+    return DRAWER_PROGRESSION.find(key=>!isOpen(key));
+}

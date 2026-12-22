@@ -13,7 +13,7 @@ import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
 import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CONFIG } from './Config';
-import { dailyDrawerState, MenuKey } from './Nav';
+import { dailyDrawerState, MenuKey, nextDrawerUnlock } from './Nav';
 import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
 import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -148,6 +148,8 @@ export class Panels {
     private freshTags = new Map<MenuKey, Node>();
     private freshOpen = new Set<MenuKey>();
     private menuWasOpen = new Map<MenuKey, boolean>();
+    private drawerRows = new Map<MenuKey, Node>();
+    private drawerOrder: MenuKey[] = [];
     private hpValue:Label;
     private farmHP:Graphics;
     private techHouse:Sprite;
@@ -916,6 +918,7 @@ export class Panels {
         const stops: [MenuKey,string][] = [['daily','今日'],['album','图鉴'],['workshop','工坊'],['errand','出门跑腿'],
             ['adventure','冒险契约'],['life','农场手记'],['season','赛季手册'],['cock','斗鸡擂台'],
             ['atlas','村庄地图']];
+        this.drawerOrder = stops.map(([key])=>key);
         stops.forEach(([key,name],i)=>{
             const b=gameButton(view,`Menu_${key}`,232,name,'secondary',()=>{
                 if (this.modalOpen || this.placing) return;
@@ -929,6 +932,7 @@ export class Panels {
             icon.node.setPosition(-88,0);
             this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
             onReveal(icon.node,.82,.023*i);
+            this.drawerRows.set(key,b.node);
             this.destinations.set(key,icon);
             const lock=uiNode('Lock',b.node);lock.setPosition(-72,-8);
             const g=lock.addComponent(Graphics);g.fillColor=hexColor(UI.color.gold);
@@ -1022,8 +1026,17 @@ export class Panels {
     }
 
     private refreshFarm(): void {
-        this.menuGate.forEach((gate,key)=>{
-            const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!,g=gate();
+        const gates=new Map<MenuKey,{open:boolean;state:string}>();
+        this.menuGate.forEach((gate,key)=>gates.set(key,gate()));
+        const next=nextDrawerUnlock(key=>gates.get(key)?.open===true);
+        let slot=0;
+        this.drawerOrder.forEach(key=>{
+            const g=gates.get(key)!;
+            const visible=g.open || key===next;
+            const row=this.drawerRows.get(key)!;
+            row.active=visible;
+            if (visible) row.setPosition(0,192-slot++*UI.height.compact);
+            const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!;
             // 由锁变开的那一刻打一次 NEW，玩家点过就不再多嘴。
             const was=this.menuWasOpen.get(key);
             this.menuWasOpen.set(key,g.open);
