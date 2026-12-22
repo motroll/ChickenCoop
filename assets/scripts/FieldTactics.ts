@@ -170,7 +170,13 @@ export function tickField(s:Sim,dt:number) {
     // A packed formation opens a breach. The lamp prevents the surge even if it has just been lit.
     if (hits>=3 && s.book.lamp<=0) {
         // Even in a crowd larger than the target cap, a successful relocation breaks the encirclement.
-        if(s.wave>=23 && hits===5 && !a.moved)o.dense=true;
+        if(s.wave>=23 && hits===5 && !a.moved) {
+            o.dense=true;
+            if (s.wave===23) {
+                s.siegeShock(64);
+                s.addFloatText('拥挤阵型 · 鸡舍缺口 -64',-100,120,'#ff8f62',18);
+            }
+        }
         o.haze=o.dense ? DENSE_TIME : HAZE_TIME;
         for (const e of s.enemies) if (!e.dead) e.sprint=Math.max(e.sprint||0,2.5);
         s.addFloatText('兽群趁乱冲锋！',-100,120,'#ffad66',19);

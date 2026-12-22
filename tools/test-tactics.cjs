@@ -30,6 +30,23 @@ assert.equal(roadGap([[{x:0,y:0},{x:150,y:0}]],{x:75,y:-40}),40);
     assert.ok(passive.s.towers.length<2,'unanswered wave 18 storm must tear down one exposed guard');
     assert.equal(responded.s.towers.length,2,'responding wave 18 storm must preserve the formation');
 }
+{
+    // Five guards inside the wave 23 storm circle create a real late-midgame formation check.
+    const make=(moved)=>{
+        const s=setup();
+        for (const [x,y,type] of [[-284,-35,'laser'],[-230,-65,'popcorn'],[-190,-65,'frost'],[-150,-65,'tesla'],[-190,-105,'bull']])
+            guard(s,type,x,y);
+        s.wave=23;s.waveState='fighting';s.book.lamp=-1;s.book.shield=false;s.book.answered=true;
+        s.field.front={key:'cloudy',x:-190,y:-65,left:STRIKE_TIME,moved};
+        const hp=s.coopHp;tickField(s,STRIKE_TIME+.01);
+        return {s,hp};
+    };
+    const passive=make(false),responded=make(true);
+    assert.ok(passive.s.field.dense,'unmoved five-tower cluster must trigger dense storm');
+    assert.ok(passive.s.coopHp<passive.hp,'unmoved wave 23 cluster must breach the coop');
+    assert.ok(!responded.s.field.dense,'moving out of the circle must avoid dense storm');
+    assert.equal(responded.s.coopHp,responded.hp,'moving out of the circle must prevent the wave 23 coop breach');
+}
 
 for(const [gap,alt,dazed,loss] of [[90,false,0,18],[130,false,0,44],[130,true,0,7],[130,true,1,44],[166,true,0,44]]) {
     const s=setup(),r=guard(s,'laser'),b=guard(s,'bull',r.x,gap,3,alt);b.dazed=dazed;
