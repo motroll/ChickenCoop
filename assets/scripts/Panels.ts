@@ -6,7 +6,7 @@ import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketAr
 import { skinKey } from './HarvestPass';
 import { onPad } from './Trails';
 import { JOBS } from './Estate';
-import { farmAccess, firstVillageHint, growthStageUnlocked, growthUpgradeComplete, nextOnboardingUnlock, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
+import { farmAccess, firstVillageHint, growthStageUnlocked, growthUpgradeComplete, nextOnboardingUnlock, openingDefenseOnly, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, SIMPLE_TOWERS, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
 import { BASE_HP, coverRange, protector, guardHP, repairPrice, salvage } from './Siege';
 import { partners, teamFor, teammate, TEAM_LEVEL, shielded } from './Teamwork';
 import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
@@ -548,7 +548,7 @@ export class Panels {
             const def = CONFIG.TOWERS[type];
             // Shelf position is independent of farm level: the wave 3 guide needs Tesla on page 1.
             const index=TYPES.indexOf(type);
-            button.node.active = Math.floor(index/5) === this.guardPage && (openingGrowthLocked(this.sim) ? index<3 : stage>=3 || index<stage+2);
+            button.node.active = Math.floor(index/5) === this.guardPage && (openingGrowthLocked(this.sim) ? SIMPLE_TOWERS.includes(type) : stage>=3 || index<stage+2);
             button.node.setPosition(0,(stage<4?178:149)-(index%5)*68);
             const openingLock = rookieTowerLock(this.sim,type);
             const locked = !!openingLock || this.sim.farm.level < (def.unlock || 1);
@@ -1082,7 +1082,7 @@ export class Panels {
             this.access=access;
             this.stage=stage;
             const growthLocked=openingGrowthLocked(s), small=access<UNLOCK.workshop, first=stage===1 && small, openingOnly=growthLocked || small;
-            const firstDefenseOnly=!!s.rookie.first && !!s.rookie.guided && s.wave<=1;
+            const firstDefenseOnly=openingDefenseOnly(s);
             const techReady=!s.rookie.first || s.coopHp<s.coopMaxHp || s.wave>=4;
             this.openingPhase=openingPhase;
             this.tabs.get('tech')!.node.active=!firstDefenseOnly && techReady && !openingOnly;
@@ -1091,6 +1091,7 @@ export class Panels {
             this.tabs.get('farm')!.node.setPosition(first?62:88.5,248);
             this.tabs.get('poultry')!.node.setPosition(first?-62:-88.5,248);
             this.tabs.get('defense')!.node.setPosition(first?0:-29.5,248);
+            if (firstDefenseOnly && this.activeTab !== 'defense') this.switchTab('defense');
             this.gearButton.node.active=!openingOnly;
             this.feedBtn.node.active=!openingOnly && !first;
             this.repairGuard.node.active=stage>=5;

@@ -190,6 +190,9 @@ export function openingGrowthLocked(s:Sim): boolean {
 export function openingSkillsLocked(s:Sim): boolean {
     return firstRunActive(s) && openingSeconds(s) < FIRST_SKILL_SECONDS;
 }
+export function openingDefenseOnly(s:Sim): boolean {
+    return firstRunActive(s) && s.wave <= 1;
+}
 export function rookieTowerLock(s:Sim, type:TowerType): string {
     if (!openingGrowthLocked(s) || SIMPLE_TOWERS.includes(type)) return '';
     return '先熟悉堆塔 · 3分钟后开放进阶护卫';

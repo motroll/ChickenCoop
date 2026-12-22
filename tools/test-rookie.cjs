@@ -169,13 +169,16 @@ for (const key of ['fighter','thunder','frost','fortune','king','phoenix']) {
     assert.equal(s.floatingTexts.filter(f=>f.text.includes('首杀补给')).length,firstKillTexts);
 }
 {
-    const {firstRun, rookieTowerLock, openingGrowthLocked, openingSkillsLocked}=load('./Rookie');
+    const {firstRun, rookieTowerLock, openingDefenseOnly, openingGrowthLocked, openingSkillsLocked, SIMPLE_TOWERS}=load('./Rookie');
     const s=new Sim(); s.rookie.first=firstRun(); s.rookie.guided=true;
     assert.equal(rookieTowerLock(s,'popcorn'),'');
     assert.match(rookieTowerLock(s,'tesla'),/3分钟/);
     assert.ok(openingGrowthLocked(s)); assert.ok(openingSkillsLocked(s));
+    assert.equal(openingDefenseOnly(s),true);
+    assert.deepEqual(SIMPLE_TOWERS,['trap','popcorn','slingshot']);
     assert.equal(s.hatchAllEggs(),0);
     s.rookie.first.seconds=180;
+    s.wave=2; assert.equal(openingDefenseOnly(s),false);
     assert.equal(rookieTowerLock(s,'tesla'),'');
     assert.ok(!openingGrowthLocked(s) && openingSkillsLocked(s));
     s.farm.level=2; assert.ok(s.placeTower(300,180,'tesla'));
