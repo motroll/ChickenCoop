@@ -6,7 +6,7 @@ import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketAr
 import { skinKey } from './HarvestPass';
 import { onPad } from './Trails';
 import { JOBS } from './Estate';
-import { farmAccess, firstVillageHint, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
+import { farmAccess, firstVillageHint, openingGrowthLocked, openingSkillsLocked, rookieTowerLock, UNLOCK, lessonStage, airCover, openingMove, openingSpot, xpToLevel } from './Rookie';
 import { BASE_HP, coverRange, protector, guardHP, repairPrice, salvage } from './Siege';
 import { partners, teamFor, teammate, TEAM_LEVEL, shielded } from './Teamwork';
 import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
@@ -113,6 +113,7 @@ export class Panels {
     private chargeKey='';
     private stage=0;
     private access=0;
+    private openingPhase=-1;
     private shelves:Node[];
     private stockArt=new Map<string,Node>();
     private gearFlight:GearFlight;
@@ -499,9 +500,10 @@ export class Panels {
             const def = CONFIG.TOWERS[type];
             const button = this.offerButton(view, `Card_${type}`, 222, 64, PAPER, () => {
                 const price = this.sim.guardCost(type);
-                const locked = this.sim.farm.level < (def.unlock || 1);
+                const openingLock = rookieTowerLock(this.sim,type);
+                const locked = !!openingLock || this.sim.farm.level < (def.unlock || 1);
                 const full = this.sim.towers.length >= CONFIG.GUARD_LIMIT;
-                const hint = full ? '已满编，可升级或拆除护卫' : locked ? `农场 ${def.unlock} 级解锁 · ${price}G` : `${Number(this.sim.intervalFor(def).toFixed(2))} 秒/次 · 第 4 只起 +25%`;
+                const hint = full ? "已满编，可升级或拆除护卫" : openingLock || (locked ? `农场 ${def.unlock} 级解锁 · ${price}G` : `${Number(this.sim.intervalFor(def).toFixed(2))} 秒/次 · 第 4 只起 +25%`);
                 return {
                     title: def.name, price: locked || full ? undefined : price, guard: type, blocked: locked || full ? hint : '',
                     detail: `${type==='bull'?'破甲 · 替近邻挡 60% 爪伤':def.desc}\n伤害 ${this.sim.damageFor(def)} · 范围 ${this.sim.rangeFor(def)} · 耐久 ${BASE_HP[type]}\n${hint}`,
@@ -542,9 +544,10 @@ export class Panels {
             const def = CONFIG.TOWERS[type];
             // Shelf position is independent of farm level: the wave 3 guide needs Tesla on page 1.
             const index=TYPES.indexOf(type);
-            button.node.active = Math.floor(index/5) === this.guardPage && (stage>=3 || index<stage+2);
+            button.node.active = Math.floor(index/5) === this.guardPage && (openingGrowthLocked(this.sim) ? index<3 : stage>=3 || index<stage+2);
             button.node.setPosition(0,(stage<4?178:149)-(index%5)*68);
-            const locked = this.sim.farm.level < (def.unlock || 1);
+            const openingLock = rookieTowerLock(this.sim,type);
+            const locked = !!openingLock || this.sim.farm.level < (def.unlock || 1);
             const cost = this.sim.guardCost(type);
             price.string = this.prevCount >= CONFIG.GUARD_LIMIT ? '满编' : locked ? `${def.unlock}级解锁` : `${cost}G`;
             price.fontSize=locked?13:15;
@@ -945,15 +948,15 @@ export class Panels {
         });
         this.menuGate.set('workshop', () => {
             const a = farmAccess(this.sim);
-            return { open: a >= UNLOCK.workshop, state: a >= UNLOCK.workshop ? '装备与育种' : this.lockedNote(UNLOCK.workshop) };
+            return { open: a >= UNLOCK.workshop && !openingGrowthLocked(this.sim), state: openingGrowthLocked(this.sim) ? "先堆塔 · 3分钟后开放养成" : a >= UNLOCK.workshop ? "装备与育种" : this.lockedNote(UNLOCK.workshop) };
         });
         this.menuGate.set('errand', () => {
             const s = this.sim;
             return { open: true, state: s.regrouping ? '整备中 · 继续守卫' : s.canRunErrand ? '可出发' : '守波中' };
         });
         this.menuGate.set('adventure', () => {
-            const ok = lessonStage(this.sim) >= 4;
-            return { open: ok, state: ok ? `契约 · 技能 ${this.sim.journey.energy}` : '守住第 3 波后开放' };
+            const ok = lessonStage(this.sim) >= 4 && !openingSkillsLocked(this.sim);
+            return { open: ok, state: openingSkillsLocked(this.sim) ? "5分钟后开放技能" : ok ? `契约 · 技能 ${this.sim.journey.energy}` : "守住第 3 波后开放" };
         });
         this.menuGate.set('life', () => {
             const a = farmAccess(this.sim);
@@ -1042,30 +1045,32 @@ export class Panels {
 
     private guide() {
         const s=this.sim, stage=lessonStage(s), access=farmAccess(s);
-        if (stage!==this.stage || access!==this.access) {
+        const openingPhase=openingGrowthLocked(s)?0:1;
+        if (stage!==this.stage || access!==this.access || openingPhase!==this.openingPhase) {
             this.access=access;
             this.stage=stage;
-            const small=access<UNLOCK.workshop, first=stage===1 && small;
-            this.tabs.get('tech')!.node.active=!first;
+            const growthLocked=openingGrowthLocked(s), small=access<UNLOCK.workshop, first=stage===1 && small, openingOnly=growthLocked || small;
+            this.openingPhase=openingPhase;
+            this.tabs.get('tech')!.node.active=!openingOnly;
             this.tabs.get('farm')!.node.setPosition(first?62:88.5,248);
             this.tabs.get('poultry')!.node.setPosition(first?-62:-88.5,248);
             this.tabs.get('defense')!.node.setPosition(first?0:-29.5,248);
-            this.gearButton.node.active=!small;
-            this.feedBtn.node.active=!first;
+            this.gearButton.node.active=!openingOnly;
+            this.feedBtn.node.active=!openingOnly && !first;
             this.repairGuard.node.active=stage>=5;
-            this.meal.node.active=!small;
+            this.meal.node.active=!openingOnly;
             for (const k of ['SellChicks','SellAdult','Feed']) this.tags.get(k)!.node.active=!first;
-            this.incubator.node.active=this.auto.node.active=!small;
+            this.incubator.node.active=this.auto.node.active=!openingOnly;
             this.shelves.forEach((node,i)=>{
-                node.active=i<(first?2:small?3:4);
+                node.active=i<(first?2:openingOnly?3:4);
                 node.setPosition(0,first?51-i*72:46-i*65);
             });
             this.tags.get('Raise')!.node.setPosition(56,first?77:7);
             this.eggSale.node.setPosition(-56,first?77:72);
             this.tags.get('Hatch')!.node.setPosition(first?0:56,first?5:72);
-            this.farmNote.node.active=small && !s.rookie.muted;
+            this.farmNote.node.active=openingOnly && !s.rookie.muted;
             this.farmNote.node.setPosition(0,first?-84:-125);
-            this.farmNote.string=first?'守住第 1 波开科技':`Lv.${UNLOCK.workshop} 开放工坊`;
+            this.farmNote.string=growthLocked?'先堆塔 · 3分钟后开放养成':first?'守住第 1 波开科技':`Lv.${UNLOCK.workshop} 开放工坊`;
             this.guardNote.node.active=stage<3 && !s.rookie.muted;
             this.guardNote.string=first?'留 45G 防飞鹰':'巡空鸮可以对空';
             this.refreshRows();

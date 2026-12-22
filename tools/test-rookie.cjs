@@ -123,4 +123,18 @@ for (const key of ['fighter','thunder','frost','fortune','king','phoenix']) {
     s.applyDamage(second,99999);
     assert.equal(s.floatingTexts.filter(f=>f.text.includes('首杀补给')).length,firstKillTexts);
 }
-console.log('Rookie: v1 equipment migration, six one-time prizes, hybrid sets, delayed damage, targeting, ice timing and six hen gestures passed.');
+{
+    const {firstRun, rookieTowerLock, openingGrowthLocked, openingSkillsLocked}=load('./Rookie');
+    const s=new Sim(); s.rookie.first=firstRun(); s.rookie.guided=true;
+    assert.equal(rookieTowerLock(s,'popcorn'),'');
+    assert.match(rookieTowerLock(s,'tesla'),/3分钟/);
+    assert.ok(openingGrowthLocked(s)); assert.ok(openingSkillsLocked(s));
+    assert.equal(s.hatchAllEggs(),0);
+    s.rookie.first.seconds=180;
+    assert.equal(rookieTowerLock(s,'tesla'),'');
+    assert.ok(!openingGrowthLocked(s) && openingSkillsLocked(s));
+    s.farm.level=2; assert.ok(s.placeTower(300,180,'tesla'));
+    s.rookie.first.seconds=300;
+    assert.ok(!openingSkillsLocked(s));
+}
+console.log('Rookie: v1 equipment migration, six one-time prizes, hybrid sets, delayed damage, targeting, ice timing, staged opening and six hen gestures passed');

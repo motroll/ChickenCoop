@@ -1,5 +1,5 @@
 import { Affix, isAffix } from './Seasons';
-import { lessonStage } from './Rookie';
+import { lessonStage, openingSkillsLocked } from './Rookie';
 import { endAssault, tactic } from './Maneuvers';
 import { isKing, kingAction, clearMark } from './BeastKings';
 import { surface } from './Siege';
@@ -204,6 +204,7 @@ export function resolveEvent(s: Sim, accept: boolean): string {
 }
 export function skillError(s: Sim, i: number): string {
     const a = s.journey;
+    if (openingSkillsLocked(s)) return "5分钟后开放技能";
     if (!SKILLS[i] || s.awaitingReward || s.regrouping || (s.waveState !== 'spawning' && s.waveState !== 'fighting')) return '迎敌后可用';
     if (a.cooldown > 0) return `冷却 ${Math.ceil(a.cooldown)} 秒`;
     if (a.energy < COST[i]) return `还需 ${COST[i]-a.energy} 能量`;

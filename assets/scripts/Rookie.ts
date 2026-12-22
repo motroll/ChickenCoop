@@ -1,7 +1,7 @@
 import { MASTERY, PROJECTS, RECIPES, SPECIALTY } from './Estate';
 import { CONFIG } from './Config';
 import type { Sim } from './Sim';
-import type { Tower } from './Types';
+import type { Tower, TowerType } from './Types';
 import { GEAR, GRADES } from './Workshop';
 import { MAX_LEVEL, xpFor } from './Growth';
 
@@ -112,6 +112,28 @@ export function newUnlocks(s:Sim, oldLevel:number) {
 // Counters follow the wave even after the guide is skipped, so systems keep arriving one by one.
 export function lessonStage(s:Sim):number {
     return Math.min(6,Math.max(s.wave,s.farm.bestWave+1));
+}
+
+// The first-run clock is deliberately the only time gate for cognitive load.
+// Existing saves and players who skipped the guide keep the original level gates.
+export const FIRST_DEFENSE_SECONDS = 180;
+export const FIRST_SKILL_SECONDS = 300;
+export const SIMPLE_TOWERS: readonly TowerType[] = ['trap','popcorn','slingshot'];
+function firstRunActive(s:Sim): boolean {
+    return !!s.rookie.first && !!s.rookie.guided && !s.rookie.first.end;
+}
+export function openingSeconds(s:Sim): number {
+    return firstRunActive(s) ? s.rookie.first!.seconds : Number.POSITIVE_INFINITY;
+}
+export function openingGrowthLocked(s:Sim): boolean {
+    return firstRunActive(s) && openingSeconds(s) < FIRST_DEFENSE_SECONDS;
+}
+export function openingSkillsLocked(s:Sim): boolean {
+    return firstRunActive(s) && openingSeconds(s) < FIRST_SKILL_SECONDS;
+}
+export function rookieTowerLock(s:Sim, type:TowerType): string {
+    if (!openingGrowthLocked(s) || SIMPLE_TOWERS.includes(type)) return '';
+    return '先熟悉堆塔 · 3分钟后开放进阶护卫';
 }
 export function waitingForFirstMove(s:Sim) {
     return lessonStage(s)===1 && s.arranging && s.waveTimer>1.2 && !(s.rookie.done&1)

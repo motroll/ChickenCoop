@@ -2,7 +2,7 @@ import { rescueChick } from './FieldTactics';
 import { dailyNeedsAttention } from './Daily';
 import { EVOLUTIONS } from './WildPacks';
 import { covered } from './WildPacks';
-import { farmAccess, UNLOCK, lessonStage } from './Rookie';
+import { farmAccess, openingSkillsLocked, UNLOCK, lessonStage } from './Rookie';
 import { NAV } from './Nav';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { PassView } from './PassView';
@@ -467,7 +467,7 @@ export class AdventureView {
     // Quick casts share the handbook's validation, targeting and save path. This strip never pauses play.
     private updateBelt(dt:number, placing:boolean) {
         const s=this.s, a=s.journey;
-        this.belt.active=NAV.drawer && lessonStage(s)>=4 && !placing && !this.open && !this.blocked()
+        this.belt.active=NAV.drawer && lessonStage(s)>=4 && !openingSkillsLocked(s) && !placing && !this.open && !this.blocked()
             && !s.regrouping && !s.awaitingReward && s.waveState!=='over';
         if (!this.belt.active) {this.hintTime=0;return;}
         if (this.lastCharge!==a.energy) {
@@ -566,7 +566,7 @@ export class AdventureView {
         }
         const j=s.journal;
         refresh(j);
-        this.entry.node.active=lessonStage(s)>=4 && !NAV.drawer;
+        this.entry.node.active=lessonStage(s)>=4 && !openingSkillsLocked(s) && !NAV.drawer;
         const access=farmAccess(s), season=access>=UNLOCK.season;
         this.daily.node.active=access>=UNLOCK.village && !s.canRunErrand && !s.regrouping && !NAV.drawer;
         this.dailyBadge.active=this.daily.node.active && dailyNeedsAttention(s.daily);

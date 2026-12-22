@@ -22,7 +22,7 @@ import { highFlight, highFlightWave, evolve, evolveQueue } from './WildPacks';
 import { armor, power } from './Estate';
 import { dropFromWave } from './CockKit';
 import { makeDaily, noteEgg, noteWave, refreshDaily } from './Daily';
-import { farmAccess, newUnlocks, recordFirst, rookie, UNLOCK } from './Rookie';
+import { farmAccess, newUnlocks, openingGrowthLocked, recordFirst, rookie, rookieTowerLock, UNLOCK } from './Rookie';
 import { CORE_SETS, relicDrop, bonus, Bonus, elite, emptyBag, GEAR, GRADES, loot, rollTalent, Talent, TALENTS, TINTS, worn } from './Workshop';
 /**
  * 鸡舍塔防游戏 - 核心模拟仿真系统
@@ -306,7 +306,7 @@ export class Sim {
     }
     public equip(t: Tower, id: number): boolean {
         const item = GEAR[id - 1];
-        if (farmAccess(this)<UNLOCK.workshop || !item || !this.towers.includes(t) || !this.bag[id] || t.gear?.[item.slot] === id) return false;
+        if (openingGrowthLocked(this) || farmAccess(this)<UNLOCK.workshop || !item || !this.towers.includes(t) || !this.bag[id] || t.gear?.[item.slot] === id) return false;
         this.takeOff(t, item.slot);
         if (!t.gear) t.gear = [0, 0, 0];
         t.gear[item.slot] = id;
@@ -325,7 +325,7 @@ export class Sim {
         t.gear?.forEach((_, slot) => this.takeOff(t, slot));
     }
     public merge(id: number): boolean {
-        if (farmAccess(this)<UNLOCK.workshop || !GEAR[id - 1] || GEAR[id - 1].grade === 5 || this.bag[id] < 3) return false;
+        if (openingGrowthLocked(this) || farmAccess(this)<UNLOCK.workshop || !GEAR[id - 1] || GEAR[id - 1].grade === 5 || this.bag[id] < 3) return false;
         this.bag[id] -= 3;
         this.bag[id + 1]++;
         return true;
@@ -344,6 +344,7 @@ export class Sim {
     public get mealCost() { return Math.max(2, Math.ceil(this.towers.length / 4)); }
     public get mealEggs() { return this.commonEggs.length; }
     public get mealBlock(): string {
+        if (openingGrowthLocked(this)) return "先熟悉堆塔 · 3分钟后开放养成";
         if (farmAccess(this)<UNLOCK.workshop) return `农场 Lv.${UNLOCK.workshop} 开放蛋餐`;
         if (this.waveState === 'over' || this.regrouping || this.awaitingReward) return '请先回到农场';
         if (this.journey.meal) return '本波已开餐，下一波可再做';
@@ -978,6 +979,7 @@ export class Sim {
 
     /** 将库存中的蛋放入孵化器孵化小鸡 */
     public hatchAllEggs(): number {
+        if (openingGrowthLocked(this)) return 0;
         const inc = this.currentIncubator;
         let count = 0;
         const occupied = this.eggs.filter(e => e.incubating).length;
@@ -1046,7 +1048,7 @@ export class Sim {
 
     /** 升级孵化器 */
     public upgradeIncubator(): boolean {
-        if (farmAccess(this)<UNLOCK.workshop || this.incubatorLevel >= CONFIG.INCUBATORS.length) return false;
+        if (openingGrowthLocked(this) || farmAccess(this)<UNLOCK.workshop || this.incubatorLevel >= CONFIG.INCUBATORS.length) return false;
         const nextInc = CONFIG.INCUBATORS[this.incubatorLevel];
         if (this.gold >= nextInc.upgradeCost) {
             this.gold -= nextInc.upgradeCost;
@@ -1115,6 +1117,11 @@ export class Sim {
     public placeTower(x: number, y: number, type: TowerType): boolean {
         const def = CONFIG.TOWERS[type];
         if (!def || this.towers.length >= CONFIG.GUARD_LIMIT) return false;
+        const openingLock = rookieTowerLock(this,type);
+        if (openingLock) {
+            this.addFloatText(openingLock,x,y+25,"#f0b429",16);
+            return false;
+        }
         const price = this.guardCost(type);
         if (this.farm.level < (def.unlock || 1)) return false;
 
