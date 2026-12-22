@@ -54,13 +54,13 @@ for(const wave of [13,18]) {
         const c=reload(s),t=c.towers[7],hen=c.chickens.find(h=>h.type==='adult');
         const effect=FRONT[c.field.front.key],prev=c.reports.current.assists;
         t.fed=fed;c.farm.bestLove=hen.love=love;hen.locked=hen.breeder=true;hen.history.waves=5;
-        const saves=hen.history.saves;tickField(c,4);
+        const saves=hen.history.saves;if(wave===18){c.book.shield=false;c.book.answered=true;}tickField(c,4);
         const blocked=fed===3&&love===50;
         assert.equal(t.wear||0,blocked?0:Math.round(effect.damage*.75*(fed?.6:1)));
-        assert.equal(hen.history.saves-saves,+blocked);assert.equal(c.reports.current.assists-prev,+blocked);
+        assert.equal(hen.history.saves-saves,+blocked,`wave ${wave} fed ${fed} love ${love}`);assert.equal(c.reports.current.assists-prev,+blocked);
         assert.equal(!!t.dazed,!blocked);
     }
-    const n=reload(s);assert.ok(n.moveGuard(n.towers[7],-320,140));tickField(n,4);assert.ok(!n.towers[7].wear);
+    const n=reload(s);if(wave===18){n.book.shield=false;n.book.answered=true;}assert.ok(n.moveGuard(n.towers[7],-320,140));tickField(n,4);assert.ok(!n.towers[7].wear);
 }
 // Trigger from real queue timings, including the two shortened high-flight gaps and trial variants.
 for(const wave of [23,25,28,30])for(const trial of (wave%5?[0]:[0,1,2])){

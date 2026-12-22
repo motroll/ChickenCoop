@@ -1,6 +1,7 @@
 // node tools/test-tactics.cjs [Creator TypeScript module]
 const {Sim,enemy,assert,reload,load,storage,FarmSave}=require('./test-workshop.cjs');
 const {guardHP,roadGap}=load('./Siege');
+const {tickField,STRIKE_TIME}=load('./FieldTactics');
 const {HEROES}=load('./FarmLife');
 function setup() {
     const s=new Sim();s.farm.level=9;s.init();s.gold=8000;s.towers=[];s.wave=6;
@@ -12,6 +13,24 @@ function guard(s,type,x=-300,y=0,level=1,alt=false) {
     return t;
 }
 assert.equal(roadGap([[{x:0,y:0},{x:150,y:0}]],{x:75,y:-40}),40);
+{
+    // Wave 18's storm is a real manual response: leaving the marked guards in place breaches the coop,
+    // while moving the formation avoids the coop shock and keeps the pressure on the towers only.
+    const make=(moved)=>{
+        const s=setup();
+        const a=guard(s,'laser',-284,-35),b=guard(s,'frost',-210,-95);
+        s.wave=18;s.waveState='fighting';s.book.lamp=-1;
+        s.field.front={key:'cloudy',x:a.x,y:a.y,left:STRIKE_TIME,moved};
+        const hp=s.coopHp;tickField(s,STRIKE_TIME+.01);
+        return {s,hp,a,b};
+    };
+    const passive=make(false),responded=make(true);
+    assert.ok(passive.s.coopHp<passive.hp,'unanswered wave 18 storm must breach the coop');
+    assert.equal(responded.s.coopHp,responded.hp,'moving before wave 18 impact must prevent the coop breach');
+    assert.ok(passive.s.towers.length<2,'unanswered wave 18 storm must tear down one exposed guard');
+    assert.equal(responded.s.towers.length,2,'responding wave 18 storm must preserve the formation');
+}
+
 for(const [gap,alt,dazed,loss] of [[90,false,0,18],[130,false,0,44],[130,true,0,7],[130,true,1,44],[166,true,0,44]]) {
     const s=setup(),r=guard(s,'laser'),b=guard(s,'bull',r.x,gap,3,alt);b.dazed=dazed;
     s.waveState='fighting';const e=enemy(s,'tiger',r.x);s.updateEnemies(.01);

@@ -147,10 +147,15 @@ export function tickField(s:Sim,dt:number) {
     // Waves 15 and 17 are readable set pieces rather than hidden HP taxes. If the player
     // leaves the marked formation in place, the storm also tears down one exposed guard;
     // relocating before impact prevents that structural loss.
-    if ((s.wave===15 || s.wave===17) && s.book.lamp<=0 && hits>=1) {
-        const breach = s.wave===15 ? 58 : 72;
-        s.siegeShock(breach);
-        s.addFloatText('未点提灯 · 鸡舍缺口 -'+breach,-100,150,'#ff8f62',18);
+    if ((s.wave===15 || s.wave===17 || s.wave===18) && s.book.lamp<=0 && hits>=1) {
+        // Wave 18 is the midgame decision beat: leave the marked formation in place and the breach reaches the coop.
+        const breach = s.wave===15 ? 58 : s.wave===17 ? 72 : 86;
+        if (!a.moved) {
+            s.siegeShock(breach);
+            s.addFloatText('未点提灯 · 鸡舍缺口 -'+breach,-100,150,'#ff8f62',18);
+        } else {
+            s.addFloatText('紧急移防成功 · 缺口未形成',-100,150,'#8ff0b0',18);
+        }
         if (!a.moved && hits>=2) {
             const victim=targets.filter(t=>s.towers.includes(t) && t.type!=='bull')
                 .sort((u,v)=>(guardHP(u)-(u.wear||0))-(guardHP(v)-(v.wear||0)))[0]
