@@ -224,6 +224,14 @@ export class Panels {
         this.createTech(this.views.get('tech')!);
         this.createDrawer(this.views.get('farm')!);
         this.createInspector();
+        // The prefab interleaves Tab_x and View_x nodes.  Cocos UI ordering is
+        // sibling based for these Sprite batches, so explicitly move the tab
+        // strip to the end after all page content has been mounted.  This is
+        // more reliable than zIndex alone and prevents View_farm's panel skin
+        // from tinting or covering the tabs.
+        for (const key of ['poultry', 'defense', 'tech', 'farm'] as PanelTab[]) {
+            this.root.addChild(this.tabs.get(key)!.node);
+        }
         this.welcome=uiNode('FirstSteps',this.screen,576,64);
         this.welcome.setPosition(-120,-300);
         if (!this.welcome.getComponent(Sprite)) paintSign(this.welcome.getComponent(Graphics) || this.welcome.addComponent(Graphics),576,64,UI.color.green,false);
@@ -937,7 +945,10 @@ export class Panels {
         this.highlight();
         this.inspector.active = false;
         this.tabs.forEach((b, key) => {
-            b.updateBg(tab === key ? ACTION.secondary : ACTION.info);
+            // The active tab needs a clear material contrast against the farm
+            // panel; using the same green as the page made all four tabs look
+            // disabled in the farm drawer.
+            b.updateBg(tab === key ? ACTION.primary : ACTION.info);
             styleLabel(b.label,UI.font.note,tab===key?UI.color.gold:UI.color.text);
         });
         this.views.forEach((v, key) => {
