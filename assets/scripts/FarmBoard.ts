@@ -25,8 +25,15 @@ export function board(n: Node, art: GuardArt, id: string, key: string, x: number
     const authored = n.getChildByName(id);
     const split = splitBoards[id];
     const p = authored || PrefabUI.mount(n, split || 'Board', w, h);
-    p.name = id; p.setPosition(x, y);
-    uiPart(p, '', UITransform).setContentSize(w, h);
+    const authoredLayout = !!authored || !!split;
+    p.name = id;
+    // A board that already exists in a screen prefab (or comes from a split
+    // prefab) owns its position and size.  The old unconditional writes here
+    // made editor changes to shortcuts and modal frames disappear at runtime.
+    if (!authoredLayout) {
+        p.setPosition(x, y);
+        uiPart(p, '', UITransform).setContentSize(w, h);
+    }
     const style = panelStyle(variant);
     const picture = uiPart(p, 'Illustration', Sprite);
     const authoredArt = !!(authored || split) && !!picture.spriteFrame && (!!picture.spriteFrame.texture || !!split);
@@ -62,7 +69,7 @@ export function board(n: Node, art: GuardArt, id: string, key: string, x: number
             g.fillColor = hexColor('#633125'); g.rect(-78, 2, 156, 34); g.fill();
         }
     }
-    uiPart(picture.node, '', UITransform).setContentSize(w, h);
+    if (!authoredLayout) uiPart(picture.node, '', UITransform).setContentSize(w, h);
     uiPart(picture.node, '', UIOpacity).opacity = Math.round(style.frameAlpha * 255);
     if (!authoredArt && key !== 'oak') {
         picture.spriteFrame = null;
@@ -115,20 +122,14 @@ export function paintSign(g: Graphics, w: number, h: number, color: string, pres
 /** The wood and enamel are baked into the plaque; only paint its pressed state. */
 export function shortcut(parent: Node, art: GuardArt, key: string, id: string, x: number, y: number, w: number, h: number, click: () => void) {
     const plank = board(parent, art, id + 'Sign', key, x, y, w, h);
-    // FarmLevel already has its real timber plaque in FarmLevelSign.  The
-    // nested generic button skin was covering that plaque with a flat green
-    // rectangle, making the experience entry look unlike the other shortcuts.
-    // Keep the prefab button for input, but let the authored plaque remain the
-    // only visible background.
-    if (id === 'FarmLevel') {
-        const skin = plank.getChildByName(id)?.getComponent(Sprite);
-        if (skin) skin.enabled = false;
-    }
+    const authoredButton = !!plank.getChildByName(id);
     const btn = uiButton(plank, id, w, h, '', '#184539', click, (g, width, height, _, pressed) => {
         if (!pressed) return;
         g.fillColor = rgba('#381e14', .35);
         g.rect(-width / 2 + 6, -height / 2 + 6, width - 12, height - 12); g.fill();
     });
-    btn.label.color = hexColor('#ffefbc');
+    // The label color of an authored shortcut is part of the prefab too.
+    // Runtime defaults are only for a button created on demand.
+    if (!authoredButton) btn.label.color = hexColor('#ffefbc');
     return btn;
 }

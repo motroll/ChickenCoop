@@ -37,7 +37,10 @@ type Action = ReturnType<typeof bindAction>;
 
 export class CockfightView {
     private overlay: Node;
+    private prepareBoard: Node;
+    private battleBoard: Node;
     private live?:ArenaView;
+    private title: Label;
     private state: Label;
     private mats: Label[]=[];
     private results:Label;
@@ -89,15 +92,17 @@ export class CockfightView {
         this.overlay = PrefabUI.mount(dialogs, 'Cockfight');
         this.overlay.name = 'CockOverlay';
         this.overlay.active = false;
-        const board = uiChild(this.overlay, 'CockBoard');
-        this.state = uiPart(board, 'State', Label);
-        const materials = uiChild(board, 'CockMaterials');
+        this.prepareBoard = uiChild(this.overlay, 'CockPrepareBoard');
+        this.battleBoard = uiChild(this.overlay, 'CockBattleBoard');
+        this.title = uiPart(this.overlay, 'Title', Label);
+        this.state = uiPart(this.overlay, 'State', Label);
+        const materials = uiChild(this.prepareBoard, 'CockMaterials');
         this.mats = MATS.map((_, i) => uiPart(materials, `Stock${i}`, Label));
         this.craftBtns = RECIPES.map((_, i) => bindAction(materials, `CockCraft_${i}`, () => this.craftAt(i)));
-        this.slots = SLOTS.map((_, i) => bindAction(board, `CockSlots/CockSlot_${i}`, () => this.dropSlot(i)));
-        this.skills = SKILLS.map((_, i) => bindAction(board, `CockSkills/CockSkill_${i}`, () => this.learnAt(i)));
+        this.slots = SLOTS.map((_, i) => bindAction(this.prepareBoard, `CockSlots/CockSlot_${i}`, () => this.dropSlot(i)));
+        this.skills = SKILLS.map((_, i) => bindAction(this.prepareBoard, `CockSkills/CockSkill_${i}`, () => this.learnAt(i)));
 
-        const arena = uiChild(board, 'CockArenaCard');
+        const arena = uiChild(this.battleBoard, 'CockArenaCard');
         this.mineName = uiPart(arena, 'MineName', Label);
         this.foeName = uiPart(arena, 'FoeName', Label);
         const stage = uiChild(arena, 'CockArenaStage');
@@ -113,13 +118,14 @@ export class CockfightView {
         this.results = uiPart(arena, 'Results', Label);
         this.log = [0,1,2].map(i => uiPart(arena, `Log${i}`, Label));
 
-        const actions = uiChild(board, 'CockActions');
-        this.tactics = TACTICS.map((_, i) => bindAction(actions, `CockTactic_${i}`, () => this.setTactic(i)));
-        this.tacticNote = uiPart(actions, 'TacticNote', Label);
-        this.start = bindAction(actions, 'CockStart', () => this.begin(false));
-        this.drill = bindAction(actions, 'CockPractice', () => this.begin(true));
-        this.shout = bindAction(actions, 'CockShout', () => this.callOut());
-        const footer = uiChild(board, 'CockShortcuts');
+        const prepareActions = uiChild(this.prepareBoard, 'CockActions');
+        const battleActions = uiChild(this.battleBoard, 'CockActions');
+        this.tactics = TACTICS.map((_, i) => bindAction(battleActions, `CockTactic_${i}`, () => this.setTactic(i)));
+        this.tacticNote = uiPart(battleActions, 'TacticNote', Label);
+        this.start = bindAction(prepareActions, 'CockStart', () => this.begin(false));
+        this.drill = bindAction(prepareActions, 'CockPractice', () => this.begin(true));
+        this.shout = bindAction(battleActions, 'CockShout', () => this.callOut());
+        const footer = uiChild(this.overlay, 'CockShortcuts');
         this.turn = uiPart(footer, 'Turn', Label);
         this.payout = uiPart(footer, 'Payout', Label);
         uiClick(footer, 'CockMap', () => {
@@ -134,6 +140,24 @@ export class CockfightView {
             selected: uiPart(footer, 'CockClose', Sprite).spriteFrame,
             idle: this.drill.skin.spriteFrame,
         };
+        this.showPrepare();
+    }
+
+    private showPrepare(): void {
+        this.title.string = '斗鸡备战室';
+        this.prepareBoard.active = true;
+        this.battleBoard.active = false;
+        this.tactics.forEach(action => action.node.active = false);
+        this.tacticNote.node.active = false;
+        this.shout.node.active = false;
+    }
+
+    private showBattle(): void {
+        this.title.string = '斗鸡擂台';
+        this.prepareBoard.active = false;
+        this.battleBoard.active = true;
+        this.tactics.forEach(action => action.node.active = true);
+        this.tacticNote.node.active = true;
     }
 
     private drawFightFx(): void {
@@ -181,6 +205,7 @@ export class CockfightView {
         this.selectOpponent(id);
         this.phase = 'prep';
         this.duel = null; this.tick = 0;
+        this.showPrepare();
         this.paint();
         this.overlay.active = true;
     }
@@ -195,6 +220,7 @@ export class CockfightView {
             this.phase='prep';this.duel=null;
         }
         this.overlay.active = false;
+        this.showPrepare();
         this.motion=0;this.animate(0);
         Sfx.playButton();
     }
@@ -265,6 +291,7 @@ export class CockfightView {
         this.duel=createDuel(fighter('我方',statsOf(bird,kitBonus(this.kit)),bird.trait),this.foe,[...this.kit.skills]);
         this.duel.tactic=this.preferred;this.phase='fight';this.tick=0;
         Sfx.playTriumph();
+        this.showBattle();
         this.paint();
     }
     private callOut(): void {

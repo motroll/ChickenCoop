@@ -648,7 +648,11 @@ export class WorldView {
                 node = this.art.create(this.guardLayer, type, 80, level);
                 this.guardians.set(id, node);
             }
-            const sprite=node.getComponent(Sprite);
+            // Resolve by component name here.  In Creator hot-reload, the
+            // imported Sprite constructor can briefly be null while a guard
+            // node is recycled; the string lookup keeps the render loop from
+            // taking down the whole preview.
+            const sprite=node.getComponent('cc.Sprite') as Sprite | null;
             if (!sprite) throw new Error(`[WorldView] 护卫节点 ${node.name} 缺少 Sprite 组件`);
             const slotSize=this.layout.size(index);
             const size=slotSize*(selected===tower?1.1:1);

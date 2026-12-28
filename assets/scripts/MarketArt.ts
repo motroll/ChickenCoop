@@ -1,6 +1,6 @@
 import type { GuardArt } from './GuardArt';
 import { Graphics, Node, Sprite, UITransform } from 'cc';
-import { uiLabel, uiNode } from './UIKit';
+import { uiNode } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // A single page shared by several clickable rows; a row has no box of its own.
@@ -72,19 +72,4 @@ export function ticket(g:Graphics,w:number,h:number,color:string,pressed:boolean
         g.moveTo(-a+10,b+y);g.lineTo(a-13,b+y);g.lineTo(a,y);g.lineTo(a-13,-b+y);
         g.lineTo(-a+10,-b+y);g.lineTo(-a,-b+y+10);g.lineTo(-a,b+y-10);g.close();g.fill();
     }
-}
-
-/** A shared set of planks and tied price tags, scaled from 2x artwork. */
-export function marketImage(parent:Node,art:GuardArt,key:string,x:number,y:number,w:number,h:number) {
-    const icon=art.sprite(parent,'Market_'+key,w);
-    icon.node.getComponent(UITransform)!.setContentSize(w,h);
-    icon.node.setPosition(x,y);
-    art.show(icon,'yard/board_market_'+key);
-    return icon;
-}
-export function priceTag(parent:Node,art:GuardArt,style:'price'|'sell'|'free',x:number,y:number,wide:boolean) {
-    const tag=marketImage(parent,art,style,x,y,wide?71:65,wide?36:30);
-    const label=uiLabel(tag.node,'',wide?15:13,style==='sell'?'#275126':style==='free'?'#165749':'#6c350f',true);
-    label.node.setPosition(4,-1);
-    return label;
 }

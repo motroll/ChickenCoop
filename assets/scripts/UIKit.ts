@@ -25,7 +25,7 @@ export const UI = {
     color: {
         base: '#0f2a24', green: '#1f5a45', deep: '#14382c', wood: '#a55223', frame: '#c98b52', ink: '#4a2a12',
         rim: '#d9a441', text: '#fffdf5', sub: '#e8dcc0', muted: '#b9a888', gold: '#f0b429',
-        danger: '#ef4444', blue: '#315477', success: '#4ca86a',
+        danger: '#ef4444', blue: '#315477', success: '#4ca86a', utility: '#526466',
     },
     panel: {
         surface: '#1f5a45', inner: '#14382c', glow: '#3f8f6f', shadow: '#0f2a24',
@@ -53,7 +53,10 @@ export function panelStyle(variant: PanelVariant = PANEL_VARIANT) {
             innerAlpha: UI.panel.innerAlpha, scrimAlpha: UI.panel.scrimAlpha, frameAlpha: UI.panel.frameAlpha,
             glowAlpha: UI.panel.glowAlpha, shadowAlpha: UI.panel.shadowAlpha };
 }
-export const ACTION = { primary: UI.color.wood, secondary: UI.color.green, info: UI.color.blue } as const;
+// Buttons have only three visual roles across the game.  Do not use button
+// color to encode the system, item type, or rarity; those meanings belong to
+// the icon and text.  This keeps every screen readable as one product.
+export const ACTION = { primary: '#a44b28', secondary: '#2f6653', info: UI.color.utility } as const;
 export type TypeSize = typeof UI.font[keyof typeof UI.font];
 export function styleLabel(label: Label, size: TypeSize, color: string = UI.color.text, outline = true) {
     label.fontSize = size;
@@ -93,7 +96,9 @@ export function shortText(value: string, units: number) {
 export function uiNode(name: string, parent: Node | null, w = 0, h = 0): Node {
     const existing = parent?.getChildByName(name);
     if (existing) {
-        if (w > 0 && h > 0) existing.getComponent(UITransform)?.setContentSize(w, h);
+        // A node that came from a screen prefab is authored layout.  Runtime
+        // helpers may use w/h as defaults for newly-created nodes, but must not
+        // silently resize a node the designer already adjusted in Cocos.
         return existing;
     }
     const n = PrefabUI.mount(parent, 'Node', w, h);
@@ -120,11 +125,16 @@ export function uiLabel(
     const n = authored || uiNode(name, parent);
     const lbl = n.getComponent(Label) || n.addComponent(Label);
     lbl.string = text;
-    lbl.fontSize = fontSize;
-    lbl.lineHeight = fontSize + 4;
-    lbl.color = hexColor(color);
-    lbl.isBold = bold;
-    lbl.fontFamily = FONT;
+    // Existing labels belong to the prefab.  Keep their editor-authored
+    // position, size, font and color; only the dynamic string is runtime data.
+    // Defaults are applied only when a label has just been created.
+    if (!authored) {
+        lbl.fontSize = fontSize;
+        lbl.lineHeight = fontSize + 4;
+        lbl.color = hexColor(color);
+        lbl.isBold = bold;
+        lbl.fontFamily = FONT;
+    }
     return lbl;
 }
 
@@ -165,6 +175,60 @@ export function onReveal(n:Node, from=.96, delay=0) {
         else {motions.get(n)?.stop(); n.setScale(1,1,1);}
     });
 }
+
+/**
+ * 统一按钮颜色语义，避免不同界面各自挑一套近似颜色。
+ * 颜色只承担三种职责：主行动、导航/安全、辅助/禁用；按钮大小和文字负责区分具体功能。
+ */
+const PRIMARY_BUTTON_COLORS = new Set([
+        '#864a20', '#8a5a20', '#8f482c', '#905021', '#93501e', '#98511c', '#9a4224', '#9a5027',
+        '#9c4227', '#a24528', '#a44346', '#a44b28', '#a55223', '#a65322', '#ad5426', '#b05220',
+        '#77412a',
+]);
+const SECONDARY_BUTTON_COLORS = new Set([
+        '#184539', '#20654c', '#214a39', '#236451', '#246553', '#266350', '#276751', '#276952',
+        '#2f6653', '#31534a', '#326154', '#34627a', '#35645a', '#36614c', '#386352', '#3d5c52',
+        '#425b63', '#4ca86a',
+]);
+const UTILITY_BUTTON_COLORS = new Set([
+        '#38241c', '#3d3027', '#44352a', '#4a4730', '#526466', '#5b4a38', '#645342', '#754220', '#764626',
+        '#7d4f35', '#8a5a20',
+]);
+export function buttonTone(color: string): string {
+    const c = color.toLowerCase().trim();
+    if (c === '#a44b28' || c === '#2f6653' || c === '#526466') return c;
+    if (PRIMARY_BUTTON_COLORS.has(c)) return '#a44b28';
+    if (SECONDARY_BUTTON_COLORS.has(c)) return '#2f6653';
+    if (UTILITY_BUTTON_COLORS.has(c) || c === '#3b82f6') return '#526466';
+
+    // Older screens passed dozens of near-duplicate hex colors directly to
+    // uiButton().  Classify those legacy values by hue at the single button
+    // boundary instead of maintaining another per-screen palette.  This only
+    // affects button backgrounds; status bars, icons and reward art keep their
+    // own colors.
+    const m = /^#([0-9a-f]{6})$/i.exec(c);
+    if (!m) return '#526466';
+    const r = parseInt(m[1].slice(0, 2), 16) / 255;
+    const g = parseInt(m[1].slice(2, 4), 16) / 255;
+    const b = parseInt(m[1].slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    // Gray / blue-gray is always the auxiliary role.
+    if (d < 0.12) return '#526466';
+    let h = 0;
+    if (d) {
+        if (max === r) h = 60 * (((g - b) / d) % 6);
+        else if (max === g) h = 60 * ((b - r) / d + 2);
+        else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    // Warm red/orange/brown = primary action.
+    if (h < 55 || h >= 335) return '#a44b28';
+    // Green/teal = navigation and safe action.
+    if (h < 175) return '#2f6653';
+    // Blue/purple = auxiliary, never a fourth button family.
+    return '#526466';
+}
+
 export function uiButton(
     parent: Node,
     name: string,
@@ -175,16 +239,30 @@ export function uiButton(
     onClick?: () => void,
     paint?: (bg: Graphics, width: number, height: number, color: string, pressed: boolean) => void
 ): UIButton {
+    const existing = parent.getChildByName(name);
     const n = uiNode(name, parent, w, h);
+    const prefabBacked = !!existing;
     const skin = n.getComponent(Sprite);
-    const bg = n.getComponent(Graphics) || (skin ? null : n.addComponent(Graphics));
-    let currentColor = bgColor, pressed=false;
+    // Any authored Sprite, including an intentionally disabled one, remains
+    // the source of truth.  Do not replace it with a runtime Graphics layer:
+    // that made the Cocos preview and the game show different button chrome
+    // and also triggered duplicate-renderable warnings on disabled skins.
+    const authoredSkin = skin;
+    const authoredColor = authoredSkin
+        ? new Color(authoredSkin.color.r, authoredSkin.color.g, authoredSkin.color.b, authoredSkin.color.a)
+        : null;
+    const bg = n.getComponent(Graphics) || (authoredSkin ? null : n.addComponent(Graphics));
+    let currentColor = buttonTone(bgColor), pressed=false;
 
     const drawBtn = (isPressed = false) => {
         // Prefab-backed buttons keep their editable Sprite skin. Graphics is only
         // the legacy fallback for controls that have not been authored yet.
-        if (skin) {
-            skin.color = isPressed ? rgba(currentColor, .75) : hexColor(currentColor);
+        if (authoredSkin) {
+            // Keep the exact editor-authored Sprite color.  Press feedback is
+            // already supplied by the local scale tween below; recoloring the
+            // Sprite here was the reason prefab buttons looked different in
+            // the running game.
+            if (authoredSkin.enabled && authoredColor) authoredSkin.color = authoredColor;
             return;
         }
         if (!bg) return;
@@ -211,7 +289,9 @@ export function uiButton(
     drawBtn();
 
     const lbl = uiLabel(n, text, UI.font.body, UI.button.light, true);
-    lbl.node.getComponent(UITransform)?.setContentSize(Math.max(1, w - 12), Math.max(1, h - 6));
+    if (!prefabBacked) {
+        lbl.node.getComponent(UITransform)?.setContentSize(Math.max(1, w - 12), Math.max(1, h - 6));
+    }
 
     if (onClick) {
         // Press feedback stays local; no camera or layout movement.
@@ -240,7 +320,7 @@ export function uiButton(
         },
         updateBg: (c: string) => {
             if (currentColor===c) return;
-            currentColor = c;
+            currentColor = buttonTone(c);
             drawBtn(pressed);
         },
     };

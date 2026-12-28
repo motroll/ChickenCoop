@@ -1,5 +1,5 @@
 import { PrefabUI, uiChild, uiPart } from './PrefabUI';
-import { styleLabel, UI } from './UIKit';
+import { UI } from './UIKit';
 import { runInsight } from './BattleReport';
 import { ReportView } from './ReportView';
 import { LifeView } from './LifeView';
@@ -9,16 +9,16 @@ import { EstateView } from './EstateView';
 import { PROJECTS } from './Estate';
 import { nextUnlock, socialStageUnlocked } from './Rookie';
 import { skinKey, THEMES } from './HarvestPass';
-import { Button, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { Button, Color, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CHAPTERS, STORY_WAVES, CLEAR_GOLD, CLEAR_XP, circuitPrize, chapter, circuit } from './Adventure';
 import { BREEDS, BREED_KEYS, COOPS, LEGACY_COST, MAX_LEVEL, PATHS, PERKS, PERK_KEYS, xpFor } from './Growth';
 import { prize, huntGoal, HUNT_PAY, GOAL_PAY } from './NightWatch';
 import { FarmSave } from './FarmSave';
-import { board, paintSign, shortcut } from './FarmBoard';
+import { board, paintSign } from './FarmBoard';
 import { GuardArt } from './GuardArt';
 import { CHEST_GOLD, CHEST_XP, Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { onReveal, UIButton, uiNode } from './UIKit';
+import { onReveal, UIButton } from './UIKit';
 import { meter } from './MarketArt';
 import { hexColor, rgba, roundRect } from './Utils';
 
@@ -56,11 +56,15 @@ function fixedButton(root: Node, path: string, onClick: () => void): UIButton {
     const bg = node.getComponent(Graphics);
     const skin = node.getComponent(Sprite);
     if (!bg && !skin) throw new Error(`[Growth] ${node.name} 缺少按钮底图 Graphics/Sprite`);
+    const authoredColor = skin
+        ? new Color(skin.color.r, skin.color.g, skin.color.b, skin.color.a)
+        : null;
     node.on(Button.EventType.CLICK, onClick);
     return {
         node, label, bg,
         updateText: (text: string) => { label.string = text; },
-        updateBg: (color: string) => { if (skin) skin.color = hexColor(color); },
+        // Sprite 按钮的颜色由 prefab 决定，避免运行时把编辑器里的皮肤染成另一套颜色。
+        updateBg: (_color: string) => { if (skin && authoredColor) skin.color = authoredColor; },
     };
 }
 function paintSeal(parent: Node, x: number, y: number, r: number, color: string): Graphics {
@@ -78,10 +82,10 @@ function paintSeal(parent: Node, x: number, y: number, r: number, color: string)
 /** The profile and rewards share one input blocker, above the world and shop. */
 export class GrowthView {
     private badge: UIButton;
-    private villageLocator?: UIButton;
+    private villageSign: Node;
+    private villageButton: UIButton;
     private villageOpen?:()=>void;
     private shell: Node;
-    private shortcuts: Node;
     private bar: Graphics;
     private lastProgress = '';
     private overlay: Node;
@@ -143,16 +147,23 @@ export class GrowthView {
 
     constructor(parent: Node, private s: Sim, private save: FarmSave, resumed: boolean, private art: GuardArt, dialogs = parent, private restart = (inherited=false) => { if (!inherited) s.init(); }) {
         this.shell=parent;
-        this.shortcuts=parent.getChildByName('Shortcuts') || parent;
-        // FarmLevel is a level/experience entry, so use the level plaque rather
-        // than the battle-rank trophy plaque.  The latter made the shortcut
-        // look like a separate ranking widget and did not match the HUD frame.
-        this.badge = shortcut(this.shortcuts, art, 'level', 'FarmLevel', 480, 312, 208, 80, () => this.showProfile(false));
-        this.badge.label.node.setPosition(28, 8);
-        styleLabel(this.badge.label,UI.font.note);
-        const experience = uiNode('Experience', this.badge.node, 158, 8);
-        this.bar = experience.getComponent(Graphics) || experience.addComponent(Graphics);
-        this.bar.node.setPosition(24, 0);
+        const shortcuts = uiChild(parent, 'Shortcuts');
+        // 清掉旧版快捷入口残留的占位文案；布局仍完全由 Prefab 决定。
+        const clearPlaceholder = (node: Node) => {
+            const label = node.getComponent(Label);
+            if (label?.string === '操作') label.string = '';
+            node.children.forEach(clearPlaceholder);
+        };
+        clearPlaceholder(shortcuts);
+        this.badge = fixedButton(shortcuts, 'FarmLevelSign/FarmLevel', () => this.showProfile(false));
+        this.bar = uiPart(this.badge.node, 'Experience', Graphics);
+        // Gate the entire prefab branch, not only the button inside it.
+        this.villageSign = uiChild(shortcuts, 'VillageLocatorSign');
+        this.villageSign.active = false;
+        this.villageButton = fixedButton(this.villageSign, 'VillageLocator', () => this.villageOpen?.());
+        this.villageButton.label.string = '村庄';
+        this.villageButton.label.fontSize = 13;
+        this.villageButton.label.lineHeight = 16;
         this.overlay = PrefabUI.mount(dialogs, 'Growth', 1280, 720);
         this.overlay.name = 'GrowthOverlay';
         const scrim = uiChild(this.overlay, 'Scrim');
@@ -435,25 +446,13 @@ export class GrowthView {
         this.back.updateText(resumed && s.waveState !== 'over' ? '继续守护' : '返回农场');
         this.show(this.profile);
     }
-    /** The village shortcut is created only after the social stage is unlocked. */
-    public bindVillage(open:()=>void): void {
-        this.villageOpen=open;
-        this.ensureVillageLocator();
+    public bindVillage(open: () => void): void {
+        this.villageOpen = open;
+        this.refreshVillageLocator();
     }
-    private ensureVillageLocator(): void {
-        if (this.villageLocator || !this.villageOpen || !socialStageUnlocked(this.s)) return;
-        this.villageLocator=shortcut(this.shortcuts,this.art,'atlas','VillageLocator',604,312,52,80,this.villageOpen);
-        this.villageLocator.label.string='村庄\n自家';
-        this.villageLocator.label.fontSize=14;
-        this.villageLocator.label.lineHeight=17;
-        this.villageLocator.label.node.setPosition(0,-17);
-        const icon=this.art.sprite(this.villageLocator.node,'VillageIcon',30);
-        icon.node.setPosition(0,17);
-        this.art.show(icon,'yard/board_icon_barn');
-    }
+
     private refreshVillageLocator(): void {
-        this.ensureVillageLocator();
-        if (this.villageLocator) this.villageLocator.node.active=socialStageUnlocked(this.s);
+        this.villageSign.active = !!this.villageOpen && socialStageUnlocked(this.s);
     }
 
     public update(dt=0): void {
@@ -468,10 +467,14 @@ export class GrowthView {
                 ? this.save.status : f.level === MAX_LEVEL ? `声望 ${f.reputation}` : `${f.xp}/${goal} 经验`;
             this.badge.updateText(status===this.save.status ? status : `Lv.${f.level}  ${status.replace(' 经验','')}`);
             const g = this.bar;
-            g.clear(); g.fillColor = hexColor('#102d27'); roundRect(g, -79, -15, 158, 7, 2); g.fill();
-            const ratio = f.level === MAX_LEVEL ? Math.min(1,f.reputation/LEGACY_COST) : f.xp / goal;
+            const { width, height } = uiPart(g.node, '', UITransform).contentSize;
+            const ratio = Math.min(1, f.level === MAX_LEVEL ? f.reputation / LEGACY_COST : f.xp / goal);
+            g.clear();
+            g.fillColor = hexColor('#102d27');
+            roundRect(g, -width / 2, -height / 2, width, height, 2); g.fill();
             if (ratio > 0) {
-                g.fillColor = hexColor('#ffd261'); roundRect(g, -79, -15, 158 * ratio, 7, 2); g.fill();
+                g.fillColor = hexColor('#ffd261');
+                roundRect(g, -width / 2, -height / 2, width * ratio, height, 2); g.fill();
             }
         }
         if (this.open) return;

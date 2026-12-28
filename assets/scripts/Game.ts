@@ -202,7 +202,16 @@ export class Game extends Component {
             else if (key === 'daily') this.daily?.openPanel();
         };
         this.growth.bindVillage(()=>this.album.openMap());
-        this.album.openArenaMap=()=>this.atlas?.openPanel();
+        // 村庄地图关闭时会走缩放动画，期间 overlay 仍保持 active。
+        // 擂台必须等地图真正关闭后再打开，否则会被 album.open 的互斥检查拦掉。
+        this.album.openArenaMap=()=>{
+            let attempts=0;
+            const open=()=>{
+                if(!this.album.open){this.atlas?.openPanel();return;}
+                if(++attempts<20)setTimeout(open,30);
+            };
+            open();
+        };
         this.cockfight.bindVillage(this.album.client);
         this.atlas.openLive=()=>this.cockfight?.openLive();
         this.atlas.challenge=id=>this.cockfight?.openPanel(id);

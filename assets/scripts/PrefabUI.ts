@@ -64,6 +64,20 @@ export class PrefabUI {
 
     /** 从预制体实例化页面根节点。fallback 仅用于编辑器未完成资源导入的恢复路径。 */
     static mount(parent: Node | null, name: string, width = 1280, height = 720): Node {
+        // `Node.prefab` is only a legacy placeholder.  It used to contain a
+        // copied Panels hierarchy, so every missing dynamic slot (LoginDot,
+        // TutorialHand, Tips, etc.) instantiated a second complete panel.
+        // Dynamic slots must always be empty nodes; the authored screen
+        // prefab remains the only source of static UI.
+        if (name === 'Node') {
+            const root = new Node('Node');
+            root.layer = parent?.layer ?? Layers.Enum.UI_2D;
+            const transform = root.addComponent(UITransform);
+            transform.setContentSize(width, height);
+            transform.setAnchorPoint(0.5, 0.5);
+            if (parent) parent.addChild(root);
+            return root;
+        }
         const prefab = this.prefabs.get(name);
         if (prefab) {
             const root = instantiate(prefab);

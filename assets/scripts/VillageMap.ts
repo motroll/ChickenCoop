@@ -16,7 +16,9 @@ import { FESTIVAL_GOAL, Neighbor, odds, Social } from './Village';
 import { mapState, nextPlot, opportunity, Plot, plots } from './VillageAtlas';
 import { GUARD_KEYS, VillageClient } from './VillageClient';
 
-const gold='#ffde89', green='#246553', blue='#34627a', red='#9c4227';
+// 统一按钮语义：绿色是导航/安全操作，暖红是当前主要行动，棕灰是辅助操作。
+// 之前同时使用蓝、绿、橙、红、棕多套颜色，所有按钮都像主按钮，辨识度很低。
+const gold='#ffde89', green='#2f6653', red='#a44b28', utility='#5b4a38', muted='#645342';
 function text(parent:Node,str:string,x:number,y:number,size=17,c='#fff2c7') {
     const label=uiLabel(parent,str,size,c,true);label.node.setPosition(x,y);label.lineHeight=size+7;return label;
 }
@@ -127,8 +129,8 @@ export class VillageMap {
         this.title=text(this.visit,'',468,242,25,gold);
         this.stats=text(this.visit,'',468,185,16);
         this.detail=text(this.visit,'',468,35,16,'#ffdd94');
-        for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,-43-i*59,236,()=>this.choose(i),i===0?red:green,50));
-        btn(this.visit,'Back','返回地图',468,-236,200,()=>{if(!c.busy)this.overview();},blue);
+        for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,-43-i*59,236,()=>this.choose(i),i===0?red:i===1?green:utility,50));
+        btn(this.visit,'Back','返回地图',468,-236,200,()=>{if(!c.busy)this.overview();},utility);
         const ribbon=uiChild(this.visit,'NeighborRibbon');ribbon.setPosition(-160,-204);
         panel(uiPart(ribbon,'',Graphics),-413,-37,826,74,'#433226');
         this.help=art.sprite(ribbon,'Sentinel',59);this.help.node.setPosition(-364,0);
@@ -137,8 +139,8 @@ export class VillageMap {
             const row=this.rows.find(p=>p.yard.id===this.selected);
             if(row&&!c.busy&&!c.outdated&&row.yard.id!==c.mine.id)this.quote(action,row.yard);
         };
-        this.like=btn(ribbon,'Like','点赞',47,0,175,()=>social('like'),'#a44346');
-        this.send=btn(ribbon,'Aid','派出援卫',266,0,244,()=>social('aid'),blue);
+        this.like=btn(ribbon,'Like','点赞',47,0,175,()=>social('like'),green);
+        this.send=btn(ribbon,'Aid','派出援卫',266,0,244,()=>social('aid'),green);
         this.heart=art.sprite(this.visit,'LikeSpark',47);this.heart.node.active=false;art.show(this.heart,'yard/board_elite_heart');
         const file=this.caseFile=uiChild(this.visit,'Incident');file.setPosition(-160,125);
         panel(uiPart(file,'',Graphics),-411,-42,822,84,'#3d3027');
@@ -147,29 +149,33 @@ export class VillageMap {
         this.film=btn(file,'Replay','路线回放',286,0,197,()=>{
             const row=this.rows.find(p=>p.yard.id===this.selected);
             if(row&&!c.busy)playback(row.yard);
-        },blue,50);
+        },utility,50);
         const chrome=uiPart(root,'MapChrome',Graphics);
         panel(chrome,-653,279,1306,94);panel(chrome,-653,-375,1306,102);
         const crest=art.sprite(root,'Compass',58);crest.node.setPosition(-594,319);art.show(crest,'yard/board_route_adventure');
         text(root,'村庄地图',-489,320,26,gold);
         this.summary=text(root,'',-199,320,17);
-        this.connect=btn(root,'Connect','连接真人村庄',54,320,159,()=>{if(!c.busy)sync();},blue);
+        this.connect=btn(root,'Connect','连接真人村庄',54,320,159,()=>{if(!c.busy)sync();},green);
         btn(root,'Yard','鸡栏管理',208,320,129,()=>{if(!c.busy)yard();});
-        btn(root,'Arena','擂台赛区',355,320,135,()=>{if(!c.busy)arena();},'#864a20');
-        btn(root,'Exit','返回农场',532,320,161,()=>{if(!c.busy)close();},'#76452a');
+        btn(root,'Arena','擂台赛区',355,320,135,()=>{if(!c.busy)arena();},red);
+        btn(root,'Exit','返回农场',532,320,161,()=>{if(!c.busy)close();},utility);
         this.controls=uiChild(root,'CompassBar');
+        // CompassBar 里原本还留着一个静态 Map_Confirm，运行时又在 root 下挂了一个确认按钮，
+        // 两个按钮占同一位置，导致“确认”下方露出另一块按钮和“找可偷的庄园”文字重叠。
+        // 确认按钮只保留 root 这一份，底部工具条不再保留无用副本。
+        uiChild(this.controls,'Map_Confirm').active=false;
         this.festival=btn(this.controls,'Festival','丰收节',-485,239,246,()=>{
             if(!c.busy)this.openFestival();
-        },'#905021',49);
-        this.drill=btn(this.controls,'Drill','免费潜入 · 首胜奖',485,239,244,()=>{if(!c.busy)practice();},'#9a5027',49);
-        btn(this.controls,'Home','我家',-548,-318,130,()=>this.center(this.rows[0]));
+        },utility,49);
+        this.drill=btn(this.controls,'Drill','免费潜入 · 首胜奖',485,239,244,()=>{if(!c.busy)practice();},red,49);
+        btn(this.controls,'Home','我家',-548,-318,130,()=>this.center(this.rows[0]),green);
         const zoom=this.zoomButton=btn(this.controls,'Zoom','看全景',-402,-318,137,()=>{
             this.zoom=this.zoom===1?.65:1;zoom.updateText(this.zoom===1?'看全景':'放大');this.paint();
-        },blue);
+        },utility);
         this.marker=text(this.controls,'',-220,-318,16,gold);
-        btn(this.controls,'Next','下一家',-37,-318,136,()=>this.find('next'));
-        btn(this.controls,'Friend','找好友',112,-318,133,()=>this.find('friend'),blue);
-        this.track=btn(this.controls,'Track','追脚印',266,-318,144,()=>{if(!c.busy)this.find('track');},'#7d4f35');
+        btn(this.controls,'Next','下一家',-37,-318,136,()=>this.find('next'),green);
+        btn(this.controls,'Friend','找好友',112,-318,133,()=>this.find('friend'),green);
+        this.track=btn(this.controls,'Track','追脚印',266,-318,144,()=>{if(!c.busy)this.find('track');},utility);
         btn(this.controls,'Find','找可偷的庄园',490,-318,226,()=>this.find('steal'),red);
         this.hint=text(root,'',0,0,16);this.hint.node.active=false;this.hint.enableOutline=true;this.hint.outlineWidth=3;this.hint.outlineColor=hexColor('#372317');
         this.confirm=btn(root,'Confirm','',466,-318,239,()=>{
@@ -197,7 +203,7 @@ export class VillageMap {
             for(let j=0;j<3;j++)this.podium[i].push(btn(n,'Rank'+i+j,'',x,-17-j*55,268,()=>{
                 const p=this.leaders[i]?.[j];if(!p)return;
                 this.hall.active=false;this.center(p);this.enter(p);
-            },['#93501e','#425b63','#77412a'][j],46));
+            },[red,green,utility][j],46));
             this.vacancies.push(text(n,'',x,-72,16,'#ced6ae'));
             this.totals.push(text(n,'',x,-171,16,gold));
         }
@@ -270,7 +276,7 @@ export class VillageMap {
         this.visit.active=false;this.terrain.active=true;this.controls.active=true;
         const count=this.c.mine.tracks?.length||0;
         this.track.updateText(count?`追脚印 · ${count}`:this.c.mine.incidents?.length?'今日现场':'追脚印');
-        this.track.updateBg(count?red:'#7d4f35');
+        this.track.updateBg(count?red:utility);
         this.drill.updateText(this.s.album.drillWon?'潜入练习 · 不耗卡':'免费潜入 · 首胜得印章');
         this.action=undefined;this.confirm.node.active=this.hint.node.active=false;
         this.marker.string=this.c.online&&!this.c.online.atlas?'旧服务 · 本页':'拖动地图 · 点屋参观';this.paint();
@@ -350,9 +356,9 @@ export class VillageMap {
         const available=!this.stale&&(!this.c.online||this.c.online.socialVersion===1);
         this.help.node.parent!.active=available;
         this.like.node.active=this.send.node.active=!own;
-        this.like.updateText(`${liked?'已赞':'点赞'}  ·  ${y.likes||0}`);this.like.updateBg(liked?'#645342':'#a44346');
+        this.like.updateText(`${liked?'已赞':'点赞'}  ·  ${y.likes||0}`);this.like.updateBg(liked?muted:green);
         this.send.updateText(y.aid?.from===mine.id?'我正在驻防':y.aid?'已有援卫':sent?'今日已派出':'派援卫  ·  免费');
-        this.send.updateBg(y.aid||sent?'#645342':blue);
+        this.send.updateBg(y.aid||sent?muted:green);
         this.art.show(this.help,y.aid?guardFrame(GUARD_KEYS[y.aid.kind],y.aid.level):'yard/card_trap');
         this.support.node.setPosition(own?0:-194,0);
         this.support.string=(y.aid?`${sender?.id===mine.id?'我家':sender?.name||'邻居'}援卫 Lv.${y.aid.level} · 守到零点`:'暂无援卫  ·  可增派一名巡逻哨')+
@@ -377,7 +383,7 @@ export class VillageMap {
         });
         const trialLocked=!own&&!this.c.online&&firstSocialLocked(this.s.wave,!!bag.steal,!!trialLeft(this.s.album),openingSeconds(this.s));
         this.choices[0].node.active=!trialLocked;
-        this.choices[0].updateBg(helping?'#645342':red);
+        this.choices[0].updateBg(helping?muted:red);
         this.choices[0].updateText(helping?'驻防中 · 暂停潜入':own?`布置逮贼卡  ×${bag.trap}`:`偷鸡  ·  ${bag.steal?'持卡 '+bag.steal:(!this.c.online&&trialLeft(this.s.album))?'体验 1 次':'无卡'}`);
         this.choices[1].updateText(own?'接鸡回家':`拜访送米  ·  持卡 ${bag.gift}`);
         const revenge=!!this.c.mine.tracks?.includes(y.id);

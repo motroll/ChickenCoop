@@ -1,5 +1,5 @@
 import { PrefabUI, uiChild, uiPart } from './PrefabUI';
-import { BlockInputEvents, Button, Graphics, Label, Node, Sprite } from 'cc';
+import { BlockInputEvents, Button, Color, Graphics, Label, Node, Sprite } from 'cc';
 import { CONFIG } from './Config';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
@@ -26,9 +26,12 @@ function authoredButton(parent: Node, path: string, width: number, height: numbe
     const bg = node.getComponent(Graphics);
     const skin = node.getComponent(Sprite);
     if (!bg && !skin) throw new Error(`[Errand] ${node.name} 缺少按钮底图 Graphics/Sprite`);
+    const authoredColor = skin
+        ? new Color(skin.color.r, skin.color.g, skin.color.b, skin.color.a)
+        : null;
     node.on(Button.EventType.CLICK, onClick);
     if (bg) paintSign(bg, width, height, '#326656', false);
-    else skin!.color = hexColor('#326656');
+    else if (skin && authoredColor) skin.color = authoredColor;
     return {
         node,
         label,
@@ -36,7 +39,7 @@ function authoredButton(parent: Node, path: string, width: number, height: numbe
         updateText: (text: string) => { label.string = text; },
         updateBg: (color: string) => {
             if (bg) { bg.clear(); paintSign(bg, width, height, color, false); }
-            else skin!.color = hexColor(color);
+            else if (skin && authoredColor) skin.color = authoredColor;
         },
     };
 }

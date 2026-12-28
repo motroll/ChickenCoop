@@ -2,7 +2,7 @@ import { UI, styleLabel, gameButton, gameLabel, ACTION } from './UIKit';
 import { access as manorAccess } from './Manor';
 import { GearFlight } from './GearFlight';
 import { AWAKEN, castAwake, RECOVERY, RESIST_WAVE } from './Awakening';
-import { ink, marketImage, priceTag, medallion, meter, ribbon } from './MarketArt';
+import { ink, medallion, meter, ribbon } from './MarketArt';
 import { skinKey } from './HarvestPass';
 import { onPad } from './Trails';
 import { JOBS } from './Estate';
@@ -15,7 +15,6 @@ import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform, Vec3, twe
 import { CONFIG } from './Config';
 import { dailyDrawerState, drawerEntriesFor, MenuKey, nextDrawerUnlock } from './Nav';
 import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
-import { pedestal } from './GuardStyle';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sfx } from './Sfx';
 import { Sim } from './Sim';
@@ -64,16 +63,20 @@ function text(parent: Node, value: string, x: number, y: number, size = 14, colo
     const authored = parent.getChildByName(key);
     const label = authored?.getComponent(Label) || uiLabel(parent, value, size, color, bold);
     label.string = value;
-    label.fontSize = size;
-    label.lineHeight = size + 4;
-    label.color = hexColor(color);
-    label.isBold = bold;
-    label.node.name = authored ? key : label.node.name;
-    if (left) {
-        label.node.getComponent(UITransform)!.setAnchorPoint(0, .5);
-        label.horizontalAlign = Label.HorizontalAlign.LEFT;
+    // Labels that exist in a screen prefab are fully editable in Cocos.  Do
+    // not put their position, size, font or color back from runtime code.
+    // Newly-created labels still receive the old defaults below.
+    if (!authored) {
+        label.fontSize = size;
+        label.lineHeight = size + 4;
+        label.color = hexColor(color);
+        label.isBold = bold;
+        if (left) {
+            label.node.getComponent(UITransform)!.setAnchorPoint(0, .5);
+            label.horizontalAlign = Label.HorizontalAlign.LEFT;
+        }
+        label.node.setPosition(x, y);
     }
-    label.node.setPosition(x, y);
     return label;
 }
 
@@ -93,6 +96,8 @@ export class Panels {
     private amount: Label;
     private steps: {button: UIButton; x: number; compactX?: number; next: (n: number, max: number) => number}[] = [];
     private tabs = new Map<PanelTab, UIButton>();
+    /** Tabs already present in Panels.prefab keep their editor-authored layout. */
+    private authoredTabs = new Set<PanelTab>();
     private views = new Map<PanelTab, Node>();
     private rows = new Map<TowerType, { button: UIButton; price: Label }>();
     private tags=new Map<string,UIButton>();
@@ -164,6 +169,8 @@ export class Panels {
     private drawerOrder: MenuKey[] = [];
     private drawerSpecs: [MenuKey,string][] = [];
     private drawerView?: Node;
+    private farmDropdown?: UIButton;
+    private farmDropdownOpen = false;
     private hpValue:Label;
     private farmHP:Graphics;
     private techHouse:Sprite;
@@ -183,7 +190,6 @@ export class Panels {
     private costs = new Map<Label, () => number>();
     private guardPage = 0;
     private guardPages: UIButton[] = [];
-    private guardGuide: Node;
     private prevLevel = -1;
     private prevCount = -1;
     private prevGold = -1;
@@ -195,20 +201,20 @@ export class Panels {
     constructor(parent: Node, private sim: Sim, private art: GuardArt, dialogs = parent) {
         this.screen = PrefabUI.mount(parent, 'Panels');
         this.root = uiChild(this.screen, 'PanelFrame');
-        this.root.setPosition(510, -42);
         const titles: Record<PanelTab, string> = { poultry: '养鸡', defense: '护卫', tech: '科技', farm: '农场' };
-        (Object.keys(titles) as PanelTab[]).forEach((key, i) => {
+        (Object.keys(titles) as PanelTab[]).forEach((key) => {
+            if (this.root.getChildByName(`Tab_${key}`)) this.authoredTabs.add(key);
             const tab = uiButton(this.root, `Tab_${key}`, 56, UI.height.compact, titles[key], '#31534a', () => this.switchTab(key),ribbon);
-            tab.node.setPosition((i - 1.5) * 59, 248);
             // Tabs are the chrome of the panel, not part of any page body.  The
             // farm page has an authored 242x560 Sprite and is created after the
             // tabs in the prefab, so normal sibling ordering lets that Sprite
             // cover the tab strip.  Keep the tab strip explicitly above all
             // page content; this also makes later prefab edits safe.
-            tab.node.zIndex = 100;
             this.tabs.set(key, tab);
-            const view = uiNode(`View_${key}`, this.root, 242, key === 'farm' ? 560 : 464);
-            view.zIndex = 0;
+            // View_* 的尺寸属于页面布局，统一以 Panels.prefab 为准。
+            // 这里不能再把旧的运行时尺寸写回去，否则在 Cocos 中调整 prefab
+            // 后，实例化时又会被代码覆盖，表现为切换页面尺寸不一致。
+            const view = uiNode(`View_${key}`, this.root);
             this.views.set(key, view);
         });
         this.loginDot = uiNode('LoginDot', this.tabs.get('farm')!.node);
@@ -285,7 +291,7 @@ export class Panels {
             face.fillColor=hexColor('#422718');face.roundRect(-56,-14,112,28,13);face.fill();
             face.strokeColor=hexColor('#f0ba62');face.lineWidth=1.5;face.roundRect(-55,-13,110,26,12);face.stroke();
         }
-        this.receiptCoin=marketImage(this.receipt,art,'coin',-39,0,24,24).node;
+        this.receiptCoin = uiChild(this.receipt, 'Market_coin');
         this.receiptValue=text(this.receipt,'',10,0,16,'#ffdf85',true);
         this.receipt.active=false;
         this.gearFlight=new GearFlight(parent,art);
@@ -411,8 +417,6 @@ export class Panels {
             this.balance.string = `当前 ${this.sim.gold}G     购买后 ${this.sim.gold - offer.price}G`;
             this.instructions.string = offer.guard ? '确认后点选农场空地，放置成功才扣款。' : key==='ExpandNest' ? `鸡位  ${this.sim.nestCapacity} → ${this.sim.nextNest?.capacity}  ·  重建保留` : offer.detail.split('\n')[0];
         }
-        this.question.node.setPosition(45,offer.batch?72:65);
-        this.balance.node.setPosition(45,offer.batch?40:29);
         this.dialog.active = true;
     }
 
@@ -543,15 +547,9 @@ export class Panels {
                 this.guardPage = index;
                 this.switchTab('defense');
             });
-            tab.node.setPosition(index ? 56 : -56, 204);
             return tab;
         });
-        this.guardGuide = uiNode('Guide', view, 220, 130);
-        this.guardGuide.setPosition(0, -101);
-        text(this.guardGuide, '灰狼冲刺 · 霜羽鸭减速\n猛虎重甲 · 铁角牛破甲\n狮王护群 · 赤尾狐穿透', 0, 18, 14, '#ffe4a8', true).lineHeight = 23;
-        text(this.guardGuide, '农场 5 / 8 级开放 4 / 5 级护卫', 0, -37, 13);
-        const tags = ['对地 · 定身', '对地 · 连发', '对空 · 拦截', '地空 · 落雷', '地空 · 速击', '地空 · 减速', '对地 · 破甲', '地空 · 穿透'];
-        TYPES.forEach((type, i) => {
+        TYPES.forEach(type => {
             const def = CONFIG.TOWERS[type];
             const button = this.offerButton(view, `Card_${type}`, 222, 64, PAPER, () => {
                 const price = this.sim.guardCost(type);
@@ -571,14 +569,9 @@ export class Panels {
                 };
             }, ink);
             this.tags.set(`Card_${type}`,button);
-            marketImage(button.node,this.art,'shelf',0,-26,226,14);
-            const stand=uiNode('Enamel',button.node,54,22);stand.setPosition(-78,-14);
-            if (!stand.getComponent(Sprite)) pedestal(stand.getComponent(Graphics) || stand.addComponent(Graphics),type,0,0,23);
-            const actor=this.art.create(button.node,type,56);actor.setPosition(-78,4);
-            this.stockArt.set(`Card_${type}`,actor);
-            text(button.node,def.name,-42,12,17,'#fff0c0',true,true);
-            text(button.node,tags[i],-42,-9,13,'#bde6d2',false,true);
-            const price=priceTag(button.node,this.art,'price',72,4,true);
+            this.stockArt.set(button.node.name, uiChild(button.node, 'Guard_' + type));
+            button.updateText(def.name);
+            const price = uiPart(button.node, 'Market_price/Price', Label);
             this.rows.set(type, { button, price });
         });
     }
@@ -588,7 +581,6 @@ export class Panels {
         this.guardPages.forEach(b=>b.node.active=stage>=4);
         this.guardPages.forEach((b, i) => b.updateBg(i === this.guardPage ? '#19775a' : '#763d28'));
         if (stage<4) this.guardPage=0;
-        this.guardGuide.active = false;
         this.prevLevel = this.sim.farm.level;
         if (this.prevCount !== this.sim.towers.length && this.savedTip?.title === `护卫 ${this.prevCount}/${CONFIG.GUARD_LIMIT}`) {
             this.savedTip.title = `护卫 ${this.sim.towers.length}/${CONFIG.GUARD_LIMIT}`;
@@ -600,12 +592,10 @@ export class Panels {
             // Shelf position is independent of farm level: the wave 3 guide needs Tesla on page 1.
             const index=TYPES.indexOf(type);
             button.node.active = Math.floor(index/5) === this.guardPage && (openingGrowthLocked(this.sim) ? SIMPLE_TOWERS.includes(type) : stage>=3 || index<stage+2);
-            button.node.setPosition(0,(stage<4?178:149)-(index%5)*68);
             const openingLock = rookieTowerLock(this.sim,type);
             const locked = !!openingLock || this.sim.farm.level < (def.unlock || 1);
             const cost = this.sim.guardCost(type);
             price.string = this.prevCount >= CONFIG.GUARD_LIMIT ? '满编' : locked ? `${def.unlock}级解锁` : `${cost}G`;
-            price.fontSize=locked?13:15;
             price.color = hexColor(locked || this.prevCount>=CONFIG.GUARD_LIMIT ? '#674932' : this.sim.gold >= cost ? '#653211' : '#b72b20');
         });
         this.costs.forEach((cost, label) => {
@@ -645,29 +635,19 @@ export class Panels {
         }
     }
 
-    private item(view: Node, key: keyof typeof GOODS, x: number, y: number, label: string, read: () => Offer): UIButton {
-        const wide = view === this.views.get('tech');
-        const button = this.offerButton(view, key, wide ? 222 : 108, wide ? 64 : 62, PAPER, read,
-            ink);
-        this.tags.set(key,button);
-        button.node.setPosition(x, y);
-        if (wide) marketImage(button.node,this.art,'shelf',0,-28,226,15);
-        const actor=key==='SellChicks' || key==='SellAdult';
-        const icon = this.art.sprite(button.node, 'Goods', wide ? 54 : actor ? 42 : 42);
-        icon.node.setPosition(wide ? -78 : -33,wide ? 4 : 1);
-        this.art.show(icon, 'yard/' + GOODS[key]);
-        this.stockArt.set(key,icon.node);
-        button.label.node.setPosition(wide ? -4 : 22,wide ? 12 : 8);
-        button.label.node.getComponent(UITransform)?.setContentSize(wide ? 210 : 64, wide ? 58 : 46);
-        button.label.color=hexColor('#ffedc1');button.label.fontSize=wide ? 16 : 13;
-        button.label.lineHeight=20;
-        if (wide) {
-            const caption=key==='Repair'?`耐久 +${CONFIG.REPAIR_HP}`:key==='Fortify'?`上限 +${CONFIG.FORTIFY_HP}`
-                :key==='TechFeed'?'成长加速 1 分钟':'永久增加鸡位';
-            text(button.node,caption,-4,-9,12,'#bde6d2');
+    private item(view: Node, key: keyof typeof GOODS, label: string, read: () => Offer): UIButton {
+        const card = uiChild(view, key);
+        const { width, height } = uiPart(card, '', UITransform).contentSize;
+        const button = this.offerButton(view, key, width, height, PAPER, read, ink);
+        this.tags.set(key, button);
+        const goods = uiChild(card, 'Goods');
+        this.stockArt.set(key, goods);
+        this.art.show(goods.getComponent(Sprite)!, 'yard/' + GOODS[key]);
+        if (key === 'Repair' || key === 'Fortify') {
+            uiPart(card, 'Effect', Label).string = key === 'Repair'
+                ? `耐久 +${CONFIG.REPAIR_HP}` : `上限 +${CONFIG.FORTIFY_HP}`;
         }
-        const free=key==='Raise'||key==='Auto'||key==='Hatch';
-        const price=priceTag(button.node,this.art,key.startsWith('Sell')?'sell':free?'free':'price',wide?72:20,wide?4:-7,wide);
+        const price = uiPart(button.node, 'Market_price/Price', Label);
         if (key === 'ExpandNest') this.costs.set(price, () => this.sim.nextNest?.price ?? 0);
         else if (key === 'Incubator') this.costs.set(price, () => CONFIG.INCUBATORS[this.sim.incubatorLevel]?.upgradeCost ?? 0);
         else if (key === 'Feed' || key === 'TechFeed') this.costs.set(price, () => CONFIG.FEED_PRICE);
@@ -678,8 +658,6 @@ export class Panels {
             if (last === value) return;
             last = value;
             const [title, cost] = value.split('\n');
-            button.label.fontSize=wide ? (title.length>=6?14:16) : (title.length>5?12:13);
-            price.fontSize=wide ? 15 : cost?.length>6 ? 11 : cost?.length>4 ? 12 : 13;
             button.label.string = title; price.string = cost || '';
         };
         button.updateText(label);
@@ -719,34 +697,30 @@ export class Panels {
     private createFarm(view: Node): void {
         const s = this.sim;
         this.status = text(view, '', 0, 211, 14, '#ffda84', true);
-        ['hen_common','chick_common','board_icon_egg','board_icon_hatch'].forEach((pic,i)=>{
-            const x=-95+54*i;
-            const icon=this.art.sprite(view,'Stock'+i,28);this.art.show(icon,'yard/'+pic);icon.node.setPosition(x,185);
-            this.counters.push(text(view,'',x+23,185,14,'#fff5ce',true));
-        });
+        for (let i = 0; i < 4; i++) {
+            this.counters.push(uiPart(view, 'Text_' + (-720 + 540 * i) + '_1850_14', Label));
+        }
         this.timers = text(view, '', 0, 161, 13, '#d3ecdc');
         this.meal = this.offerButton(view, 'Meal', 222, 36, '#975323', () => ({
             title: '蛋餐助阵', mealWave: s.wave, eggCost: s.mealCost, blocked: s.mealBlock,
             detail: `本波全体护卫基础伤害 +10%\n可用普通蛋 ${s.mealEggs} 枚 · 用 ${s.mealCost} 枚\n保留入孵、配对、招财和凤凰蛋`,
             action: () => { if (s.serveMeal()) this.show('蛋餐已上桌', '本波全体护卫基础伤害 +10%\n下一波可再做'); },
         }));
-        this.meal.node.setPosition(0, 124);
-        this.meal.label.fontSize=14;
-        this.shelves=[0,1,2,3].map(i=>marketImage(view,this.art,'shelf',0,46-65*i,226,14).node);
-        this.eggSale = this.item(view, 'SellEggs', -56, 72, '', () => this.sale('egg'));
-        this.item(view, 'Hatch', 56, 72, '孵化鸡蛋\n能量+3', () => ({
+        this.shelves = view.children.filter(node => node.name === 'Market_shelf');
+        this.eggSale = this.item(view, 'SellEggs', '', () => this.sale('egg'));
+        this.item(view, 'Hatch', '孵化鸡蛋\\n能量+3', () => ({
             title: '孵化鸡蛋', blocked: !s.freeBeds ? s.noBedHint : '',
             detail: !s.freeBeds ? s.noBedHint : `鸡窝剩余 ${s.freeBeds} 个空位\n每枚需 ${Math.ceil(s.currentIncubator.hatchDuration / s.growthRate)} 秒\n每只出壳 +3 能量，最多 100`,
             action: () => this.show('孵化鸡蛋', `${s.hatchAllEggs()} 枚鸡蛋入孵\n每只出壳 +3 能量`),
         }));
-        this.item(view, 'SellChicks', -56, 7, `卖小鸡\n${CONFIG.CHICK_PRICE}G/只`, () => this.sale('chick'));
-        this.item(view, 'Raise', 56, 7, '饲养小鸡\n免费', () => ({
+        this.item(view, 'SellChicks', `卖小鸡\n${CONFIG.CHICK_PRICE}G/只`, () => this.sale('chick'));
+        this.item(view, 'Raise', '饲养小鸡\n免费', () => ({
             title: '饲养小鸡', detail: `将待售小鸡全部转入饲养\n自然长大需要 ${Math.ceil(CONFIG.GROW_BASE_TIME / s.naturalChickRate)} 秒`,
             action: () => this.show('饲养小鸡', `新加入饲养 ${s.startRaisingAllChicks()} 只`),
         }));
-        this.item(view, 'SellAdult', -56, -58, `卖大鸡\n${CONFIG.ADULT_PRICE}G/只`, () => this.sale('adult'));
-        this.item(view, 'Feed', 56, -58, `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
-        this.incubator = this.item(view, 'Incubator', -56, -123, '', () => {
+        this.item(view, 'SellAdult', `卖大鸡\n${CONFIG.ADULT_PRICE}G/只`, () => this.sale('adult'));
+        this.item(view, 'Feed', `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
+        this.incubator = this.item(view, 'Incubator', '', () => {
             const next = CONFIG.INCUBATORS[s.incubatorLevel];
             return { title: '升级孵化器', price: next?.upgradeCost,
                 detail: next ? `${next.name} · ${next.capacity} 个位置\n产蛋 ${next.eggInterval} 秒 · 孵化 ${next.hatchDuration} 秒\n重建鸡舍保留等级` : '已达最高级 · 重建保留',
@@ -754,7 +728,7 @@ export class Panels {
                 action: () => { if (s.upgradeIncubator()) this.show('升级成功', s.currentIncubator.name); },
             };
         });
-        this.auto = this.item(view, 'Auto', 56, -123, '', () => ({
+        this.auto = this.item(view, 'Auto', '', () => ({
             title: '自动入孵', detail: '开启后，新产的蛋自动进入空位\n再次点击可关闭',
             action: () => { if (farmAccess(s)<UNLOCK.workshop) return; s.autoHatch = !s.autoHatch; this.show('自动入孵', s.autoHatch ? '已开启' : '已关闭'); },
         }));
@@ -784,26 +758,16 @@ export class Panels {
 
     private createTech(view: Node): void {
         const s = this.sim;
-        const card = (id: string, y: number, h: number) => {
-            const n = uiNode(id, view, 228, h); n.setPosition(0, y);
-            const g = n.getComponent(Graphics) || (n.getComponent(Sprite) ? null : n.addComponent(Graphics));
-            if (g) {
-                g.clear();
-                g.fillColor = rgba('#071b16', .42); roundRect(g, -110, -h / 2 + 2, 220, h - 6, 10); g.fill();
-                g.fillColor = rgba(UI.color.deep, .92); roundRect(g, -114, -h / 2, 228, h, 12); g.fill();
-                g.strokeColor = rgba(UI.color.rim, .34); g.lineWidth = 1.2; roundRect(g, -113, -h / 2 + 1, 226, h - 2, 11); g.stroke();
-            }
-        };
-        card('TechStatusCard', 188, 88);
-        card('TechMaintenanceCard', -4, 300);
-        this.techHouse=this.art.sprite(view,'TechHouse',77);this.techHouse.node.setPosition(-73,189);
-        this.hpValue=text(view,'',36,207,15,'#ffe099',true);
-        const farmHPNode = uiNode('Durability', view);
-        this.farmHP = farmHPNode.getComponent(Graphics) || farmHPNode.addComponent(Graphics);
-        this.farmHP.node.setPosition(38, 189);
-        this.nestInfo = text(view, '', 36, 168, 13, '#d3ecdc');
-        this.item(view, 'Repair', 0, 84, `修理鸡舍\n${CONFIG.REPAIR_PRICE}G`, () => this.repairCoopOffer());
-        this.item(view, 'Fortify', 0, 17, '', () => ({
+        // Card chrome and layout are authored in Panels.prefab.  Do not
+        // recreate a deleted frame with Graphics or reset a designer's
+        // position/size here; that made the editor and the running game
+        // disagree after every reload.
+        this.techHouse = uiPart(view, 'TechHouse', Sprite);
+        this.hpValue = uiPart(view, 'DurabilityValue', Label);
+        this.farmHP = uiPart(view, 'Durability', Graphics);
+        this.nestInfo = uiPart(view, 'NestInfo', Label);
+        this.item(view, 'Repair', `修理鸡舍\n${CONFIG.REPAIR_PRICE}G`, () => this.repairCoopOffer());
+        this.item(view, 'Fortify', '', () => ({
             title: '加固鸡舍', price: s.fortified ? undefined : CONFIG.FORTIFY_PRICE,
             detail: s.fortified ? '本局加固已满，重建后重置' :
                 `每次耐久和上限各增加 ${CONFIG.FORTIFY_HP} 点\n本局已加固 ${s.fortifications}/${CONFIG.FORTIFY_LIMIT} 次\n重建后重置`,
@@ -811,8 +775,8 @@ export class Panels {
             batch: { limit: s.fortifyLimit, unit: '次', effect: n => `耐久和上限各 +${n*CONFIG.FORTIFY_HP} · 本局加固 ${s.fortifications+n}/${CONFIG.FORTIFY_LIMIT} 次` },
             action: n => { if (s.fortify(n)) this.show('加固完成', `加固 ${n} 次 · 耐久 ${s.coopHp}/${s.coopMaxHp}`); },
         }));
-        this.item(view, 'TechFeed', 0, -50, `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
-        this.expansion = this.item(view, 'ExpandNest', 0, -117, '', () => {
+        this.item(view, 'TechFeed', `成长饲料\n${CONFIG.FEED_PRICE}G`, () => this.feed());
+        this.expansion = this.item(view, 'ExpandNest', '', () => {
             const next = s.nextNest;
             return { title: '扩建鸡窝', price: next?.price,
                 detail: next ? `容量 ${s.nestCapacity} → ${next.capacity} 只 · 永久保留\n大鸡小鸡都占位，满窝暂停产蛋\n点击确认扩建` : '鸡窝已满级，卖鸡可腾出位置',
@@ -949,7 +913,7 @@ export class Panels {
             // panel; using the same green as the page made all four tabs look
             // disabled in the farm drawer.
             b.updateBg(tab === key ? ACTION.primary : ACTION.info);
-            styleLabel(b.label,UI.font.note,tab===key?UI.color.gold:UI.color.text);
+            b.label.color = hexColor(tab === key ? UI.color.gold : UI.color.text);
         });
         this.views.forEach((v, key) => {
             const active = tab === key;
@@ -1022,23 +986,39 @@ export class Panels {
             ['adventure','冒险契约'],['life','农场手记'],['season','赛季手册'],['cock','斗鸡擂台'],
             ['atlas','村庄地图']];
         this.drawerView=view;
-        const drawerBg = uiNode('DrawerHierarchy', view, 238, 376); drawerBg.setPosition(0, 28);
+        // 农场页和其它页保持同样的 464 高度。内容较多时只展开下拉列表，
+        // 不再把所有入口硬塞到面板底部。
+        const drawerBg = uiNode('DrawerHierarchy', view);
+        const drawerSize = drawerBg.getComponent(UITransform)?.contentSize;
+        const drawerWidth = drawerSize?.width ?? 238;
+        const drawerHeight = drawerSize?.height ?? 414;
+        drawerBg.setPosition(0, -4);
         const drawerGraphic = drawerBg.getComponent(Graphics) || (drawerBg.getComponent(Sprite) ? null : drawerBg.addComponent(Graphics));
         if (drawerGraphic) {
             drawerGraphic.clear();
-            drawerGraphic.fillColor = rgba(UI.color.deep, .78); roundRect(drawerGraphic, -119, -188, 238, 376, 14); drawerGraphic.fill();
-            drawerGraphic.strokeColor = rgba(UI.color.rim, .28); drawerGraphic.lineWidth = 1.2; roundRect(drawerGraphic, -118, -187, 236, 374, 13); drawerGraphic.stroke();
+            drawerGraphic.fillColor = rgba(UI.color.deep, .78); roundRect(drawerGraphic, -drawerWidth / 2, -drawerHeight / 2, drawerWidth, drawerHeight, 14); drawerGraphic.fill();
+            drawerGraphic.strokeColor = rgba(UI.color.rim, .28); drawerGraphic.lineWidth = 1.2; roundRect(drawerGraphic, -drawerWidth / 2 + 1, -drawerHeight / 2 + 1, drawerWidth - 2, drawerHeight - 2, 13); drawerGraphic.stroke();
         }
         const drawerLineNode = uiNode('DrawerFooterLine', view);
         const drawerLine = drawerLineNode.getComponent(Graphics) || (drawerLineNode.getComponent(Sprite) ? null : drawerLineNode.addComponent(Graphics));
         if (drawerLine) {
             drawerLine.clear();
             drawerLine.strokeColor = rgba(UI.color.rim, .42); drawerLine.lineWidth = 1;
-            drawerLine.moveTo(-102, -220); drawerLine.lineTo(102, -220); drawerLine.stroke();
+            drawerLine.moveTo(-102, 184); drawerLine.lineTo(102, 184); drawerLine.stroke();
         }
-        text(view, '庄园与存档', -102, -229, 12, UI.color.muted, true, true);
+        const drawerTitle = view.getChildByName('Text_-1020_-2290_12')?.getComponent(Label);
+        if (drawerTitle) {
+            drawerTitle.string = '庄园功能';
+            drawerTitle.node.setPosition(-102, 204);
+        }
         this.drawerSpecs=stops;
         this.drawerOrder = stops.map(([key])=>key);
+        this.farmDropdown = gameButton(view, 'Menu_more', 232, '更多功能', 'info', () => {
+            if (this.modalOpen || this.placing) return;
+            this.farmDropdownOpen = !this.farmDropdownOpen;
+            this.refreshFarm();
+        }, paintSign);
+        this.farmDropdown.node.active = false;
         const allowed=new Set(drawerEntriesFor(this.sim));
         stops.forEach(([key,name],i)=>{ if (allowed.has(key)) this.createDrawerRow(view,key,name,i); });
         this.menuGate.set('album', () => ({ open: true, state: `已收录 ${this.sim.album.found.length} / 8` }));
@@ -1083,7 +1063,7 @@ export class Panels {
             if(reason) this.show('布置庄园',reason,true);
             else this.openManor?.();
         },paintSign);
-        manor.node.setPosition(-56,-248);
+        manor.node.setPosition(-56,-198);
         const wipe=gameButton(view,'Menu_wipe',104,'清档','info',()=>{
             if (this.modalOpen || this.placing) return;
             if (Date.now() < this.wipeArmed) {
@@ -1097,9 +1077,10 @@ export class Panels {
                 wipe.label.color=hexColor(UI.color.text);
             }
         },paintSign);
-        wipe.node.setPosition(64,-248);
+        wipe.node.setPosition(64,-198);
         wipe.label.color=hexColor(UI.color.sub);
         this.wipeButton=wipe;
+        this.farmDropdown.node.setSiblingIndex(view.children.length - 1);
     }
 
     private createDrawerRow(view:Node,key:MenuKey,name:string,i:number): void {
@@ -1136,6 +1117,7 @@ export class Panels {
         this.freshTags.set(key,tag);
         const state=text(b.node,'',72,0,UI.font.note,UI.color.gold,true);
         this.menuStates.set(key,state);
+        b.node.getComponent(UITransform)?.setContentSize(232, 42);
     }
 
     private ensureDrawerRows(): void {
@@ -1171,22 +1153,47 @@ export class Panels {
         const visible = order.filter(key => this.tabs.get(key)?.node.active);
         const spacing = 59;
         const start = (visible.length - 1) * spacing / 2;
-        visible.forEach((key, i) => this.tabs.get(key)!.node.setPosition(i * spacing - start, 248));
+        // Do not recenter authored tabs.  Their positions are part of the
+        // prefab and may have been deliberately adjusted to keep the button
+        // row inside the frame.  Only a legacy/runtime-created tab uses the
+        // fallback centering rule.
+        visible.forEach((key, i) => {
+            if (!this.authoredTabs.has(key)) this.tabs.get(key)!.node.setPosition(i * spacing - start, 248);
+        });
     }
     private refreshFarm(): void {
         this.ensureDrawerRows();
         const gates=new Map<MenuKey,{open:boolean;state:string}>();
         this.menuGate.forEach((gate,key)=>gates.set(key,gate()));
         const next=nextDrawerUnlock(key=>gates.get(key)?.open===true);
-        let slot=0;
         const allowed=new Set(drawerEntriesFor(this.sim));
+        const visibleKeys: MenuKey[] = [];
         this.drawerOrder.forEach(key=>{
             if (!allowed.has(key) || !this.drawerRows.has(key)) return;
-            const g=gates.get(key)!;
-            const visible=g.open || key===next;
+            const g=gates.get(key);
+            if (!g) return;
+            if (g.open || key===next) visibleKeys.push(key);
+        });
+        const primaryLimit = 4;
+        const hasOverflow = visibleKeys.length > primaryLimit;
+        if (!hasOverflow) this.farmDropdownOpen = false;
+        const shownKeys = this.farmDropdownOpen ? visibleKeys : visibleKeys.slice(0, primaryLimit);
+        let slot=0;
+        this.drawerOrder.forEach(key=>{
+            if (!this.drawerRows.has(key)) return;
+            if (!allowed.has(key)) {
+                this.drawerRows.get(key)!.active = false;
+                return;
+            }
+            const g=gates.get(key);
+            if (!g) {
+                this.drawerRows.get(key)!.active = false;
+                return;
+            }
+            const visible=(g.open || key===next) && shownKeys.includes(key);
             const row=this.drawerRows.get(key)!;
             row.active=visible;
-            if (visible) row.setPosition(0,192-slot++*UI.height.compact);
+            if (visible) row.setPosition(0, 158-slot++*42);
             const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!;
             // 由锁变开的那一刻打一次 NEW，玩家点过就不再多嘴。
             const was=this.menuWasOpen.get(key);
@@ -1205,6 +1212,17 @@ export class Panels {
             state.color=hexColor(g.open?UI.color.gold:UI.color.sub);
             icon.color=hexColor(g.open?UI.color.text:UI.color.muted);
         });
+        if (this.farmDropdown) {
+            this.farmDropdown.node.active = hasOverflow;
+            this.farmDropdown.node.setPosition(0, 158-slot*42-4);
+            this.farmDropdown.updateText(this.farmDropdownOpen ? '收起功能' : `更多功能 · ${visibleKeys.length-primaryLimit}`);
+            this.farmDropdown.updateBg(this.farmDropdownOpen ? ACTION.primary : ACTION.info);
+            this.farmDropdown.label.color = hexColor(UI.color.text);
+        }
+        const showFooter = !this.farmDropdownOpen;
+        this.wipeButton?.node && (this.wipeButton.node.active = showFooter);
+        const manor = this.drawerView?.getChildByName('Menu_manor');
+        if (manor) manor.active = showFooter;
     }
 
     private guide() {
@@ -1247,11 +1265,7 @@ export class Panels {
             this.incubator.node.active=this.auto.node.active=!openingOnly;
             this.shelves.forEach((node,i)=>{
                 node.active=i<(first?2:openingOnly?3:4);
-                node.setPosition(0,first?51-i*72:46-i*65);
             });
-            this.tags.get('Raise')!.node.setPosition(56,first?77:7);
-            this.eggSale.node.setPosition(-56,first?77:72);
-            this.tags.get('Hatch')!.node.setPosition(first?0:56,first?5:72);
             // 防空提示已移除，避免在护卫面板中插入额外的浮动文字。
             this.guardNote.node.active=false;
             this.guardNote.string='';
@@ -1281,7 +1295,9 @@ export class Panels {
             const tag=this.tags.get(target)?.node;
             if(tag && tag.active){
                 this.finger.active=true;
-                this.finger.setPosition(tag.position.x-(raise?48:112),tag.position.y-16);
+                const point = uiPart(this.root, '', UITransform).convertToNodeSpaceAR(tag.worldPosition);
+                const half = uiPart(tag, '', UITransform).contentSize.width * tag.scale.x / 2;
+                this.finger.setPosition(point.x - half, point.y - 16);
             }
         }
         this.welcome.setPosition(-112,skillsVisible?-224:-304);
@@ -1322,7 +1338,7 @@ export class Panels {
             this.art.show(this.techHouse,skinKey(s.pass.skin,s.farm.tier));
             if(this.lastHP!==life){
                 this.lastHP=this.hpValue.string=life;
-                meter(this.farmHP,s.coopHp/s.coopMaxHp,130,s.coopHp/s.coopMaxHp<.35?'#f9774e':'#84d78d');
+                meter(this.farmHP,s.coopHp/s.coopMaxHp,uiPart(this.farmHP.node, '', UITransform).contentSize.width,s.coopHp/s.coopMaxHp<.35?'#f9774e':'#84d78d');
             }
             this.nestInfo.string=`鸡位 ${s.chickens.length}/${s.nestCapacity}  ${s.nestFull?'停产':'空 '+s.freeBeds}`;
             this.tags.get('Fortify')?.updateText(`加固 ${s.fortifications}/${CONFIG.FORTIFY_LIMIT}\n${s.fortified ? '已满' : CONFIG.FORTIFY_PRICE + 'G'}`);
