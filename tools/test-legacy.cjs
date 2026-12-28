@@ -55,7 +55,7 @@ function ready() {
     assert.ok(save.inherit(1,0));assert.ok(!save.inherit(1,0));const n=reload(s);
     assert.equal(n.farm.reputation,0);assert.equal(n.farm.level,30);assert.equal(n.wave,1);assert.equal(n.production,1.08);
     assert.equal(n.chickens[0].breed,'gold');assert.equal(n.farm.nursery,2);assert.equal(n.bag[1],2);assert.deepEqual(n.perks,{});
-    n.gainXP(4800);assert.ok(!n.inherit(2,1));n.wave=31;assert.ok(n.inherit(2,1));assert.equal(n.production,1);assert.ok(Math.abs(n.growthRate-1.32)<1e-6);
+    n.gainXP(4800);assert.ok(!n.inherit(2,1));n.wave=31;assert.ok(n.inherit(2,1));assert.equal(n.production,1);assert.ok(Math.abs(n.growthRate-1.39)<1e-6); // 传承成长 + 育雏房群体照料
     n.wave=31;assert.ok(n.inherit(3,2));n.coopHp-=90;n.waveState='fighting';n.updateWave(.1);assert.equal(n.coopMaxHp-n.coopHp,45);
     load('./Adventure').resolveEvent(n,false);n.wave=31;assert.ok(n.inherit(3,3));assert.equal(n.farm.benefit,45);assert.equal(reload(n).farm.generation,4);
     const client=new VillageClient(n,new FarmSave(n,'legacy'));

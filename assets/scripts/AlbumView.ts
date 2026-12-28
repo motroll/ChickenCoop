@@ -1,3 +1,4 @@
+import { PrefabUI } from './PrefabUI';
 import { validLayout, watchLabel } from './Manor';
 import { paintDecorLayer, paintFestivalMemorial } from './ManorArt';
 import { counterPlan, exampleTrail, replay } from './Sneak';
@@ -19,18 +20,24 @@ import { rankOf, RANKS, skinKey, THEMES } from './HarvestPass';
 import { COOPS, coopTier } from './Growth';
 import { FarmAction, Social, Neighbor, odds } from './Village';
 import { GUARD_KEYS, Standing, VillageClient } from './VillageClient';
-import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { reveal, UIButton, uiButton as makeButton, uiLabel as makeLabel, uiNode as makeNode } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import { board, paintSign, shortcut } from './FarmBoard';
 
 function text(n: Node, value: string, x: number, y: number, size = 16, color = '#fff3d9', bold = false) {
-    const l = uiLabel(n, value, size, color, bold);
+    const key = `Label_${Math.round(x * 10)}_${Math.round(y * 10)}_${size}`;
+    const cursors = (text as any)._cursors || ((text as any)._cursors = new WeakMap<Node, Map<string, number>>());
+    const map = cursors.get(n) || new Map<string, number>();
+    const index = map.get(key) || 0;
+    map.set(key, index + 1); cursors.set(n, map);
+    const authored = n.children.filter(child => child.name === key)[index];
+    const l = authored?.getComponent(Label) || makeLabel(n, value, size, color, bold);
+    l.string = value; l.fontSize = size; l.color = hexColor(color); l.isBold = bold;
     l.lineHeight = size + 7; l.node.setPosition(x, y); return l;
 }
 function button(n: Node, id: string, value: string, x: number, y: number, w: number, fn: () => void, color = '#237657', h = 40) {
-    const b = uiButton(n, id, w, h, value, color, fn, paintSign); b.node.setPosition(x, y); return b;
-}
-const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + ('0' + Math.floor(seconds % 60)).slice(-2);
+    const b = makeButton(n, id, w, h, value, color, fn, paintSign); b.node.setPosition(x, y); return b;
+}const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + ('0' + Math.floor(seconds % 60)).slice(-2);
 const cream = '#fff1c4', gold = '#ffdf8c';
 
 export class AlbumView {
@@ -65,7 +72,9 @@ export class AlbumView {
         if(this.client.busy || (!this.open && this.blocked()))return;
         recordFirst(this.s,0,true);
         this.action=null;this.confirm.node.active=false;
-        this.overlay.active=true;this.boardNode.active=false;this.map.show(true);
+        this.overlay.active=true;
+        if (typeof (this.overlay as any).setScale === 'function') reveal(this.overlay, .985);
+        this.boardNode.active=false;this.map.show(true);
     }
     private last = '';
     private alive = true;
@@ -75,26 +84,32 @@ export class AlbumView {
     public openAt(page = 0) {
         if (this.client.busy) return;
         this.s.album.unread = 0;
-        this.overlay.active = true; this.show(page);
+        this.overlay.active = true;
+        if (typeof (this.overlay as any).setScale === 'function') reveal(this.overlay, .985);
+        this.show(page);
     }
     public dispose() { this.alive = false; }
     constructor(parent: Node, private s: Sim, private save: FarmSave, private art: GuardArt, private blocked: () => boolean, dialogs = parent) {
         this.client = new VillageClient(s, save);
-        this.badge = shortcut(parent, art, 'album', 'AlbumBadge', -498, -310, 264, 64, () => {
+        const shortcuts = parent.getChildByName('Shortcuts') || parent;
+        this.badge = shortcut(shortcuts, art, 'album', 'AlbumBadge', -498, -310, 264, 64, () => {
             if (this.open || this.blocked()) return;
             s.album.unread = 0;
-            this.overlay.active = true; this.show(albumLandingPage(s.album));
+            this.overlay.active = true;
+            if (typeof (this.overlay as any).setScale === 'function') reveal(this.overlay, .985);
+            this.show(albumLandingPage(s.album));
         });
         this.badge.label.node.setPosition(21, 0);
         this.badge.node.active = !NAV.drawer;
-        const mask = this.overlay = uiNode('AlbumOverlay', dialogs, 1280, 720);
-        mask.addComponent(BlockInputEvents);
-        const shade = mask.addComponent(Graphics);
+        const mask = this.overlay = PrefabUI.mount(dialogs, 'Album', 1280, 720);
+        mask.name = 'AlbumOverlay';
+        mask.getComponent(BlockInputEvents)!;
+        const shade = mask.getComponent(Graphics) || mask.addComponent(Graphics);
         shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = this.boardNode = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
         ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领', '农场账本'].forEach((name, i) => {
             this.tabs.push(button(panel, 'AlbumTab_' + i, name, -383 + i * 98, 253, 95, () => i===1?this.openMap():this.show(i)));
-            this.pages.push(uiNode('AlbumPage_' + i, panel));
+            this.pages.push(makeNode('AlbumPage_' + i, panel));
         });
         this.header = text(panel, '', 230, 253, 13, gold, true);
         button(panel, 'AlbumBack', '返回农场', 366, 253, 114, () => this.close(), '#536761');
@@ -105,8 +120,8 @@ export class AlbumView {
                 () => this.select(key), def.color, 137);
             this.cards.push(b);
             b.label.node.setPosition(26, 33); b.label.fontSize = 20; b.label.lineHeight = 24;
-            const icon = uiNode('Portrait', b.node); icon.setPosition(-58, 31);
-            const g = icon.addComponent(Graphics); g.fillColor = rgba('#ffefc0', .18); g.circle(0, 0, 29); g.fill();
+            const icon = makeNode('Portrait', b.node); icon.setPosition(-58, 31);
+            const g = icon.getComponent(Graphics) || icon.addComponent(Graphics); g.fillColor = rgba('#ffefc0', .18); g.circle(0, 0, 29); g.fill();
             art.show(art.sprite(icon, 'CardArt_' + key, 56), 'yard/card_' + key);
             text(b.node, def.tip, 0, -14, 14);
             this.counts.push(text(b.node, '', 0, -50, 14, gold, true));
@@ -123,7 +138,7 @@ export class AlbumView {
         this.report = text(book, '', 210, 0, 15, '#522d21');
         for (let i = 0; i < 2; i++) this.tracks.push(button(book, 'Revenge_'+i, '', 115+i*190, -93, 184,
             () => this.quote('revenge', this.client.pursuit[i]), '#973f24'));
-        const tray = uiNode('Letter', panel, 848, 124); tray.setPosition(0, -202);
+        const tray = makeNode('Letter', panel, 848, 124); tray.setPosition(0, -202);
         this.status = text(tray, '', 0, 20, 15, '#522d21');
         this.confirm = button(tray, 'PlayCard', '', 0, -20, 236, () => {
             const go = this.action; this.action = null; this.confirm.node.active = false;
@@ -202,7 +217,8 @@ export class AlbumView {
             const pic=this.art.sprite(n,'VisitScene_'+x,66);pic.node.setPosition(152+x*.372,-57);
             pic.node.getComponent(UITransform)!.setContentSize(66,44);this.visiting.push(pic);
         }
-        this.visitingGarden=uiNode('VisitGarden',n,476,252).addComponent(Graphics);
+        const visitGarden = makeNode('VisitGarden', n, 476, 252);
+        this.visitingGarden = visitGarden.getComponent(Graphics) || visitGarden.addComponent(Graphics);
         this.visitingGarden.node.setPosition(152,4);
         this.house=this.art.sprite(n,'VisitHouse',75);this.house.node.setPosition(115,11);
         for(let i=0;i<24;i++) this.guards.push(this.art.sprite(n,'VisitGuard_'+i,28));
@@ -295,7 +311,7 @@ export class AlbumView {
         this.raidHit=text(scene,'',108,14,22,'#fff5b1',true);
         this.raidRunner.node.active=this.raidHit.node.active=false;
         this.raidTitle=text(scene,'',0,76,18,cream,true);
-        this.raidBar=uiNode('RaidHealth',scene).addComponent(Graphics);
+        const raidHealth=makeNode('RaidHealth',scene); this.raidBar=raidHealth.getComponent(Graphics) || raidHealth.addComponent(Graphics);
         this.raidHealth=text(scene,'',0,-73,15,'#fff9df',true);
         this.raidLeaders=text(n,'',210,104,16,cream,true);
         this.raidReward=text(n,'',210,12,15,gold);
@@ -384,8 +400,10 @@ export class AlbumView {
             art.show(bell, 'yard/card_trap');
             this.bells.push(bell.node);
             this.details.push(text(p, '', 0, -22, 15, '#543021'));
-            this.steals.push(button(p, 'Steal_' + i, '偷鸡', -58, -71, 108, () => this.quote('steal', this.client.neighbors[i]), '#a34429'));
-            button(p, 'Gift_' + i, '拜访', 58, -71, 108, () => this.quote('gift', this.client.neighbors[i]));
+            this.steals.push(button(p, 'Steal_' + i, '偷鸡', -99, -71, 60, () => this.quote('steal', this.client.neighbors[i]), '#a34429'));
+            button(p, 'Like_' + i, '点赞', -33, -71, 60, () => this.quote('like', this.client.neighbors[i]), '#39745a');
+            button(p, 'Aid_' + i, '援卫', 33, -71, 60, () => this.quote('aid', this.client.neighbors[i]), '#356b86');
+            button(p, 'Gift_' + i, '送礼', 99, -71, 60, () => this.quote('gift', this.client.neighbors[i]));
         }
         this.connection = button(n, 'ConnectVillage', '', 0, -94, 174, () => void this.sync(), '#356b86');
         const practice = button(n, 'PracticeYard', '电脑练习场', 0, -94, 142, () => {
@@ -404,6 +422,8 @@ export class AlbumView {
     private message(value: string, buttonText = '', fn?: () => void) {
         if(this.map.open)return this.map.message(value,buttonText,fn);
         this.status.string = value;
+        this.status.fontSize = value.length > 62 ? 13 : value.length > 42 ? 14 : 15;
+        this.status.lineHeight = this.status.fontSize + 6;
         this.status.node.setPosition(0, fn ? 24 : 0);
         this.confirm.node.active = !!fn;
         this.confirm.updateText(buttonText);
@@ -525,7 +545,7 @@ export class AlbumView {
             this.message('每天玩满 10 分钟抽 2 张，至少 1 张偷鸡卡或逮贼卡。点卡片查看用法。\n之后每 2 分钟有 45% 概率得卡，连续 2 次落空后必得。北京时间零点刷新，卡片保留。');
         } else if (page === 1) {
             const rows = this.client.neighbors;
-            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : me.aid?'援卫驻防':'未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   拜访 ×${a.bag.gift}` + (!live && trialLeft(a) ? '   体验 ×1' : '');
+            this.note.string = `${live ? '真人 · ' + me.name : '练习场 · 电脑邻居'}    ${me.hens} 只鸡   ${me.rice} 米   ${me.trap ? '已设防' : me.aid?'援卫驻防':'未设防'}     偷鸡 ×${a.bag.steal}   逮贼 ×${a.bag.trap}   送礼 ×${a.bag.gift}` + (!live && trialLeft(a) ? '   体验 ×1' : '');
             this.neighbors.forEach((panel, i) => {
                 const y = rows[i]; panel.active = !!y;
                 if (!y) return;
@@ -536,13 +556,13 @@ export class AlbumView {
                 this.bells[i].active = y.trap;
                 const state = y.aid?.from===me.id?'我正在驻防':y.hens < 2 || y.losses >= 2 ? '保护中' : me.visited.includes(y.id) ? '今日已偷过' : `潜入 15 秒 · 失手赔 ${risk.cost} 米`;
                 this.details[i].color = hexColor(y.trap ? '#942e1d' : '#543021');
-                this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : y.aid?'援卫驻防':'未设防'}\n${state}`;
+                this.details[i].string = `${y.hens} 只鸡   ·   ${y.trap ? '已设防' : y.aid?'援卫驻防':'未设防'}   ·   赞 ${y.likes || 0}\n${state}`;
             });
             this.connection.updateText(a.pending ? '重连并确认结果' : live ? '刷新真人鸡栏' : '连接真人鸡栏');
             this.layoutActions(!!live && live.pages > 1);
             this.message(a.pending ? '上一次操作尚未确认，请重连真人鸡栏。' :
                 ((!live && !a.bag.steal && trialLeft(a)) ? '体验卡限电脑庄园一次，失手赔米。想先练习，可到村庄地图点「免费潜入」。\n' : '') +
-                (live ? '刷新同步农场等级、鸡窝、图鉴和守关记录，查看最新来访。' : '电脑邻居在第 12、20、28 分钟来访。连接同步成长与布阵，加入村庄榜。') +
+                (live ? '刷新同步农场等级、鸡窝、图鉴和守关记录，查看最新来访。' : '电脑邻居在第 12、20、28 分钟来访。连接同步成长与布阵，加入村庄榜。邻居卡可直接点赞、援卫或送礼。') +
                 '\n每家每天限偷 1 次，每天最多被偷 2 只，最后 1 只受保护。主农场的鸡不会被偷。');
         } else {
             this.note.string = `累计活跃 ${a.days} 天    ·    已用 ${a.used} 张卡    ·    图鉴 ${a.found.length}/8    ·    总声望 ${a.fame}`;

@@ -1,0 +1,15 @@
+const fs=require('fs');
+const p='tools/build-remaining-prefabs.cjs'; let s=fs.readFileSync(p,'utf8');
+s=s.replace("labelSlots(parent,count){for(let i=0;i<count;i++)this.label(parent,i===0?'Label':`Label_${i}`,0,0,300,36)}", "labelSlots(parent,count,positions=[]){for(let i=0;i<count;i++)this.label(parent,i===0?'Label':`Label_${i}`,positions[i]?.[0]||0,positions[i]?.[1]||0,positions[i]?.[2]||300,positions[i]?.[3]||36)}");
+s=s.replace('b.labelSlots(p,19);', 'b.labelSlots(p,19,[[0,272],[0,192],[-248,128],[248,128],[72,72],[-360,72],[-80,72],[400,72],[72,16],[-360,16],[-80,16],[400,16],[72,-40],[-360,-40],[-80,-40],[400,-40],[0,-96],[0,-136],[0,-192]]);');
+s=s.replace('b.labelSlots(c,16);', 'b.labelSlots(c,15,[[0,266],[0,224],[0,184],[0,146],[-112,112],[144,112],[-112,71],[144,71],[-112,30],[144,30],[0,-40],[0,-88],[0,-114],[0,-170],[0,-268]]);');
+s=s.replace('b.labelSlots(p,5);const jobs', 'b.labelSlots(p,3,[[-236,127],[-236,-70],[191,139]]);const jobs');
+s=s.replace('b.labelSlots(jobs,8);', 'b.labelSlots(jobs,9,[[-110,77],[110,77],[-110,46],[-110,-1],[-110,-48],[110,46],[110,-1],[110,-48],[0,-86]]);');
+s=s.replace('b.labelSlots(p,6);for(let i=1', 'b.labelSlots(p,6,[[0,255],[0,194],[0,-26],[0,-66],[0,-99],[0,-184]]);for(let i=1');
+s=s.replace("for(let i=0;i<7;i++)b.label(1,i===0?'Label':`Label_${i}`,0,0,520,40);", "for(const [i,pos] of [[-409,312],[-152,312],[49,312],[323,312],[-114,-309],[-530,-78],[530,-78]].entries())b.label(1,i===0?'Label':`Label_${i}`,pos[0],pos[1],520,40);");
+s=s.replace('b.labelSlots(v,9);', 'b.labelSlots(v,3,[[468,242],[468,185],[468,35]]);');
+s=s.replace("b.labelSlots(b.d.findIndex(x=>x.__type__==='cc.Node'&&x._name==='NeighborRibbon'),1);", "b.labelSlots(b.d.findIndex(x=>x.__type__==='cc.Node'&&x._name==='NeighborRibbon'),1,[[-194,0]]);");
+s=s.replace('b.labelSlots(file,1);', 'b.labelSlots(file,1,[[-46,0]]);');
+s=s.replace('b.labelSlots(1,3);', 'b.labelSlots(1,3,[[-489,320],[-199,320],[0,0]]);');
+s=s.replace('b.labelSlots(h,13);', 'b.labelSlots(h,13,[[0,254],[-246,177],[210,158],[32,49],[32,49],[32,49],[0,-72],[0,-171],[-337,-72],[-337,-171],[337,-72],[337,-171],[-148,-249]]);');
+fs.writeFileSync(p,s);

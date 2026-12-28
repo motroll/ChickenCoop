@@ -11,7 +11,7 @@ type Icon = typeof PART_ICONS[number] | typeof SKILL_ICONS[number] | typeof MATE
 /** One 32px design box. No font glyphs or texture loads; redraw only on quality changes. */
 export function farmIcon(parent:Node,key:Icon,x:number,y:number){
     const node=uiNode('Icon_'+key,parent,32,32);node.setPosition(x,y);
-    const g=node.addComponent(Graphics),c=UI.color;
+    const g=node.getComponent(Graphics) || node.addComponent(Graphics),c=UI.color;g.clear();
     const line=(color:string,w:number,...points:number[])=>{
         g.strokeColor=hexColor(color);g.lineWidth=w;
         g.moveTo(points[0],points[1]);
@@ -84,7 +84,7 @@ export function farmIcon(parent:Node,key:Icon,x:number,y:number){
 // Keep shape, colour and equipped state separate. Dots remain readable without colour vision.
 export function qualityFrame(parent:Node,x:number,y:number){
     const n=uiNode('Quality',parent,40,40);n.setPosition(x,y);
-    const g=n.addComponent(Graphics);let previous=-1;
+    const g=n.getComponent(Graphics) || n.addComponent(Graphics);let previous=-1;
     return (grade:number)=>{
         if(grade===previous)return;
         previous=grade;g.clear();const metal=METALS[grade-1];

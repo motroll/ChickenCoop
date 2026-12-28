@@ -20,6 +20,13 @@ const roots = game.subpackages.map((p) => p.root);
 for (const item of expected) if (!roots.includes(item)) throw new Error(`missing subpackage root: ${item}`);
 const gameJs = fs.readFileSync(path.join(root, 'game.js'), 'utf8');
 if (!gameJs.includes('__loadReleaseSubpackages(__initApp)')) throw new Error('game.js does not preload release subpackages');
+const loaderMatch = gameJs.match(/var names = \[([^\]]+)\]/);
+if (!loaderMatch) throw new Error('game.js has no release subpackage name list');
+const loaderNames = loaderMatch[1].split(',').map((value) => value.trim().replace(/^['\"]|['\"]$/g, '')).filter(Boolean);
+const packageNames = game.subpackages.map((p) => p.name);
+if (loaderNames.length !== packageNames.length || loaderNames.some((name, i) => name !== packageNames[i])) {
+  throw new Error(`game.js loader names ${JSON.stringify(loaderNames)} do not match game.json names ${JSON.stringify(packageNames)}`);
+}
 const all = filesUnder(root);
 const subFiles = new Set();
 const packages = [];

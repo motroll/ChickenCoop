@@ -1,5 +1,5 @@
 import { Affix, isAffix } from './Seasons';
-import { lessonStage, openingSkillsLocked } from './Rookie';
+import { lessonStage, openingMutationLocked, openingSkillsLocked } from './Rookie';
 import { endAssault, tactic } from './Maneuvers';
 import { isKing, kingAction, clearMark } from './BeastKings';
 import { surface } from './Siege';
@@ -58,7 +58,7 @@ export const EVENTS = [
         accept:'收养小狗', leave:'帮它找家', cost:35, payout:10},
     {name:'狐狸商人', icon:'market_crate', story:'买下后放入工坊背包。',
         accept:'买下装备', leave:'谢绝商人', cost:0, payout:0},
-    {name:'超级丰收', icon:'board_icon_feed', story:'接下来 30 秒，产蛋速度变为 4 倍。\n鸡窝满员时仍会停产。',
+    {name:'超级丰收', icon:'board_icon_feed', story:'接下来 30 秒，产蛋速度变为 3 倍。\n鸡窝或蛋仓满时会停产。',
         accept:'开仓丰收', leave:'换成金币', cost:0, payout:25},
     {name:'狼群夜袭', icon:'wolf', story:'下波会多来 3 匹狼。\n守住可得 75G 和一件稀有装备。',
         accept:'接受挑战', leave:'绕路避开', cost:0, payout:0},
@@ -121,6 +121,12 @@ export function nextMutationRate(a: Journey, key: Mutation): number {
 }
 export function mutate(s: Sim, c: Chicken, golden=false) {
     const a = s.journey;
+    // The first session keeps breeding readable: early eggs remain ordinary,
+    // while their pity still counts so the first post-opening hatch can pay off.
+    if (openingMutationLocked(s)) {
+        a.missed = Math.min(mutationLimit(a) - 1, a.missed + 1);
+        return;
+    }
     let key: Mutation = 'king';
     if (++a.kingMisses < KING_LIMIT) {
         // 头两窝必须出一次变异：纯塔防的观感要靠这一下打破，不能等保底。
@@ -184,7 +190,7 @@ export function resolveEvent(s: Sim, accept: boolean): string {
             }
             case 1: a.dog = true; message = '小狗加入巡逻'; break;
             case 2: s.bag[a.offer]++; message = GEAR[a.offer-1].name + ' 已入袋'; break;
-            case 3: a.harvest = 30; message = '丰收 · 产蛋 ×4'; break;
+            case 3: a.harvest = 30; message = '丰收 · 产蛋 ×3'; break;
             case 4: a.raid = 3; a.challenge = true; message = '下波狼群夜袭'; break;
             case 5: {
                 if (Math.random() < .65) {

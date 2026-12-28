@@ -31,7 +31,8 @@ export function dressGuard(art:GuardArt,host:Node,t:Tower|undefined,size:number,
         return;
     }
     if (!badge) {
-        const cloth=uiNode('RelicSash',host).addComponent(Graphics);
+        const clothNode=uiNode('RelicSash',host);
+        const cloth=clothNode.getComponent(Graphics) || clothNode.addComponent(Graphics);
         badge={cloth,medal:art.sprite(cloth.node,'RelicPin',23)};
         pins.set(host,badge);
     }

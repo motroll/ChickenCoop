@@ -147,8 +147,8 @@ export const CONFIG = {
             type: 'laser',
             name: '晶光兔',
             unlock: 2,
-            desc: '晶光速击，穿地强但对空有折损',
-            cost: 120,           // 120G
+            desc: '晶光速击，单体穿地强；兽群与空中目标有折损',
+            cost: 100,           // 100G：单体核心更强，但重复堆叠需要承担机会成本
             range: 240,
             damage: 55,
             fireRate: 0.12,
@@ -157,8 +157,8 @@ export const CONFIG = {
             color: '#8f3f32',
         },
         frost: {
-            type: 'frost', name: '霜羽鸭', unlock: 3, desc: '冰霜范围攻击，减速 45%，管住一整片',
-            cost: 105, range: 210, damage: 88, fireRate: 1.1,
+            type: 'frost', name: '霜羽鸭', unlock: 3, desc: '冰霜范围攻击，减速 50%，管住一整片',
+            cost: 105, range: 225, damage: 100, fireRate: 0.95,
             canTargetAir: true, canTargetGround: true, color: '#69d6ec',
         },
         bull: {

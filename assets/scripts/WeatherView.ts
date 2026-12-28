@@ -1,5 +1,5 @@
 import { Graphics, Node, resources, Sprite, SpriteFrame, Texture2D, UIOpacity } from 'cc';
-import { uiNode } from './UIKit';
+import { uiPart } from './PrefabUI';
 import { hexColor, rgba, TAU } from './Utils';
 import { WeatherKey } from './Weather';
 
@@ -24,24 +24,22 @@ export class WeatherView {
     private blend = 1;
     private disposed = false;
 
-    constructor(parent: Node, private fallback: Node, frontParent: Node = parent) {
-        const layer = (name: string) => {
-            const sprite = uiNode(name, parent, 1280, 720).addComponent(Sprite);
-            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-            return sprite;
-        };
-        this.lower = layer('FarmPlate');
-        this.upper = layer('IncomingFarmPlate');
-        this.opacity = this.upper.node.addComponent(UIOpacity);
-        this.back = uiNode('DistantWeather', parent, 1280, 720).addComponent(Graphics);
-        this.front = uiNode('NearWeather', frontParent, 1280, 720).addComponent(Graphics);
+    private sunny: SpriteFrame | null;
+    constructor(parent: Node, private fallback: Node, frontParent: Node) {
+        this.lower = uiPart(parent, 'FarmPlate', Sprite);
+        this.upper = uiPart(parent, 'IncomingFarmPlate', Sprite);
+        // This frame belongs to World.prefab, not the disposable weather cache.
+        this.sunny = this.upper.spriteFrame;
+        this.opacity = uiPart(this.upper.node, '', UIOpacity);
+        this.back = uiPart(parent, 'DistantWeather', Graphics);
+        this.front = uiPart(frontParent, 'NearWeather', Graphics);
     }
 
     public update(weather: WeatherKey, dt: number, chapter=0, season=1): void {
         const key = chapter ? 'chapter_'+chapter : weather==='snow' ? 'snow' : ['spring',weather,'autumn','snow'][season];
         const color = hexColor(key===weather ? '#ffffff' : {sunny:'#ffffff',cloudy:'#d6e4ec',rain:'#a0bbdb',snow:'#f2f8ff'}[weather]);
         this.elapsed += dt;
-        const frame = this.frames.get(key);
+        const frame = key === 'sunny' && this.sunny ? this.sunny : this.frames.get(key);
         if (!frame && !this.loading.has(key) && this.elapsed >= (this.retryAt.get(key) || 0)) {
             this.loading.add(key);
             resources.load(`weather/${key}/texture`, Texture2D, (err, texture) => {

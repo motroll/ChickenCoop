@@ -1,10 +1,11 @@
+import { PrefabUI } from './PrefabUI';
 import { BREEDS, Breed } from './Growth';
 /**
  * 鸡舍塔防游戏 - 纯代码高清晰矢量绘图与UI渲染器
  * 无需外部模糊位图，全部通过 cc.Graphics 与 cc.Label 高清绘制
  */
 
-import { Color, Component, Graphics, Label, Layers, Node, UITransform, tween, Tween, Vec3 } from 'cc';
+import { Color, Component, Graphics, Label, Layers, Node, Sprite, UITransform, tween, Tween, Vec3 } from 'cc';
 import { clamp, hexColor, rgba, roundRect } from './Utils';
 
 export const FONT = 'PingFang SC, Microsoft YaHei, Hiragino Sans GB, sans-serif';
@@ -90,16 +91,19 @@ export function shortText(value: string, units: number) {
 
 /** 基础节点创建 */
 export function uiNode(name: string, parent: Node | null, w = 0, h = 0): Node {
-    const n = new Node(name);
-    n.layer = Layers.Enum.UI_2D;
-    const ut = n.addComponent(UITransform);
-    ut.setContentSize(w, h);
-    ut.setAnchorPoint(0.5, 0.5);
-    if (parent) parent.addChild(n);
+    const existing = parent?.getChildByName(name);
+    if (existing) {
+        if (w > 0 && h > 0) existing.getComponent(UITransform)?.setContentSize(w, h);
+        return existing;
+    }
+    const n = PrefabUI.mount(parent, 'Node', w, h);
+    n.name = name;
     return n;
 }
 
 /** 文本组件 */
+const labelCursors = new WeakMap<Node, number>();
+
 export function uiLabel(
     parent: Node,
     text: string,
@@ -107,8 +111,14 @@ export function uiLabel(
     color = '#ffffff',
     bold = false
 ): Label {
-    const n = uiNode('Label', parent);
-    const lbl = n.addComponent(Label);
+    // Prefer authored Label slots in call order. This keeps multiple static labels
+    // on one prefab node editable instead of collapsing onto the first Label.
+    const cursor = labelCursors.get(parent) || 0;
+    const authored = parent.children.filter(child => child.name === 'Label' || /^Label_\d+$/.test(child.name))[cursor];
+    const name = cursor === 0 ? 'Label' : `Label_${cursor}`;
+    labelCursors.set(parent, cursor + 1);
+    const n = authored || uiNode(name, parent);
+    const lbl = n.getComponent(Label) || n.addComponent(Label);
     lbl.string = text;
     lbl.fontSize = fontSize;
     lbl.lineHeight = fontSize + 4;
@@ -122,7 +132,7 @@ export function uiLabel(
 export interface UIButton {
     node: Node;
     label: Label;
-    bg: Graphics;
+    bg: Graphics | null;
     updateText: (text: string) => void;
     updateBg: (color: string) => void;
 }
@@ -166,10 +176,18 @@ export function uiButton(
     paint?: (bg: Graphics, width: number, height: number, color: string, pressed: boolean) => void
 ): UIButton {
     const n = uiNode(name, parent, w, h);
-    const bg = n.addComponent(Graphics);
+    const skin = n.getComponent(Sprite);
+    const bg = n.getComponent(Graphics) || (skin ? null : n.addComponent(Graphics));
     let currentColor = bgColor, pressed=false;
 
     const drawBtn = (isPressed = false) => {
+        // Prefab-backed buttons keep their editable Sprite skin. Graphics is only
+        // the legacy fallback for controls that have not been authored yet.
+        if (skin) {
+            skin.color = isPressed ? rgba(currentColor, .75) : hexColor(currentColor);
+            return;
+        }
+        if (!bg) return;
         bg.clear();
         if (paint) return paint(bg, w, h, currentColor, isPressed);
 
@@ -193,6 +211,7 @@ export function uiButton(
     drawBtn();
 
     const lbl = uiLabel(n, text, UI.font.body, UI.button.light, true);
+    lbl.node.getComponent(UITransform)?.setContentSize(Math.max(1, w - 12), Math.max(1, h - 6));
 
     if (onClick) {
         // Press feedback stays local; no camera or layout movement.

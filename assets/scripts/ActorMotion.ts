@@ -77,8 +77,17 @@ export function moveGuard(node:Node,g:Graphics,t:Tower,cy:number,size:number,tim
     if (dazed || p>=.68 || !t.targetEnemyId) return;
     const a=1-p/.68, u=x+dir*size*.32, v=y+size*.19;
     if (t.type==='bull') {
+        // The iron bull needs a readable wind-up and a heavy release, not only a
+        // sprite swap. Dust kicks outward on the first half of the strike and
+        // the front arc makes the impact direction legible at small scale.
         g.fillColor=rgba(color,a*.75);
         for (const side of [-1,1]) {g.ellipse(t.x+side*(21+p*16),t.y-4+p*8,5,3);g.fill();}
+        g.strokeColor=rgba('#ffe29a',a*.8);g.lineWidth=2.5;
+        const front=t.x+dir*(18+p*24), spread=10+p*9;
+        g.moveTo(front-dir*spread,t.y+5+p*7);
+        g.lineTo(front,t.y-5-p*4);
+        g.lineTo(front+dir*spread,t.y+5+p*7);
+        g.stroke();
     } else if (t.type==='tesla') {
         g.strokeColor=rgba(color,a);g.lineWidth=2.5;
         for (const d of [-1,1]) {
@@ -89,7 +98,15 @@ export function moveGuard(node:Node,g:Graphics,t:Tower,cy:number,size:number,tim
         for(let j=-1;j<=1;j++) {
             g.moveTo(u,v+j*3);g.lineTo(u+dir*(7+12*p),v+j*(8+5*p));g.stroke();
         }
-    } else if (t.type!=='laser') glint(g,u+dir*p*12,v+p*9,9*a+1,color,a);
+    } else if (t.type==='laser') {
+        // Give the crystal rabbit a distinct charge beat before the projectile
+        // leaves. The existing crystal shot handles the flight and impact; this
+        // cue fills the missing anticipation frame.
+        const charge=Math.max(0,1-p/.68), pulse=1+Math.sin(p*TAU*1.5)*.16;
+        g.fillColor=rgba('#ff6596',a*.28);g.circle(u+dir*p*8,v+p*5,(8+charge*8)*pulse);g.fill();
+        g.strokeColor=rgba('#fff2c8',a*.9);g.lineWidth=2;
+        glint(g,u+dir*p*8,v+p*5,7+charge*5,'#ff9dc1',a*.8);
+    } else glint(g,u+dir*p*12,v+p*9,9*a+1,color,a);
 }
 
 // The ruby sits just forward of the chest in all three rabbit costumes.

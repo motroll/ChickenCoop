@@ -2,7 +2,7 @@ import { PLOTS } from './Manor';
 import { Graphics,Node } from 'cc';
 import { district, LANDMARKS } from './FarmLife';
 import type { Farm } from './Growth';
-import { uiNode } from './UIKit';
+import { uiPart } from './PrefabUI';
 import { hexColor,rgba } from './Utils';
 
 // Shared by the field and the illustrated guide. Keep paths and hit areas in world space unchanged.
@@ -153,9 +153,9 @@ export class Landscapes {
     private last='';
     private frame=-1;
     constructor(parent:Node) {
-        spots.forEach((_,i)=>this.art.push(uiNode('Garden_'+i,parent,1280,720).addComponent(Graphics)));
+        spots.forEach((_, i) => this.art.push(uiPart(parent, 'Garden_' + i, Graphics)));
+        this.lights = uiPart(parent, 'LanternGlow', Graphics);
     }
-    installLights(parent:Node) {this.lights=uiNode('LanternGlow',parent,1280,720).addComponent(Graphics);}
     draw(f:Farm,clock:number,night:number,snow:boolean,autumn:boolean,scene:number,region:number,decor:number[]=[]) {
         // A player placement replaces only the nearby automatic landmark.
         const hidden=spots.map(([x,y])=>PLOTS.some(([u,v],j)=>Math.abs(x-u)<95 && Math.abs(y-v)<80 &&

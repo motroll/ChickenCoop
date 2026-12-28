@@ -48,6 +48,22 @@ assert.equal(roadGap([[{x:0,y:0},{x:150,y:0}]],{x:75,y:-40}),40);
     assert.equal(responded.s.coopHp,responded.hp,'moving out of the circle must prevent the wave 23 coop breach');
 }
 
+{
+    // Laser doctrine: prioritize ground targets, then let the branch decide whether to open or finish.
+    const make=(alt)=>{
+        const s=setup(),t=guard(s,'laser',-300,0,3,alt);
+        const first=enemy(s,'weasel',-220),second=enemy(s,'weasel',-220),air=enemy(s,'eagle',-220);
+        first.y=-40; second.y=40; air.y=80;
+        first.hp=alt?10000:2500; second.hp=alt?7000:10000;
+        s.waveState='fighting';s.updateTowers(.01);
+        return {s,t,first,second,air};
+    };
+    const standard=make(false),alternate=make(true);
+    assert.equal(standard.t.targetEnemyId,standard.first.id,'evolution laser must finish the weaker ground target before air');
+    assert.equal(alternate.t.targetEnemyId,alternate.first.id,'alternate laser must open on the healthier ground target');
+    assert.notEqual(standard.t.targetEnemyId,standard.air.id,'laser ground priority must suppress air waste');
+    assert.notEqual(alternate.t.targetEnemyId,alternate.air.id,'alternate laser ground priority must suppress air waste');
+}
 for(const [gap,alt,dazed,loss] of [[90,false,0,18],[130,false,0,44],[130,true,0,7],[130,true,1,44],[166,true,0,44]]) {
     const s=setup(),r=guard(s,'laser'),b=guard(s,'bull',r.x,gap,3,alt);b.dazed=dazed;
     s.waveState='fighting';const e=enemy(s,'tiger',r.x);s.updateEnemies(.01);

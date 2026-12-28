@@ -1,21 +1,24 @@
 import type { GuardArt } from './GuardArt';
-import { Graphics, Node, UITransform } from 'cc';
+import { Graphics, Node, Sprite, UITransform } from 'cc';
 import { uiLabel, uiNode } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // A single page shared by several clickable rows; a row has no box of its own.
 export function ledger(parent:Node,y:number,h:number,rows:number,two=false) {
     const n=uiNode('MarketLedger',parent,224,h);n.setPosition(0,y);
-    const g=n.addComponent(Graphics);
-    for (const [i,c] of ['#412719','#b87639','#ffe8b7'].entries()) {
-        g.fillColor=hexColor(c);roundRect(g,-112+i*2,-h/2+i*2,224-i*4,h-i*4,9-i*2);g.fill();
+    const g=n.getComponent(Graphics) || (n.getComponent(Sprite) ? null : n.addComponent(Graphics));
+    if (g) {
+        g.clear();
+        for (const [i,c] of ['#412719','#b87639','#ffe8b7'].entries()) {
+            g.fillColor=hexColor(c);roundRect(g,-112+i*2,-h/2+i*2,224-i*4,h-i*4,9-i*2);g.fill();
+        }
+        g.strokeColor=rgba('#965325',.38);g.lineWidth=1;
+        for(let i=1;i<rows;i++) {
+            const v=h/2-4-(h-8)*i/rows;g.moveTo(-102,v);g.lineTo(102,v);
+        }
+        if(two){g.moveTo(0,h/2-8);g.lineTo(0,rows===2?0:-h/2+8);}
+        g.stroke();
     }
-    g.strokeColor=rgba('#965325',.38);g.lineWidth=1;
-    for(let i=1;i<rows;i++) {
-        const v=h/2-4-(h-8)*i/rows;g.moveTo(-102,v);g.lineTo(102,v);
-    }
-    if(two){g.moveTo(0,h/2-8);g.lineTo(0,rows===2?0:-h/2+8);}
-    g.stroke();
     return n;
 }
 export function ink(g:Graphics,w:number,h:number,color:string,pressed:boolean) {
@@ -34,9 +37,13 @@ export function ribbon(g:Graphics,w:number,h:number,color:string,pressed:boolean
     g.strokeColor=rgba('#fff7cd',.55);g.lineWidth=1;g.moveTo(-x+5,y-5+off);g.lineTo(x-5,y-5+off);g.stroke();
 }
 export function medallion(parent:Node,x:number,y:number,r:number,c:string) {
-    const g=uiNode('Seal',parent).addComponent(Graphics);
-    for (const [i,color] of ['#4d2a1b','#ffd372','#834a25',c].entries()) {
-        g.fillColor=hexColor(color);g.circle(x,y-(i?0:2),r-[0,2,4,5][i]);g.fill();
+    const seal=uiNode('Seal',parent);
+    const g=seal.getComponent(Graphics) || (seal.getComponent(Sprite) ? null : seal.addComponent(Graphics));
+    if (g) {
+        g.clear();
+        for (const [i,color] of ['#4d2a1b','#ffd372','#834a25',c].entries()) {
+            g.fillColor=hexColor(color);g.circle(x,y-(i?0:2),r-[0,2,4,5][i]);g.fill();
+        }
     }
     return g;
 }
@@ -51,7 +58,7 @@ export function meter(g:Graphics,ratio:number,w:number,color:string) {
 /** Textured stationery and picture strips share a solid backing during async loading. */
 export function insert(parent:Node,art:GuardArt,key:string,x:number,y:number,w:number,h:number,base='#ffedbf') {
     const n=uiNode(key,parent,w,h);n.setPosition(x,y);
-    const g=n.addComponent(Graphics);g.fillColor=hexColor(base);
+    const g=n.getComponent(Graphics) || n.addComponent(Graphics);g.fillColor=hexColor(base);
     roundRect(g,-w/2+4,-h/2+4,w-8,h-8,10);g.fill();
     const pic=art.sprite(n,'Picture',w);pic.node.getComponent(UITransform)!.setContentSize(w,h);
     art.show(pic,'yard/board_'+key);

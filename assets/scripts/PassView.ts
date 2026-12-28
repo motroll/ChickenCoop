@@ -1,4 +1,5 @@
 import { Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { PrefabUI, uiPart } from './PrefabUI';
 import { FarmSave } from './FarmSave';
 import { GuardArt } from './GuardArt';
 import { insert, meter, ticket } from './MarketArt';
@@ -6,7 +7,7 @@ import { GEAR } from './Workshop';
 import { paintSign } from './FarmBoard';
 import { Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { onReveal, reveal, uiButton, uiNode, uiLabel, UIButton } from './UIKit';
+import { onReveal, reveal, uiButton, uiLabel, UIButton } from './UIKit';
 import { hexColor } from './Utils';
 import { collectPass, DAILY_POINTS, dayInPass, GOALS, hatchEdition, hatchProblem, passDate, period, prizes,
     rankOf, RANKS, refreshPass, TASKS, themeOf, THEMES, WEEK_POINTS } from './HarvestPass';
@@ -32,6 +33,7 @@ export class PassView {
     private dress:UIButton;
     private claim:UIButton;
     constructor(n:Node,private s:Sim,private save:FarmSave,private art:GuardArt,private info:Label,private note:Label,openAccount:()=>void) {
+        n=PrefabUI.mount(n,'Pass',936,640).getChildByName('PassBoard')!;
         const text=(x:number,y:number,size=15,color='#fff0c8')=>{
             const l=uiLabel(n,'',size,color,true);l.lineHeight=size+6;l.node.setPosition(x,y);return l;
         };
@@ -49,7 +51,7 @@ export class PassView {
         this.breed=button('PassHatch','',-326,-111,169,()=>this.incubate());
         this.dress=button('PassDress','',-146,-111,169,()=>this.changeHouse());
         this.rank=text(191,139,16,'#ffe093');
-        this.bar=uiNode('RankProgress',n).addComponent(Graphics);this.bar.node.setPosition(191,117);
+        this.bar=uiPart(n,'RankProgress',Graphics);this.bar.node.setPosition(191,117);
         button('OnlineSeason','线上账本',339,87,138,openAccount);
         ['本地任务','段位奖励'].forEach((v,i)=>this.tabs.push(button('PassMode_'+i,v,44+147*i,87,140,()=>{
             this.rewards=!!i;this.paint();
@@ -57,23 +59,23 @@ export class PassView {
         const ink=(parent:Node,str:string,x:number,y:number,size=15,color='#62381f')=>{
             const l=uiLabel(parent,str,size,color,true);l.node.setPosition(x,y);return l;
         };
-        this.track=insert(n,art,'track',191,-38,442,194);
-        const road=uiNode('Road',this.track).addComponent(Graphics);
+        this.track=insert(n,art,'track',191,-38,442,350);
+        const road=uiPart(this.track,'Road',Graphics);
         road.strokeColor=hexColor('#b98944');road.lineWidth=3;
         road.moveTo(-194,76);road.lineTo(-194,-76);road.stroke();
         GOALS.forEach((goal,j)=>{
-            const row=uiNode('Tier_'+j,this.track);row.setPosition(0,75-j*37.5);
-            const pin=uiNode('Pin',row).addComponent(Graphics);pin.node.setPosition(-194,0);
+            const row= this.track.getChildByName('Tier_'+j)!;row.setPosition(0,75-j*37.5);
+            const pin=uiPart(row,'Pin',Graphics);pin.node.setPosition(-194,0);
             ink(row,RANKS[j+1],-156,0,15);ink(row,goal+' 分',-104,0,13,'#82512a');
             const icon=art.sprite(row,'Gift',33);icon.node.setPosition(-55,0);onReveal(icon.node,.75,j*.03);
             this.rows.push({icon,pin,gift:ink(row,'',47,0,14),state:ink(row,'',172,0,14)});
         });
-        this.jobs=uiNode('PassJobs',n);this.jobs.setPosition(191,-38);
+        this.jobs= n.getChildByName('PassJobs')!;this.jobs.setPosition(191,-38);
         ink(this.jobs,'每日任务',-110,77,16,'#ffdf8c');
         this.week=ink(this.jobs,'',110,77,16,'#ffdf8c');
         for(const weekly of [false,true])TASKS.forEach((task,q)=>{
             const x=weekly?110:-110,y=46-q*47;
-            const bar=uiNode('TaskMeter',this.jobs).addComponent(Graphics);bar.node.setPosition(x,y-17);
+            const bar=uiPart(this.jobs,`TaskMeter_${this.counters.length}`,Graphics);bar.node.setPosition(x,y-17);
             this.counters.push({label:ink(this.jobs,'',x,y,14,'#fff2cd'),bar});
         });
         this.reset=ink(this.jobs,'',0,-86,14,'#eed599');
@@ -157,3 +159,6 @@ export class PassView {
             :'完成任务自动积分 · 限定鸡和鸡舍永久解锁 · 点左右箭头翻看其他赛季收藏';
     }
 }
+
+
+

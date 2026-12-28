@@ -69,11 +69,13 @@ export function firstChoiceComplete(s:Sim): boolean {
     // first choice checkpoint are treated as complete for one-time migration.
     return !!(s.rookie.done & 8) || s.farm.bestWave >= 7;
 }
+export const FIRST_DAILY_SECONDS = 144;
 export function dailyStageUnlocked(s:Sim): boolean {
-    // Daily is deliberately a level-4/second-day tea break. The existing Daily
-    // record does not persist the first calendar day, so level 4 is the safe
-    // deterministic fallback for brand-new saves.
-    return farmAccess(s) >= UNLOCK.village && (!firstRunActive(s) || s.wave >= 5);
+    // Daily is deliberately a level-4/second-day tea break. Keep the small
+    // clock floor as a presentation guard: background hatching may grant XP,
+    // but it must not make the sign-in tab jump into the first two minutes.
+    return farmAccess(s) >= UNLOCK.village
+        && (!firstRunActive(s) || (s.wave >= 5 && openingSeconds(s) >= FIRST_DAILY_SECONDS));
 }
 export function seasonStageUnlocked(s:Sim): boolean {
     // Keep the sign-in tea break alone on its first minute for a new player.
@@ -82,8 +84,10 @@ export function seasonStageUnlocked(s:Sim): boolean {
 }
 export function socialStageUnlocked(s:Sim): boolean {
     // A successful steal is the one existing, player-driven social milestone
-    // that can open the gate early without adding a new save field.
-    return farmAccess(s) >= UNLOCK.cock || !!s.album.mine.tracks?.length;
+    // that can open the gate early without adding a new save field. The first
+    // session still waits for the ten-minute opening clock before showing it.
+    return (!firstRunActive(s) || openingSeconds(s) >= FIRST_SOCIAL_SECONDS)
+        && (farmAccess(s) >= UNLOCK.cock || !!s.album.mine.tracks?.length);
 }
 export function growthUpgradeComplete(s:Sim): boolean {
     return s.towers.some(t=>t.level>1);
@@ -115,17 +119,19 @@ export function nextOnboardingUnlock(s:Sim): {stage:OnboardingStage; level:numbe
     if (!socialStageUnlocked(s)) return {stage:4,level:UNLOCK.cock,text:'Lv.6 开放村庄与斗鸡'};
     return undefined;
 }
-// Keep the first three minutes focused on defense and the first reinforcement choice.
-// The free computer steal remains available early in the run, but only after the
-// player has seen the first air threat and reached the first choice checkpoint.
+// Keep the first ten minutes focused on the core defense loop. The free computer
+// steal and the first mutation are both delayed until this clock has elapsed so
+// the player sees the social and breeding systems in a deliberate order.
 export const FIRST_SOCIAL_WAVE = 9;
+export const FIRST_SOCIAL_SECONDS = 600;
+export const FIRST_MUTATION_SECONDS = 600;
 // Keep the existing village destination visibly actionable until the player actually
 // opens it. The marker is cleared by AlbumView.openMap via recordFirst(..., true).
 export function firstVillageHint(s:Sim): boolean {
     return !!s.rookie.first && s.rookie.first.at[5] < 0;
 }
-export function firstSocialLocked(wave:number, hasStealCard:boolean, trial:boolean):boolean {
-    return trial && !hasStealCard && wave < FIRST_SOCIAL_WAVE;
+export function firstSocialLocked(wave:number, hasStealCard:boolean, trial:boolean, seconds=0):boolean {
+    return trial && !hasStealCard && (wave < FIRST_SOCIAL_WAVE || seconds < FIRST_SOCIAL_SECONDS);
 }
 const milestones = [
     {level:UNLOCK.workshop, name:'工坊、庄园布置、孵化升级与蛋餐'},
@@ -189,6 +195,9 @@ export function openingGrowthLocked(s:Sim): boolean {
 }
 export function openingSkillsLocked(s:Sim): boolean {
     return firstRunActive(s) && openingSeconds(s) < FIRST_SKILL_SECONDS;
+}
+export function openingMutationLocked(s:Sim): boolean {
+    return firstRunActive(s) && openingSeconds(s) < FIRST_MUTATION_SECONDS;
 }
 export function openingDefenseOnly(s:Sim): boolean {
     return firstRunActive(s) && s.wave <= 1;
@@ -254,8 +263,13 @@ export function openingSpot(s:Sim) {
     const from=s.wave<3?s.wave-1:2, end=s.wave<3?from+1:spots.length;
     for (let i=from;i<end;i++) {
         const spot=spots[i];
-        // A locked guard falls back to one the current farm level can actually buy.
-        const type=s.farm.level>=(CONFIG.TOWERS[spot.type].unlock||1)?spot.type:'slingshot';
+        // Never point the coach at a card that the shelf is currently hiding.
+        // Farm-level unlocks and the first three-minute advanced-guard lock use
+        // the same fallback as Panels, so the instruction and visible cards stay
+        // in sync during the opening.
+        const def=CONFIG.TOWERS[spot.type];
+        const locked=s.farm.level<(def.unlock||1) || !!rookieTowerLock(s,spot.type);
+        const type=locked?'slingshot':spot.type;
         if (s.gold<s.guardCost(type)) return;
         if (s.wave>=3 && s.towers.some(t=>t.type===type && (t.x<-100)===(spot.x<-100))) continue;
         if (clearSpot(s,spot.x,spot.y)) return {...spot,type};

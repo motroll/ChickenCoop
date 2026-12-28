@@ -1,8 +1,6 @@
-import { Graphics, Label, Node, Sprite } from 'cc';
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { Color, Graphics, instantiate, Label, Node, Sprite, Vec3 } from 'cc';
 import { CoinRain, flightTime, POCKET, tossTime } from './CoinRain';
-import { GuardArt } from './GuardArt';
-import { ribbon } from './MarketArt';
-import { uiLabel, uiNode } from './UIKit';
 import { clamp, rgba, TAU } from './Utils';
 import { Sfx } from './Sfx';
 
@@ -16,21 +14,33 @@ export class CoinView {
     private banner:Node;
     private prize:Label;
     private medal:Node;
-    private badge:Graphics;
-    private hot=false;
-    constructor(parent:Node,private art:GuardArt) {
-        this.layer=uiNode('CoinFlight',parent);this.layer.setPosition(0,-312);
-        this.shine=this.layer.addComponent(Graphics);
-        this.spray=uiNode('CoinSprites',this.layer);
-        this.captions=uiNode('CoinAmounts',this.layer);
-        this.banner=uiNode('GoldJackpot',this.layer,182,37);
-        this.badge=this.banner.addComponent(Graphics);
-        ribbon(this.badge,182,37,'#175047',false);
-        const coin=art.sprite(this.banner,'PocketSeal',35);
-        art.show(coin,'yard/board_market_coin');this.medal=coin.node;
-        this.prize=uiLabel(this.banner,'',17,'#fff193',true);
-        this.prize.node.setPosition(9,1);
-        this.banner.active=false;
+    private badge: Sprite;
+    private mint: Node;
+    private amount: Node;
+    private bannerOrigin: Vec3;
+    private medalOrigin: Vec3;
+    private bannerScale: Vec3;
+    private tint: Color;
+    private hot = false;
+
+    constructor(parent: Node) {
+        this.layer = PrefabUI.mount(parent, 'Coin');
+        this.layer.name = 'CoinFlight';
+        this.shine = uiPart(this.layer, 'Trail', Graphics);
+        this.spray = uiChild(this.layer, 'CoinSprites');
+        this.captions = uiChild(this.layer, 'CoinAmounts');
+        this.mint = uiChild(this.spray, 'Mint');
+        this.amount = uiChild(this.captions, 'Amount');
+        this.mint.active = this.amount.active = false;
+        this.banner = uiChild(this.layer, 'GoldJackpot');
+        this.badge = uiPart(this.banner, '', Sprite);
+        this.tint = this.badge.color.clone();
+        this.medal = uiChild(this.banner, 'PocketSeal');
+        this.prize = uiPart(this.banner, 'Prize', Label);
+        this.bannerOrigin = this.banner.position.clone();
+        this.bannerScale = this.banner.scale.clone();
+        this.medalOrigin = this.medal.position.clone();
+        this.banner.active = false;
     }
     update(bank:CoinRain,balance:number,dt:number) {
         const tier=bank.advance(dt,balance);
@@ -39,8 +49,9 @@ export class CoinView {
         for(const b of bank.bursts) for(let i=0;i<b.count;i++) {
             const end=flightTime(i);if (b.age>=end) continue;
             if (!this.sprites[used]) {
-                const pic=this.art.sprite(this.spray,'Mint',24);
-                this.art.show(pic,'yard/board_market_coin');this.sprites.push(pic);
+                const pic = instantiate(this.mint);
+                this.spray.addChild(pic);
+                this.sprites.push(uiPart(pic, '', Sprite));
             }
             const node=this.sprites[used++].node;node.active=true;
             const a=b.seed*1.48+i*2.4,spread=(b.count===22?86:b.count===10?58:34)*(.69+.31*Math.cos(i*1.7));
@@ -74,7 +85,11 @@ export class CoinView {
         }
         bank.labels.forEach((l,i)=>{
             if (!this.labels[i]) {
-                const label=uiLabel(this.captions,'',16,'#ffdf66',true);label.enableOutline=true;this.labels.push(label);
+                const copy = instantiate(this.amount);
+                this.captions.addChild(copy);
+                const label = uiPart(copy, '', Label);
+                label.enableOutline = true;
+                this.labels.push(label);
             }
             const label=this.labels[i],big=l.amount>=100,alpha=clamp((.94-l.age)*3,0,1);
             const pop=Math.sin(Math.min(1,l.age/.22)*Math.PI),scale=1+.24*pop;
@@ -89,16 +104,16 @@ export class CoinView {
         if (this.banner.active) {
             const hot=bank.jackpot>=1000;
             if (hot!==this.hot) {
-                this.hot=hot;this.badge.clear();
-                ribbon(this.badge,182,37,hot?'#a13a18':'#175047',false);
+                this.hot = hot;
+                this.badge.color = hot ? rgba('#ffbd70', 1) : this.tint;
             }
             this.prize.string=`${bank.caption}  +${bank.jackpot}G`;
             this.prize.fontSize=bank.jackpot>=100000?13:hot || bank.jackpot>=100?15:17;
             const pop=Math.sin(Math.PI*bank.pulse/.25);
-            this.medal.setPosition(-78,2+3*pop);this.medal.angle=15*pop;
+            this.medal.setPosition(this.medalOrigin.x,this.medalOrigin.y+3*pop);this.medal.angle=15*pop;
             // Reserve the two lines above for the shop receipt and combat combo.
-            this.banner.setPosition(-530,183-10*Math.max(0,1-bank.banner*5));
-            this.banner.setScale(1,Math.min(1,bank.banner*6),1);
+            this.banner.setPosition(this.bannerOrigin.x,this.bannerOrigin.y-10*Math.max(0,1-bank.banner*5));
+            this.banner.setScale(this.bannerScale.x,this.bannerScale.y*Math.min(1,bank.banner*6),1);
         }
     }
 }

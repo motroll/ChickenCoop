@@ -1,116 +1,93 @@
-import { farmIcon } from './FarmIcons';
-import { BlockInputEvents, Graphics, Label, Node } from 'cc';
-import { board, paintSign } from './FarmBoard';
-import { CONTRACTS, STREAK, claimDaily, refreshDaily, rewardText, streakPrize, focusTask, tomorrowPrizeText, canMakeup, rewardDay } from './Daily';
+import { Label, Node, Sprite } from 'cc';
+import { PrefabUI, uiChild, uiClick, uiPart } from './PrefabUI';
+import { CONTRACTS, dailyContracts, STREAK, claimDaily, refreshDaily, rewardText, canMakeup, rewardDay, dailyNeedsAttention } from './Daily';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
-import { FarmSave } from './FarmSave';
+import type { FarmSave } from './FarmSave';
 import { dayInPass, OPEN_DAY } from './HarvestPass';
-import { GuardArt } from './GuardArt';
-import { medallion, meter } from './MarketArt';
-import { Sim } from './Sim';
-import { onReveal, gameButton, gameLabel, uiNode, UIButton, UI, TypeSize, panelStyle } from './UIKit';
-import { hexColor, rgba } from './Utils';
+import type { Sim } from './Sim';
+import { onReveal } from './UIKit';
+import { dayKey } from './Village';
 import type { VillageClient } from './VillageClient';
 
-const { color: C, font: F, grid } = UI;
+function bindTile(section: Node, i: number) {
+    const tile = uiChild(section, `DailyTile${i}`);
+    const dot = uiChild(tile, 'ReadyDot');
+    onReveal(dot, .62, .02 * i);
+    return { dot, ring: uiChild(tile, 'Today'), stamp: uiChild(tile, 'ClaimedStamp') };
+}
+
+function bindRow(section: Node, i: number, claim: () => void) {
+    const row = uiChild(section, `DailyRow${i}`);
+    const action = uiClick(row, `DailyClaim${i}`, claim);
+    onReveal(uiChild(action, 'ReadyDot'), .72, .03 * i);
+    const icon = uiPart(row, 'Icon', Sprite);
+    // Preserve the authored icon before the first rotation changes the visible slots.
+    return {
+        icon, original: icon.spriteFrame, action, claimed: uiChild(row, 'Claimed'),
+        title: uiPart(row, 'Name', Label), note: uiPart(row, 'Note', Label),
+        reward: uiPart(row, 'Reward', Label), counter: uiPart(row, 'Counter', Label),
+        bar: uiPart(row, 'Track/Progress', Sprite),
+    };
+}
+
 export class DailyView {
     private overlay: Node;
-    private streak: Label;
-    private login: UIButton;
-    private makeup: UIButton;
-    private receipt: Label;
-    private focus: Label;
-    private tiles: { ring: Node; day: Label }[] = [];
-    private rows: { bar: Graphics; counter: Label; action: UIButton; state: Label }[] = [];
-    private brief: Label[] = [];
-    private briefHead: Label[] = [];
+    private clock: Label;
+    private notice: Node;
+    private message: Label;
+    private noticeUntil = 0;
+    private login: Node;
+    private makeup: Node;
+    private signed: Node;
+    private tiles: ReturnType<typeof bindTile>[];
+    private rows: ReturnType<typeof bindRow>[];
+    private brief: Label[];
+    private tracks: Node;
+    private festival: Node;
+    private progress: Label;
+    private festivalClaim: Node;
+    private festivalCaption: Label;
     private pending = false;
     private displayedDay = -1;
     private second = -1;
-    private festivalClaim: UIButton;
 
     public get open() { return this.overlay.active; }
 
-    constructor(parent: Node, private sim: Sim, private save: FarmSave, art: GuardArt,
+    constructor(parent: Node, private sim: Sim, private save: FarmSave,
         private blocked: () => boolean, private village: VillageClient) {
-        this.overlay = uiNode('DailyOverlay', parent, 1280, 720);
-        this.overlay.addComponent(BlockInputEvents);
-        const shade = this.overlay.addComponent(Graphics);
-        shade.fillColor = rgba(C.base, panelStyle().scrimAlpha); shade.rect(-640, -360, 1280, 720); shade.fill();
-        const panel = board(this.overlay, art, 'DailyBoard', 'oak', 0, 0, 1136, 672);
-        const text = (parent: Node, value: string, x: number, y: number, size: TypeSize, color: string, bold = true) => {
-            const label = gameLabel(parent, value, size, color, bold);
-            label.node.setPosition(x, y);
-            return label;
-        };
-        text(panel, '今日农场', -376, 272, F.title, C.text);
-        this.streak = text(panel, '', 0, 272, F.body, C.sub);
-        gameButton(panel, 'DailyClose', 168, '回农场', 'secondary', () => this.close(), paintSign)
-            .node.setPosition(400, 272);
-
-        const lines = uiNode('Ruling', panel).addComponent(Graphics);
-        lines.strokeColor = rgba(C.rim, .8); lines.lineWidth = 3;
-        lines.moveTo(-408, 168); lines.lineTo(408, 168); lines.stroke();
-        STREAK.forEach((prize, i) => {
-            const n = uiNode('DailyTile' + i, panel);
-            n.setPosition((i - 3) * 17 * grid, 168);
-            const ring = uiNode('Today', n);
-            const g = ring.addComponent(Graphics);
-            g.fillColor = hexColor(C.gold); g.circle(0, 0, 30); g.fill();
-            medallion(n, 0, 0, 26, C.ink);
-            art.show(art.sprite(n, 'Prize', 44), prize.icon);
-            const day = text(n, '', 0, 40, F.note, C.gold);
-            text(n, prize.note, 0, -40, F.note, C.text);
-            onReveal(n, .8, .035 * i);
-            this.tiles.push({ ring, day });
-        });
-        this.login = gameButton(panel, 'DailyLogin', 720, '', 'primary', () => this.claim('login'), paintSign);
-        this.login.node.setPosition(-110, 80);
-        this.makeup = gameButton(panel, 'DailyMakeup', 240, '补签 · 消耗 1 村庄印章', 'secondary', () => this.claim('makeup'), paintSign);
-        this.makeup.node.setPosition(360, 80);
-        this.makeup.node.active = false;
-        this.receipt = text(panel, '', 0, 80, F.body, C.gold);
-        this.focus = text(panel, '', -320, 32, F.body, C.gold);
-        text(panel, '同时累计，按序领取', 368, 32, F.note, C.sub, false);
-
-        CONTRACTS.forEach((c, i) => {
-            const y = -16 - i * 56;
-            lines.strokeColor = rgba(C.sub, .25); lines.lineWidth = 1;
-            lines.moveTo(-480, y + 28); lines.lineTo(480, y + 28); lines.stroke();
-            const row = uiNode('DailyRow' + i, panel, 960, 56);
-            row.setPosition(0, y);
-            if(c.key==='eggs') farmIcon(row,'egg',-448,0);
-            else {
-                const icon = art.sprite(row, 'Task', 48);
-                icon.node.setPosition(-448, 0);
-                art.show(icon, c.key==='waves'?'yard/board_icon_fortify':'yard/board_icon_barn');
-            }
-            text(row, c.name, -320, 0, F.body, C.text);
-            text(row, c.note, -152, 0, F.note, C.sub, false);
-            const bar = uiNode('Progress', row).addComponent(Graphics);
-            bar.node.setPosition(0, 0);
-            const counter = text(row, '', 96, 0, F.note, C.text);
-            if(c.gold) farmIcon(row,'coin',184,0);
-            text(row, c.gold ? `×${c.gold}` : rewardText(c), c.gold?232:216, 0, F.note, C.gold);
-            const action = gameButton(row, 'DailyClaim' + i, 144, '领取', 'primary', () => this.claim(i), paintSign);
-            action.node.setPosition(392, 0);
-            const state = text(row, '', 392, 0, F.note, C.sub);
-            this.rows.push({ bar, counter, action, state });
-        });
-        ['斗鸡擂台', '丰收赛季', '待反击脚印', '明日连签'].forEach((name, i) => {
-            const x = (i - 1.5) * 240;
-            const head = text(panel, name, x, -184, F.note, C.ink);
-            this.briefHead.push(head);
-            this.brief.push(text(panel, '', x, -216, F.note, C.ink));
-        });
-        this.festivalClaim = gameButton(panel, 'FestivalClaim', 176, '领取丰收节', 'primary', () => this.claimFestival(), paintSign);
-        this.festivalClaim.node.setPosition(120, -248);
-        this.festivalClaim.node.active = false;
-        text(panel, '每天北京时间零点更新   ·   断签可补签一次', 0, 236, F.note, C.sub, false);
+        this.overlay = PrefabUI.mount(parent, 'Daily');
+        this.overlay.name = 'DailyOverlay';
         this.overlay.active = false;
+        const board = uiChild(this.overlay, 'Board');
+        this.clock = uiPart(board, 'Countdown', Label);
+        this.notice = uiChild(board, 'Notice');
+        this.message = uiPart(this.notice, 'Message', Label);
+        uiClick(board, 'DailyClose', () => {
+            this.overlay.active = false;
+            this.save.flush();
+        });
+        const checkin = uiChild(board, 'CheckinSection');
+        this.tiles = STREAK.map((_, i) => bindTile(checkin, i));
+        this.login = uiClick(checkin, 'DailyLogin', () => this.claim('login'));
+        this.signed = uiChild(checkin, 'Signed');
+        this.makeup = uiChild(checkin, 'MakeupActions');
+        uiClick(this.makeup, 'Login', () => this.claim('login'));
+        uiClick(this.makeup, 'Makeup', () => this.claim('makeup'));
+        const tasks = uiChild(board, 'TaskSection');
+        this.rows = CONTRACTS.map((_, i) => bindRow(tasks, i, () => this.claim(i)));
+        const summary = uiChild(board, 'SummarySection');
+        this.brief = [0, 1, 2].map(i => uiPart(summary, `Brief${i}/Value`, Label));
+        this.tracks = uiChild(summary, 'Brief2');
+        this.festival = uiChild(summary, 'Festival');
+        this.progress = uiPart(this.festival, 'Progress', Label);
+        this.festivalClaim = uiClick(this.festival, 'FestivalClaim', () => {
+            if (dayKey(Date.now()) !== this.displayedDay) { this.openPanel(); return; }
+            this.showNotice(this.village.claimFestival());
+            this.paint(Date.now());
+        });
+        this.festivalCaption = uiPart(this.festivalClaim, 'Label', Label);
     }
 
-    // 只在登录或回到前台时请求自动弹窗；优先让玩家完成战报、选卡或重建。
     public openIfNew() {
         refreshDaily(this.sim);
         this.pending = !this.sim.daily.seen;
@@ -124,7 +101,7 @@ export class DailyView {
             refreshDaily(this.sim, now);
             if (this.open) {
                 if (this.displayedDay !== this.sim.daily.day) this.openPanel();
-                else this.updateBrief(now);
+                else this.paint(now);
             }
         }
         if (this.pending && !this.open && !this.blocked()) this.openPanel();
@@ -132,83 +109,77 @@ export class DailyView {
 
     public openPanel() {
         if (this.blocked()) return;
-        refreshDaily(this.sim);
+        const now = Date.now();
+        refreshDaily(this.sim, now);
         this.pending = false;
+        this.noticeUntil = 0;
         this.sim.daily.seen = 1;
+        this.save.flush();
+        this.paint(now);
         this.overlay.active = true;
-        this.save.flush();
-        this.paint();
     }
 
-    private close() {
-        this.overlay.active = false;
-        this.save.flush();
-    }
-
-    private claimFestival() {
-        this.focus.string = this.village.claimFestival();
-        this.paint();
+    private showNotice(message: string) {
+        this.message.string = message;
+        this.noticeUntil = Date.now() + 2500;
     }
 
     private claim(which: number | 'login' | 'makeup') {
         const message = claimDaily(this.sim, this.displayedDay, which, () => this.save.flush());
-        if (this.displayedDay !== this.sim.daily.day) this.openPanel();
-        else this.paint();
-        if (which !== 'login' || !this.sim.daily.login) this.focus.string = message;
+        const d = this.sim.daily;
+        if (this.displayedDay !== d.day) this.openPanel();
+        if (which === 'makeup' || (which === 'login' ? !d.login : d.got <= which)) this.showNotice(message);
+        else this.noticeUntil = 0;
+        this.paint(Date.now());
     }
 
-    private paint() {
+    private paint(now: number) {
         const d = this.sim.daily;
         this.displayedDay = d.day;
-        const today = (rewardDay(d) - 1) % STREAK.length;
-        this.streak.string = d.login ? `连续 ${d.streak} 天   ·   累计 ${d.total} 天` : d.streak === 0
-            ? '尚未签到 · 今天可领 ' + streakPrize(rewardDay(d)).note
-            : `连续 ${d.streak} 天 · 今天可领 ${streakPrize(rewardDay(d)).note}`;
-        this.tiles.forEach(({ ring, day }, i) => {
-            ring.active = today === i;
-            day.string = i === today ? '今天' : `第 ${i + 1} 天`;
-            day.color = hexColor(today === i ? C.gold : C.sub);
-        });
-        const prize = streakPrize(rewardDay(d));
-        this.login.node.active = !d.login;
-        this.login.updateText(`领取今日登录礼   ·   ${prize.note}`);
-        this.makeup.node.active = !d.login && canMakeup(d);
+        const left = Math.ceil(((dayKey(now) + 1) * 86400000 - 8 * 3600000 - now) / 1000);
+        const time = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60];
+        this.clock.string = `刷新倒计时 ${time.map(n => String(n).padStart(2, '0')).join(':')}`;
+        this.notice.active = now < this.noticeUntil;
+        this.clock.node.active = !this.notice.active;
 
-        this.receipt.node.active = !!d.login;
-        this.receipt.string = `今日已领   ·   ${prize.note}已放入卡册`;
-        const passDay = dayInPass(Math.max(OPEN_DAY, d.day)) + 1;
-        const festival = this.village.festivalProgress();
-        this.focus.string = !d.login ? '领完再守 5 波' : `今天先做 · ${focusTask(d, passDay, festival)}`;
-        this.rows.forEach(({ bar, counter, action, state }, i) => {
-            const c = CONTRACTS[i], have = Math.min(c.need, d[c.key]);
-            meter(bar, have / c.need, 112, have === c.need ? C.success : C.gold);
-            counter.string = `${have} / ${c.need}`;
-            action.node.active = d.got === i && have === c.need;
-            state.node.active = !action.node.active;
-            state.string = i < d.got ? '已完成' : i === d.got && have === c.need ? '可领' : '进行中';
+        const today = (Math.max(1, rewardDay(d)) - 1) % STREAK.length;
+        const attention = dailyNeedsAttention(d);
+        this.tiles.forEach(({ ring, dot, stamp }, i) => {
+            ring.active = dot.active = attention && i === today;
+            stamp.active = i < today || (i === today && !attention);
         });
-        this.updateBrief(Date.now());
-    }
+        // Older saves can have today's streak recorded but still be owed the card.
+        this.makeup.active = canMakeup(d);
+        this.login.active = !d.login && !this.makeup.active;
+        this.signed.active = !!d.login;
 
-    private updateBrief(now: number) {
-        const d = this.sim.daily;
+        const contracts = dailyContracts(d);
+        this.rows.forEach((row, i) => {
+            const c = contracts[i], have = Math.min(c.need, d[c.key]);
+            row.icon.spriteFrame = this.rows[CONTRACTS.indexOf(c)].original;
+            row.title.string = c.name;
+            row.note.string = c.note;
+            row.reward.string = rewardText(c);
+            row.bar.fillRange = have / c.need;
+            row.counter.string = `${have} / ${c.need}`;
+            row.action.active = d.got === i && have === c.need;
+            row.claimed.active = d.got > i;
+        });
+
         const passDay = dayInPass(Math.max(OPEN_DAY, d.day)) + 1;
         this.brief[0].string = isOpenDay(now) ? (d.cock ? `今日已战 ${d.cock} 场` : '今日开锣')
             : countdown(Math.max(60000, opensIn(now)));
         this.brief[1].string = `第 ${passDay} / 28 天`;
-        if (passDay === 7) {
-            const festival = this.village.festivalProgress();
-            this.briefHead[2].string = '村庄丰收节';
-            this.brief[2].string = '个人 ' + Math.min(festival.goal, festival.mine) + ' / ' + festival.goal + '  ·  全村 ' + Math.min(festival.goal, festival.total) + ' / ' + festival.goal;
-            this.festivalClaim.node.active = true;
-            this.festivalClaim.updateText(festival.paid ? '已领取 +12 米' : festival.total >= festival.goal ? '领取 +12 米' : '查看进度');
-            this.festivalClaim.updateBg(festival.paid ? '#645342' : festival.total >= festival.goal ? C.gold : '#645342');
+        this.festival.active = passDay === 7;
+        this.tracks.active = !this.festival.active;
+        if (this.festival.active) {
+            const f = this.village.festivalProgress();
+            this.progress.string = `个人 ${Math.min(f.goal, f.mine)} / ${f.goal} · 全村 ${Math.min(f.goal, f.total)} / ${f.goal}`;
+            this.festivalClaim.active = !f.paid;
+            this.festivalCaption.string = f.total >= f.goal ? '领取 +12 米' : '查看进度';
         } else {
-            this.festivalClaim.node.active = false;
-            this.briefHead[2].string = '待反击脚印';
             this.brief[2].string = this.village.outdated
                 ? (this.village.online ? '待同步' : '0 条') : `${this.village.mine.tracks?.length || 0} 条`;
         }
-        this.brief[3].string = tomorrowPrizeText(d);
     }
 }

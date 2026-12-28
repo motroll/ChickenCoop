@@ -1,3 +1,4 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { paintSign } from './FarmBoard';
 import { guardFrame, GuardArt } from './GuardArt';
@@ -7,7 +8,7 @@ import { watchLabel } from './Manor';
 import { paintDecorLayer, paintFestivalMemorial } from './ManorArt';
 import { GATE, HEN, LIMIT, Sneak, TICK } from './Sneak';
 import { Sfx } from './Sfx';
-import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { UIButton, uiButton, uiLabel } from './UIKit';
 import { clamp, hexColor, rgba } from './Utils';
 import { odds } from './Village';
 import type { Plot } from './VillageAtlas';
@@ -47,27 +48,27 @@ export class SneakView {
     private settling=false;private done=false;private previous=-1;
     get open(){return this.root.active;}
     constructor(parent:Node,private client:VillageClient|null,private art:GuardArt,private leave:(result?:string)=>void){
-        const n=this.root=uiNode('NightRun',parent,1280,720);n.active=false;n.addComponent(BlockInputEvents);
-        const bg=n.addComponent(Graphics);box(bg,-640,-360,1280,720,'#162842',0);
+        const n=this.root=PrefabUI.mount(parent,'Sneak',1280,720); n.name='NightRun';n.active=false;
+        const bg=uiPart(n,'NightBackground',Graphics);box(bg,-640,-360,1280,720,'#162842',0);
         this.photo=art.sprite(n,'MoonlitYard',1280);this.photo.node.getComponent(UITransform)!.setContentSize(1280,720);
-        this.floor=uiNode('Estate',n).addComponent(Graphics);
+        this.floor=uiPart(n,'Estate',Graphics);
         this.house=art.sprite(n,'Henhouse',164);this.house.node.setPosition(489,95);
-        this.fx=uiNode('Searchlight',n).addComponent(Graphics);
+        this.fx=uiPart(n,'Searchlight',Graphics);
         const icon=(key:string,size:number,x=0,y=0)=>{
             const sp=art.sprite(n,key,size);art.show(sp,'yard/'+key);sp.node.setPosition(x,y);return sp;
         };
         this.lamp=icon('board_icon_lantern',70,0,241);
         this.ally=art.sprite(n,'Ally',75);this.guard=art.sprite(n,'Patrol',88);this.dog=icon('wolf',91);
-        const collar=uiNode('WatchdogCollar',this.dog.node).addComponent(Graphics);
+        const collar=uiPart(this.dog.node,'WatchdogCollar',Graphics);
         collar.strokeColor=hexColor('#cb3526');collar.lineWidth=5;collar.moveTo(7,8);collar.lineTo(17,-5);collar.stroke();
         disc(collar,17,-6,4,gold,1);
         this.hen=icon('hen_common',76);this.runner=icon('chick_ink',82);
-        const mask=uiNode('Bandit',this.runner.node).addComponent(Graphics);
+        const mask=uiPart(this.runner.node,'Bandit',Graphics);
         box(mask,-6,5,39,11,'#191622',5);disc(mask,23,10,4,'#fff0ac',1);disc(mask,24,10,2.6,'#211519',1);
         mask.fillColor=hexColor('#e74a2b');mask.moveTo(-1,0);mask.lineTo(-32,6);mask.lineTo(-26,-1);mask.lineTo(-33,-7);mask.close();mask.fill();
         box(mask,-3,-6,26,7,'#ff5f35',3);
         this.cargo=icon('hen_common',48);
-        const frame=uiNode('NightFrame',n).addComponent(Graphics);
+        const frame=uiPart(n,'NightFrame',Graphics);
         sign(frame,-616,279,370,65);sign(frame,-228,279,453,65);sign(frame,243,279,372,65);
         sign(frame,-614,-343,1000,68);
         icon('card_steal',57,-566,312);
@@ -75,7 +76,7 @@ export class SneakView {
         this.goal=label(n,'',49,312,20);this.alert=label(n,'',323,312,18);
         this.hint=label(n,'',-114,-309,19);
         label(n,'出口',GATE,-78,22,mint);label(n,'鸡窝',HEN,-78,22,gold);
-        const field=uiNode('SneakField',n,1170,516);
+        const field=uiChild(n,'SneakField');
         field.on(Node.EventType.TOUCH_START,(e:EventTouch)=>{
             if(this.film){
                 if(this.done)this.restartFilm();
@@ -135,7 +136,7 @@ export class SneakView {
         for(const x of [this.run.guardX,this.run.dogX])for(let y=-144;y<=144;y+=18)disc(g,x,y,2.5,'#ffd4a2',.64);
         this.title.string=`${yard.name}  ·  ${yard.aid?'援卫巡逻':yard.trap?'加强戒备':this.drill?'免费演练':'夜间巡逻'}`;
         this.back.updateText('免费返回');this.back.node.active=true;
-        if(!this.meter)this.meter=uiNode('Suspicion',this.root).addComponent(Graphics);
+        if(!this.meter)this.meter=uiPart(this.root,'Suspicion',Graphics);
         if(film){this.title.string=film.title;this.back.updateText('返回现场');this.start=Date.now();}
         this.update();
     }

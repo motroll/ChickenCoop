@@ -1,4 +1,5 @@
 import { Label, Node } from 'cc';
+import { PrefabUI } from './PrefabUI';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt } from './GuardArt';
 import { BREEDS, Farm, LEGACY_COST, PATHS } from './Growth';
@@ -23,7 +24,7 @@ export class LegacyView {
     private choice=0;
     private generation=0;
     constructor(parent:Node,private s:Sim,private save:FarmSave,art:GuardArt,back:()=>void,done:()=>void) {
-        const panel=this.node=board(parent,art,'LegacyBoard','oak',0,0,936,640);
+        const root=PrefabUI.mount(parent,'Legacy',1280,720); const panel=board(root,art,'LegacyBoard','oak',0,0,936,640); this.node=root;
         const text=(value:string,y:number,size:number,color='#fff1cc')=>{
             const l=uiLabel(panel,value,size,color,true);l.node.setPosition(0,y);l.lineHeight=size+7;return l;
         };

@@ -11,6 +11,8 @@ class SoundManager {
     public enabled = true;
     public bgmEnabled = true;
     private source?: AudioSource;
+    private sampleSource?: AudioSource;
+    private samples = new Map<string, AudioClip>();
     private request = 0;
     private hidden = false;
     private last = new Map<string, number>();
@@ -599,13 +601,18 @@ class SoundManager {
         [392, 523, 659].forEach((hz, i) => setTimeout(() => this.playTone(hz, 0.28, 'triangle', 0.12), i * 95));
     }
 
-    /** 鸡舍受击：最重的一记，低频本体 + 木裂 + 压一下音乐和环境床 */
+    /** 鸡舍受击：真实木头闷击采样「砰」，四记随机 + 音量微扰；采样未就绪时退回纯低频兜底 */
     public playCoopHit(): void {
         if (!this.ready('CoopHit', 150)) return;
         this.danger();
-        this.grainHit(260, 0.7, 0.34, 0.2, 'lowpass');
-        this.thump(96, 0.36, 0.3, 0.26, 'triangle');
-        this.grainHit(1500, 1.4, 0.12, 0.07);
+        const key = 'coop_hit_' + (1 + Math.floor(Math.random() * 4));
+        const clip = this.samples.get(key);
+        if (clip && this.sampleSource?.isValid) {
+            this.sampleSource.playOneShot(clip, 0.85 + Math.random() * 0.2);
+        } else {
+            this.grainHit(260, 0.7, 0.34, 0.2, 'lowpass');
+            this.thump(72, 0.42, 0.44, 0.34, 'sine');
+        }
         this.duck(0.6, 180);
     }
 
@@ -627,6 +634,18 @@ class SoundManager {
         if (!AudioSource) return;
         this.source = parent.addComponent(AudioSource);
         this.source.playOnAwake = false;
+        let node = parent.getChildByName('SfxSamples');
+        if (!node) { node = new Node('SfxSamples'); parent.addChild(node); }
+        this.sampleSource = node.getComponent(AudioSource) || node.addComponent(AudioSource);
+        this.sampleSource.playOnAwake = false;
+        this.sampleSource.volume = 1;
+        for (let i = 1; i <= 4; i++) {
+            const key = 'coop_hit_' + i;
+            if (this.samples.has(key)) continue;
+            resources.load('sfx/' + key, AudioClip, (err, clip) => {
+                if (!err && clip) this.samples.set(key, clip);
+            });
+        }
     }
     /** key 决定用哪一档速度的旋律，默认按当前天气与季节挑。 */
     private music(song: boolean, finished?: (failed: boolean) => void, key?: string) {

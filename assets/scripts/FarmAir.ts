@@ -1,5 +1,5 @@
 import { Graphics, Node } from 'cc';
-import { uiNode } from './UIKit';
+import { uiPart } from './PrefabUI';
 import { hexColor, rgba } from './Utils';
 import type { WeatherKey } from './Weather';
 
@@ -11,7 +11,7 @@ export class FarmAir {
     private g: Graphics;
     private next = 0;
     constructor(root: Node) {
-        this.g=uiNode('FarmAir',root,1280,720).addComponent(Graphics);
+        this.g=uiPart(root, 'FarmAir', Graphics);
     }
     draw(t:number, weather:WeatherKey, region:number, night:number, season=1) {
         if (t<this.next) return;

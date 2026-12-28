@@ -1,3 +1,4 @@
+import { PrefabUI } from './PrefabUI';
 import { farmIcon, PART_ICONS, qualityFrame, SKILL_ICONS } from './FarmIcons';
 import { HenOutfit } from './HenOutfit';
 import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
@@ -32,13 +33,22 @@ const {font:F,color:C}=UI;
 const {primary:rust,secondary:green,info:blue}=ACTION;
 const ink=C.ink;
 function text(n:Node,s:string,x:number,y:number,size:TypeSize=F.body,color:string=C.text){
-    const l=gameLabel(n,s,size,color);l.node.setPosition(x,y);return l;
+    const key=`Text_${Math.round(x*10)}_${Math.round(y*10)}_${size}`;
+    const cursors=(text as any)._cursors||((text as any)._cursors=new WeakMap<Node,Map<string,number>>());
+    const map=cursors.get(n)||new Map<string,number>();
+    const index=map.get(key)||0;map.set(key,index+1);cursors.set(n,map);
+    const authored=n.children.filter(child=>child.name===key)[index];
+    const l=authored?.getComponent(Label)||gameLabel(n,s,size,color);
+    l.string=s;l.fontSize=size;l.lineHeight=size+5;l.color=hexColor(color);l.isBold=true;
+    l.enableOutline=color!==ink;l.outlineWidth=2;l.outlineColor=hexColor('#2b1c12');
+    l.node.setPosition(x,y);return l;
 }
 function button(n:Node,k:string,s:string,x:number,y:number,w:number,fn:()=>void,role:keyof typeof ACTION='secondary',large=false){
     const b=gameButton(n,'Arena'+k,w,s,role,fn,paintSign,large);b.node.setPosition(x,y);return b;
 }
 function plaque(n:Node,x:number,y:number,w:number,h:number){
-    const g=uiNode('Trim',n).addComponent(Graphics);
+    const trim=uiNode('Trim',n);
+    const g=trim.getComponent(Graphics)||trim.addComponent(Graphics);
     for(const [a,c] of [[0,C.ink],[3,C.rim],[5,C.deep]] as const){
         g.fillColor=hexColor(c);g.roundRect(x-w/2+a,y-h/2+a,w-a*2,h-a*2,13-a);g.fill();
     }
@@ -61,7 +71,7 @@ export class ArenaView {
     private checks:Node[]=[];
     private check(parent:Node){
         const node=uiNode('Equipped',parent);node.setPosition(64,0);
-        const g=node.addComponent(Graphics);g.lineWidth=4;g.strokeColor=hexColor(C.gold);
+        const g=node.getComponent(Graphics)||node.addComponent(Graphics);g.clear();g.lineWidth=4;g.strokeColor=hexColor(C.gold);
         g.moveTo(-8,0);g.lineTo(-2,-6);g.lineTo(9,8);g.stroke();
         return node;
     }
@@ -72,15 +82,17 @@ export class ArenaView {
     private equipment:UIButton[]=[];private abilities:UIButton[]=[];
     get open(){return this.root.active;}
     constructor(parent:Node,private art:GuardArt,private client:VillageClient,private pending:()=>boolean){
-        const n=this.root=uiNode('LiveArena',parent,1280,720);n.active=false;n.addComponent(BlockInputEvents);
-        const dim=n.addComponent(Graphics);dim.fillColor=rgba(C.base, panelStyle().scrimAlpha);dim.rect(-640,-360,1280,720);dim.fill();
+        const n=this.root=PrefabUI.mount(parent,'Arena',1280,720); n.name='LiveArena';n.active=false;
+        if(!n.getComponent(BlockInputEvents))n.addComponent(BlockInputEvents);
+        const dim=n.getChildByName('Scrim')?.getComponent(Graphics);
+        if(dim){dim.clear();dim.fillColor=rgba(C.base, panelStyle().scrimAlpha);dim.rect(-640,-360,1280,720);dim.fill();}
         const p=board(n,art,'ArenaBoard','oak',0,0,1200,680);
         text(p,'金羽擂台',-400,272,F.title);
         this.season=text(p,'',0,272,F.body,C.sub);
         this.sync=button(p,'Sync','同步',416,272,192,()=>void this.request(),'info');
         plaque(p,-328,32,416,384);
         this.standing=text(p,'',-328,192,F.note,C.gold);
-        this.rankBar=uiNode('Promotion',p).addComponent(Graphics);this.rankBar.node.setPosition(-328,168);
+        const promotion=uiNode('Promotion',p);this.rankBar=promotion.getComponent(Graphics)||promotion.addComponent(Graphics);promotion.setPosition(-328,168);
         this.portrait=art.sprite(p,'MyContender',104);this.portrait.node.setPosition(-464,96);
         this.outfit=new HenOutfit(this.portrait,104);
         this.badge=this.emblem(p,-496,136,.62);
@@ -102,7 +114,7 @@ export class ArenaView {
             const node=uiNode('Rival'+i,p,640,72);node.setPosition(216,128-i*80);
             plaque(node,0,0,640,72);
             const portrait=art.sprite(node,'Contender',56);portrait.node.setPosition(-272,0);
-            const badge=this.emblem(node,-272,16,.55);
+            const badge=this.emblem(node,-272,0,.55);
             const name=text(node,'',-120,0,F.note),detail=text(node,'',72,0,F.note,C.sub);
             const action=button(node,'Row'+i,'挑战',232,0,144,()=>this.choose(i),'primary');
             this.rows.push({node,portrait,badge,name,detail,action});
@@ -112,8 +124,10 @@ export class ArenaView {
         button(p,'Next','下一页',424,-208,160,()=>this.turn(1),'info');
         button(p,'Back','返回备战室',-328,-208,248,()=>{if(!client.busy)n.active=false;});
         this.status=text(p,'',0,-264,F.note,ink);
-        const editor=this.editor=uiNode('ArenaRoster',n,1280,720);editor.active=false;editor.addComponent(BlockInputEvents);
-        const bg=editor.addComponent(Graphics);bg.fillColor=rgba(C.base, panelStyle().scrimAlpha);bg.rect(-640,-360,1280,720);bg.fill();
+        const editor=this.editor=uiNode('ArenaRoster',n,1280,720);editor.active=false;
+        if(!editor.getComponent(BlockInputEvents))editor.addComponent(BlockInputEvents);
+        const editorShade=editor.getChildByName('Scrim')?.getComponent(Graphics);
+        if(editorShade){editorShade.clear();editorShade.fillColor=rgba(C.base, panelStyle().scrimAlpha);editorShade.rect(-640,-360,1280,720);editorShade.fill();}
         const book=board(editor,art,'RosterBook','oak',0,0,1120,672);
         text(book,'真人参赛名册',-304,272,F.title);
         this.progress=text(book,'',224,272,F.note,C.sub);
@@ -137,7 +151,7 @@ export class ArenaView {
                 if(idx>=0)skills.splice(idx,1);else if(skills.length<2)skills.push(i);
                 else {this.skillHint.string='已选两项，先点已选技能卸下';return;}
                 this.paint();this.skillHint.string=`${skill.name} · ${skill.note}`;
-            }));
+            },'info',true));
         }
         this.equipment.forEach((part,i)=>{
             farmIcon(part.node,PART_ICONS[i],-56,0);
@@ -154,8 +168,10 @@ export class ArenaView {
         },'info');
         text(book,'返回后发布生效',40,-224,F.note,ink);
         button(book,'Apply','完成选择',344,-224,240,()=>{editor.active=false;this.status.string='已选好备战阵容，发布后才会替换当前守擂阵容';},'primary',true);
-        const m=this.movie=uiNode('ArenaFilm',n,1280,720);m.active=false;m.addComponent(BlockInputEvents);
-        const shade=m.addComponent(Graphics);shade.fillColor=rgba(C.base, panelStyle().scrimAlpha);shade.rect(-640,-360,1280,720);shade.fill();
+        const m=this.movie=uiNode('ArenaFilm',n,1280,720);m.active=false;
+        if(!m.getComponent(BlockInputEvents))m.addComponent(BlockInputEvents);
+        const movieShade=m.getChildByName('Scrim')?.getComponent(Graphics);
+        if(movieShade){movieShade.clear();movieShade.fillColor=rgba(C.base, panelStyle().scrimAlpha);movieShade.rect(-640,-360,1280,720);movieShade.fill();}
         const ring=board(m,art,'Duel','oak',0,0,1024,608);
         this.round=text(ring,'',0,248,F.title);this.ending=text(ring,'',0,-104,F.section);
         for(const i of [0,1]){
@@ -163,14 +179,18 @@ export class ArenaView {
             this.side.push(text(ring,'',x,160,F.note));
             const bird=art.sprite(ring,'Contender'+i,144);bird.node.setScale(i?-1:1,1,1);this.actors.push(bird);
             this.crests.push(this.emblem(ring,x,88,.94));
-            const g=uiNode('Life'+i,ring).addComponent(Graphics);g.node.setPosition(x,-56);this.bars.push(g);
+            const life=uiNode('Life'+i,ring);const g=life.getComponent(Graphics)||life.addComponent(Graphics);g.node.setPosition(x,-56);this.bars.push(g);
         }
         text(ring,'VS',0,32,F.display,C.gold);
         button(ring,'Skip','查看结果',-144,-216,232,()=>this.elapsed=100,'info');
         button(ring,'Return','返回擂台',144,-216,232,()=>{m.active=false;this.report=undefined;});
     }
     private emblem(n:Node,x:number,y:number,k:number){
-        const node=uiNode('GoldPlume',n);node.setPosition(x,y);crown(node.addComponent(Graphics),0,0,k);return node;
+        const siblings=n.children.filter(child=>child.name==='GoldPlume');
+        const cursors=(this as any)._emblemCursors||((this as any)._emblemCursors=new WeakMap<Node,number>());
+        const index=cursors.get(n)||0;cursors.set(n,index+1);
+        const node=siblings[index]||uiNode('GoldPlume',n);node.setPosition(x,y);
+        const g=node.getComponent(Graphics)||node.addComponent(Graphics);g.clear();crown(g,0,0,k);return node;
     }
     show(attack:number){
         if(this.open||this.client.busy)return;

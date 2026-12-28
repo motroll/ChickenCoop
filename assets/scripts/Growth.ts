@@ -40,7 +40,7 @@ export const PERKS = {
     storm: { name: '雷暴 · 连闪', detail: '雷云羊多跳 2 个目标\n雨天 20% 追加落雷', category: '雷暴' },
     glacier: { name: '冰封 · 碎冰', detail: '霜羽鸭冻结 0.65 秒\n铁角牛碎冰伤害翻倍', category: '冰封' },
     wildfire: { name: '狐火 · 燎原', detail: '赤尾狐点燃目标 3 秒\n倒下时火焰传给近敌', category: '狐火' },
-    flock: { name: '养鸡 · 众志', detail: '每只成年鸡加 2% 伤害\n全队最多 +24%', category: '养鸡' },
+    flock: { name: '养鸡 · 众志', detail: '前 6 只成年鸡每只 +2% 伤害，之后每只 +1%\n全队最多 +18%', category: '养鸡' },
     savings: { name: '财富 · 生息', detail: '波末 5% 利息，最多 25G\n每 50G 伤害 +2%，最多 20%', category: '财富' },
     lastStand: { name: '绝境 · 背水', detail: '鸡舍耐久不高于 35% 时\n全队攻击速度 +40%', category: '绝境' },
     power: { name: '齐心协力', detail: '所有护卫伤害 +15%', category: '护卫' },

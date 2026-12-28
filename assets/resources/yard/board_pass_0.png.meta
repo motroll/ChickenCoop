@@ -8,6 +8,98 @@
     ".png"
   ],
   "subMetas": {
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "a7656857-7292-4e7e-8a4d-fd902bb92263@f9941",
+      "displayName": "board_pass_0",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimType": "none",
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 0,
+        "offsetY": 0,
+        "trimX": 0,
+        "trimY": 0,
+        "width": 664,
+        "height": 290,
+        "rawWidth": 664,
+        "rawHeight": 290,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": false,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a7656857-7292-4e7e-8a4d-fd902bb92263@6c48a",
+        "atlasUuid": "",
+        "vertices": {
+          "rawPosition": [
+            -332,
+            -145,
+            0,
+            332,
+            -145,
+            0,
+            -332,
+            145,
+            0,
+            332,
+            145,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            0,
+            290,
+            664,
+            290,
+            0,
+            0,
+            664,
+            0
+          ],
+          "nuv": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1
+          ],
+          "minPos": [
+            -332,
+            -145,
+            0
+          ],
+          "maxPos": [
+            332,
+            145,
+            0
+          ]
+        },
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
     "6c48a": {
       "importer": "texture",
       "uuid": "a7656857-7292-4e7e-8a4d-fd902bb92263@6c48a",
@@ -34,7 +126,7 @@
     }
   },
   "userData": {
-    "type": "texture",
+    "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": true,
     "hasAlpha": true,
     "redirect": "a7656857-7292-4e7e-8a4d-fd902bb92263@6c48a"

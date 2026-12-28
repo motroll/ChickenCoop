@@ -47,7 +47,10 @@ def note(at,midi,dur,gain,voice,pan):
         attack=.006
     else:
         a=sum((np.sin(p*k*(1+k*k*.000034))*.78+np.sin(p*k*.9989)*.22)*g*np.exp(-(2.9+k*1.6)*t) for k,g in enumerate([0,1,.49,.4,.12,.17,.08,.035]) if k)
-        a+=r.normal(0,.037,len(t))*np.exp(-125*t);attack=.003
+        z=r.normal(0,1,len(t))
+        a+=z*.037*np.exp(-125*t)
+        a+=(z-np.roll(z,2))*.40*np.exp(-38*t)   # 拨弦指擦/弦噪：补 4kHz+ 空气层
+        attack=.003
     a*=np.minimum(1,t/attack)*np.minimum(1,(dur-t)/min(.105,dur*.4))*gain*r.uniform(.92,1.06)
     put(at,a,pan)
 
@@ -89,7 +92,7 @@ depth=sr*(.00045*np.sin(2*np.pi*.55*ta)+.00009*np.sin(2*np.pi*6.3*ta))
 wet=wet[np.clip(np.arange(len(wet))-depth,0,len(wet)-1).astype(int)]
 for ms in [23,37,57,89,126,170,214,287,364,431,535,673,814]:
     wet+=np.roll(mix[:,::-1],round(sr*ms/1000),axis=0)*(.092*np.exp(-ms/310))
-wet=np.tanh(1.65*wet); wet*=.82/np.abs(wet).max()
+wet=np.tanh(1.65*wet); wet*=.68/np.abs(wet).max()
 for name,track in [('coop_theme',wet),('coop_song',np.vstack([wet[:round(15*bar*sr)],wet[0:round(1.6*bar*sr)]]))]:
     if name=='coop_song':
         track[:2000]*=np.linspace(0,1,2000)[:,None];track[-2*sr:]*=np.linspace(1,0,2*sr)[:,None]**2

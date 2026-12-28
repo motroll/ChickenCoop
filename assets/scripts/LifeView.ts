@@ -1,3 +1,4 @@
+import { PrefabUI } from './PrefabUI';
 import { Graphics, Label, Node, Sprite } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -43,7 +44,7 @@ export class LifeView {
     private ids=[0,0,0];
     private exit:()=>void;
     constructor(parent:Node,private s:Sim,private save:FarmSave,private art:GuardArt) {
-        const n=this.node=board(parent,art,'LifeBook','oak',0,0,936,640);
+        const root=PrefabUI.mount(parent,'Life',1280,720);root.active=false;const n=this.node=root;board(root,art,'LifeBook','oak',0,0,936,640);
         const text=(p:Node,x:number,y:number,v:string,size=16,color='#ffedc6')=>{
             const l=uiLabel(p,v,size,color,true);l.node.setPosition(x,y);l.lineHeight=size+9;return l;
         };
@@ -62,10 +63,11 @@ export class LifeView {
             this.names[i]=text(p,cx,174,'',20,'#ffda84');
             this.lines[i]=text(p,cx,i===1?95:79,'',16,'#dcf5de');
             const meter=uiNode('Progress_'+i,p,416,12);meter.setPosition(cx,140);
-            this.meters[i]=meter.addComponent(Graphics);
+            this.meters[i]=meter.getComponent(Graphics) || meter.addComponent(Graphics);
         }
         const [birds,town,guards]=this.pages;
-        this.hearts=uiNode('HenHearts',birds,300,210).addComponent(Graphics);
+        const heartsNode = uiNode('HenHearts', birds, 300, 210);
+        this.hearts = heartsNode.getComponent(Graphics) || heartsNode.addComponent(Graphics);
         this.promise=text(birds,119,-2,'',15,'#ffe099');
         this.story=text(birds,0,-51,'',16,'#ffe49b');
         CARE.forEach((label,k)=>this.careBtns.push(button(birds,'Care_'+k,(k-1)*215,-104,200,label,()=>{
@@ -90,7 +92,7 @@ export class LifeView {
         LANDMARKS.forEach((l,i)=>{
             const x=(i-2)*162;
             const mark=uiNode('Landmark_'+i,town,144,100);mark.setPosition(x,3);
-            paintLandmark(mark.addComponent(Graphics),i,0,0,1,0,0,false);
+            if (!mark.getComponent(Sprite)) paintLandmark(mark.getComponent(Graphics) || mark.addComponent(Graphics),i,0,0,1,0,0,false);
             this.places.push(text(town,x,-93,'',15));
         });
         text(town,0,-231,'农场升级 +2   ·   鸡窝或孵化器 +2   ·   育雏房或牧场 +4   ·   亲密和战功各最多 +10',15,'#68351d');

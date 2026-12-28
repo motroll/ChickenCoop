@@ -55,6 +55,34 @@ for(const wave of [1,2,3,5,10,15]) {
     }
 }
 assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
+// Frost should be a real mid-game control option, not a weaker Tesla copy:
+// it now has enough reach/DPS to reward grouping enemies while its slow keeps the pack in the zone.
+assert.ok(CONFIG.TOWERS.frost.range >= 220, '霜羽鸭范围应覆盖一整片敌群');
+assert.ok(CONFIG.TOWERS.frost.damage / CONFIG.TOWERS.frost.fireRate >= 100, '霜羽鸭单目标基础DPS不应低于100');
+// Laser remains the strongest ground breaker, but its economy and air penalty
+// must make a pure-rabbit board pay for missing dedicated air/pack coverage.
+{
+    const laser = new Sim();
+    assert.ok(CONFIG.TOWERS.laser.cost > CONFIG.TOWERS.popcorn.cost);
+    const first = laser.guardCost('laser');
+    laser.towers.push({type:'laser'});
+    laser.towers.push({type:'laser'});
+    laser.towers.push({type:'laser'});
+    assert.ok(laser.guardCost('laser') > first, '激光重复堆叠应有递增成本');
+    assert.ok(laser.guardCost('laser') >= Math.round(CONFIG.TOWERS.laser.cost * 1.28), '激光重复成本斜率应高于普通护卫');
+
+    const makeEnemy = id => ({id, kind:'weasel', isAir:false, hp:1000, maxHp:1000, speed:1,
+        x:id*10, y:0, pathIndex:0, pathSide:'left', targetX:0, targetY:0,
+        damage:1, atkCooldown:1, atkTimer:1, dead:false});
+    const isolated = new Sim();
+    const lone = makeEnemy(1); isolated.enemies = [lone];
+    isolated.applyDamage(lone,100,false,false,'laser');
+    const crowded = new Sim();
+    const target = makeEnemy(1); crowded.enemies = [target,makeEnemy(2),makeEnemy(3),makeEnemy(4)];
+    crowded.applyDamage(target,100,false,false,'laser');
+    assert.equal(1000-lone.hp,100,'孤立地面目标应吃满激光伤害');
+    assert.equal(1000-target.hp,82,'地面兽群应触发激光单体效率折损');
+}
 
 // Nursery inheritance turns the number of grown chickens into a visible combat build.
 {
@@ -73,6 +101,68 @@ assert.equal(CONFIG.TOWERS.popcorn.canTargetAir,false);
     assert.ok(heavy.damageFor(heavy.towers[0]) < damage);
     const restored = new Sim(); restored.restore(heavy.snapshot());
     assert.equal(restored.farm.nurtureFocus, 'tempo');
+
+    const nurseryGrowth = new Sim();
+    nurseryGrowth.farm.nursery = 1;
+    const chick = nurseryGrowth.chickens.find(c => c.type === 'chick');
+    assert.ok(chick);
+    assert.ok(nurseryGrowth.flockGrowthSupport > 0);
+    assert.equal(nurseryGrowth.chickGrowthPercent(chick), 0);
+    const growthBeforeBond = nurseryGrowth.growthRate;
+    nurseryGrowth.chickens.find(c => c.type === 'adult').love = 50;
+    assert.ok(nurseryGrowth.growthRate > growthBeforeBond);
+
+    const flock = new Sim();
+    assert.equal(flock.flockUpkeep, 0, '基础鸡群不应产生照料成本');
+    flock.addChicken('adult');
+    flock.addChicken('adult');
+    assert.ok(flock.flockUpkeep > 0, '超过基础鸡群后应产生照料成本');
+    flock.farm.path = 1;
+    assert.match(flock.farmRouteSummary, /照料 -/);
+}
+// Egg baskets and flock crowding turn the poultry route into a processing decision instead of an infinite bank.
+{
+    const s = new Sim();
+    s.eggs = [];
+    for (let i = 0; i < s.eggStorageCapacity; i++) assert.equal(s.layEgg(0, 0), true);
+    assert.equal(s.eggs.length, s.eggStorageCapacity);
+    assert.equal(s.layEgg(0, 0), false, '蛋仓满时不得继续无上限囤蛋');
+    assert.equal(s.sellEgg(s.eggs[0].id), true);
+    assert.equal(s.layEgg(0, 0), true, '处理一枚蛋后应立即恢复产蛋');
+    s.eggSales = 40;
+    assert.ok(s.eggPrice('common') < CONFIG.EGG_PRICE, '连续卖蛋后市场应降价，避免无脑卖蛋滚雪球');
+    assert.equal(reload(s).eggSales, 40, '蛋价压力应随存档保留');
+    const light = new Sim();
+    light.eggs = [];
+    const heavy = new Sim();
+    heavy.farm.nestLevel = 4; heavy.eggs = [];
+    for (let i = 0; i < 12; i++) assert.ok(heavy.addChicken('adult'));
+    assert.ok(heavy.chickens.filter(c => c.type === 'adult').length > light.chickens.filter(c => c.type === 'adult').length);
+    assert.ok(heavy.production < light.production, '拥挤鸡群应降低单位产蛋效率');
+    assert.ok(heavy.flockUpkeep > light.flockUpkeep, '保留更多成年鸡应增加照料成本');
+}
+// The poultry perk no longer double-scales with a large flock.
+{
+    const s = new Sim(); s.farm.nestLevel = 4; s.perks = { flock: 1 };
+    assert.equal(s.flockBonus, 4, 'starter flock keeps the original +2% per hen feel');
+    for (let i = 0; i < 4; i++) assert.ok(s.addChicken('adult'));
+    assert.equal(s.flockBonus, 12, 'the first six adults receive the full flock bonus');
+    for (let i = 0; i < 3; i++) assert.ok(s.addChicken('adult'));
+    assert.equal(s.flockBonus, 15, 'additional adults contribute at half the previous rate');
+    for (let i = 0; i < 20; i++) s.addChicken('adult');
+    assert.equal(s.flockBonus, 18, 'flock combat bonus has a hard cap');
+    const hybrid = new Sim(); hybrid.farm.nestLevel = 4; hybrid.farm.path = 2; hybrid.farm.generation = 3; hybrid.perks = { flock: 1 };
+    for (let i = 0; i < 10; i++) assert.ok(hybrid.addChicken('adult'));
+    assert.equal(hybrid.flockBonus, 24, '众志与育雏叠加后仍受全队上限约束');
+    assert.ok(hybrid.setNurtureFocus('tempo'));
+    assert.equal(hybrid.nurtureBonus, 0, '攻速焦点不应继续叠加育雏伤害');
+    assert.equal(hybrid.nurtureSpeedBonus, 12, '攻速焦点最多提供 +12%');
+    assert.equal(hybrid.flockBonus, 18, '攻速焦点仍只保留众志伤害');
+    assert.ok(hybrid.setNurtureFocus('damage'));
+    assert.equal(hybrid.flockBonus, 24, '切回伤害焦点后仍受组合总上限约束');
+    for (let i = 0; i < 10; i++) assert.ok(hybrid.addChicken('adult'));
+    assert.equal(hybrid.flockBonus, 24, '超过组合上限后额外成年鸡不应继续放大伤害');
+    assert.ok(hybrid.flockUpkeep > 0, '组合鸡群扩大后仍应承担照料成本');
 }
 // Harvest inheritance turns egg sales into a visible combat resource.
 {

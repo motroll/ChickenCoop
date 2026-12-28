@@ -1,3 +1,4 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { styleLabel, UI } from './UIKit';
 import { runInsight } from './BattleReport';
 import { ReportView } from './ReportView';
@@ -6,9 +7,9 @@ import { FRIENDS, reunionDue, promiseText, nickname } from './FarmLife';
 import { LegacyView } from './LegacyView';
 import { EstateView } from './EstateView';
 import { PROJECTS } from './Estate';
-import { lessonStage, nextUnlock, socialStageUnlocked } from './Rookie';
+import { nextUnlock, socialStageUnlocked } from './Rookie';
 import { skinKey, THEMES } from './HarvestPass';
-import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { Button, Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { CHAPTERS, STORY_WAVES, CLEAR_GOLD, CLEAR_XP, circuitPrize, chapter, circuit } from './Adventure';
 import { BREEDS, BREED_KEYS, COOPS, LEGACY_COST, MAX_LEVEL, PATHS, PERKS, PERK_KEYS, xpFor } from './Growth';
 import { prize, huntGoal, HUNT_PAY, GOAL_PAY } from './NightWatch';
@@ -17,8 +18,8 @@ import { board, paintSign, shortcut } from './FarmBoard';
 import { GuardArt } from './GuardArt';
 import { CHEST_GOLD, CHEST_XP, Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { onReveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
-import { insert, medallion, meter, ticket } from './MarketArt';
+import { onReveal, UIButton, uiNode } from './UIKit';
+import { meter } from './MarketArt';
 import { hexColor, rgba, roundRect } from './Utils';
 
 const EMBLEMS: Record<keyof typeof PERKS,string> = {
@@ -40,11 +41,39 @@ function pennant(g: Graphics, w: number, h: number, color: string, pressed: bool
     }
     g.stroke();
 }
-function label(node: Node, value: string, y: number, size = 16, color = '#fff5dc', bold = false): Label {
-    const l = uiLabel(node, value, size, color, bold);
-    l.node.setPosition(0, y);
+function fixedLabel(root: Node, path: string, size = 16, color = '#fff5dc', bold = false): Label {
+    const l = uiPart(root, path, Label);
+    l.fontSize = size;
     l.lineHeight = size + 8;
+    l.color = hexColor(color);
+    l.isBold = bold;
     return l;
+}
+function fixedButton(root: Node, path: string, onClick: () => void): UIButton {
+    const button = uiPart(root, path, Button);
+    const node = button.node;
+    const label = uiPart(node, 'Label', Label);
+    const bg = node.getComponent(Graphics);
+    const skin = node.getComponent(Sprite);
+    if (!bg && !skin) throw new Error(`[Growth] ${node.name} 缺少按钮底图 Graphics/Sprite`);
+    node.on(Button.EventType.CLICK, onClick);
+    return {
+        node, label, bg,
+        updateText: (text: string) => { label.string = text; },
+        updateBg: (color: string) => { if (skin) skin.color = hexColor(color); },
+    };
+}
+function paintSeal(parent: Node, x: number, y: number, r: number, color: string): Graphics {
+    const node = uiChild(parent, 'Seal');
+    node.setPosition(x, y);
+    const g = uiPart(parent, 'Seal', Graphics);
+    g.clear();
+    for (const [i, tint] of ['#4d2a1b', '#ffd372', '#834a25', color].entries()) {
+        g.fillColor = hexColor(tint);
+        g.circle(0, -(i ? 0 : 2), r - [0, 2, 4, 5][i]);
+        g.fill();
+    }
+    return g;
 }
 /** The profile and rewards share one input blocker, above the world and shop. */
 export class GrowthView {
@@ -52,6 +81,7 @@ export class GrowthView {
     private villageLocator?: UIButton;
     private villageOpen?:()=>void;
     private shell: Node;
+    private shortcuts: Node;
     private bar: Graphics;
     private lastProgress = '';
     private overlay: Node;
@@ -101,138 +131,159 @@ export class GrowthView {
     private nextHouse: Sprite;
     private progressMeter: Graphics;
     public get open(): boolean { return this.overlay.active; }
+    /** Keep the growth sheet closed during boot; it opens only from FarmLevel. */
+    public hide(): void {
+        this.overlay.active = false;
+        this.profile.active = false;
+        this.draft.active = false;
+        this.settlement.active = false;
+        this.report.node.active = false;
+        if (this.life) this.life.node.active = false;
+    }
 
     constructor(parent: Node, private s: Sim, private save: FarmSave, resumed: boolean, private art: GuardArt, dialogs = parent, private restart = (inherited=false) => { if (!inherited) s.init(); }) {
         this.shell=parent;
-        this.badge = shortcut(parent, art, 'battle_rank', 'FarmLevel', 480, 312, 192, 80, () => this.showProfile(false));
-        this.badge.label.node.setPosition(32, 8);
+        this.shortcuts=parent.getChildByName('Shortcuts') || parent;
+        // FarmLevel is a level/experience entry, so use the level plaque rather
+        // than the battle-rank trophy plaque.  The latter made the shortcut
+        // look like a separate ranking widget and did not match the HUD frame.
+        this.badge = shortcut(this.shortcuts, art, 'level', 'FarmLevel', 480, 312, 208, 80, () => this.showProfile(false));
+        this.badge.label.node.setPosition(28, 8);
         styleLabel(this.badge.label,UI.font.note);
-        this.bar = uiNode('Experience', this.badge.node, 156, 8).addComponent(Graphics);
-        this.bar.node.setPosition(28, 0);
-        this.overlay = uiNode('GrowthOverlay', dialogs, 1280, 720);
-        this.overlay.addComponent(BlockInputEvents);
-        const shade = this.overlay.addComponent(Graphics);
-        shade.fillColor = rgba('#091e23', .68); shade.rect(-640, -360, 1280, 720); shade.fill();
+        const experience = uiNode('Experience', this.badge.node, 158, 8);
+        this.bar = experience.getComponent(Graphics) || experience.addComponent(Graphics);
+        this.bar.node.setPosition(24, 0);
+        this.overlay = PrefabUI.mount(dialogs, 'Growth', 1280, 720);
+        this.overlay.name = 'GrowthOverlay';
+        const scrim = uiChild(this.overlay, 'Scrim');
+        const shade = uiPart(scrim, '', Graphics);
+        shade.clear(); shade.fillColor = rgba('#091e23', .68); shade.rect(-640, -360, 1280, 720); shade.fill();
         this.profile = board(this.overlay, art, 'FarmJournal', 'progress', 0, 0, 784, 640);
-        this.profileTitle = label(this.profile, '', 255, 24, '#ffdf8c', true);
-        this.diary=uiButton(this.profile,'OpenLife',151,42,'农场手记  ›','#216849',()=>this.openLife(0),paintSign);
+        this.profileTitle = fixedLabel(this.profile, 'Label', 24, '#ffdf8c', true);
+        this.diary=fixedButton(this.profile,'OpenLife',()=>this.openLife(0));
         this.diary.node.setPosition(249,255);
-        this.house = art.sprite(this.profile, 'CurrentCoop', 100);
+        this.house = uiPart(this.profile, 'CurrentCoop', Sprite);
         this.house.node.setPosition(-277, 157);
-        const preview = uiNode('NextCoop',this.profile); preview.setPosition(278,158);
-        medallion(preview,0,0,45,'#2b5b4a');
-        this.nextHouse = art.sprite(preview,'Preview',70); this.nextHouse.node.setPosition(0,0);
-        this.progressMeter = uiNode('ProgressMeter',this.profile).addComponent(Graphics);
+        const preview = uiChild(this.profile, 'NextCoop');
+        paintSeal(preview,0,0,45,'#2b5b4a');
+        this.nextHouse = uiPart(preview, 'Preview', Sprite);
+        this.nextHouse.node.setPosition(0,0);
+        this.progressMeter = uiPart(this.profile, 'ProgressMeter', Graphics);
         this.progressMeter.node.setPosition(0,174);
-        this.summary = label(this.profile, '', 193, 16, '#502b20',true);
-        this.benefit = label(this.profile,'',151,14,'#62341e');
-        this.history = label(this.profile, '', 124, 15, '#80401d', true);
+        this.summary = fixedLabel(this.profile, 'Label_1', 16, '#502b20', true);
+        this.benefit = fixedLabel(this.profile,'Label_2',14,'#62341e');
+        this.history = fixedLabel(this.profile, 'Label_3', 15, '#80401d', true);
         const inks = ['#593629', '#8a460c', '#962449', '#145678'];
         BREED_KEYS.forEach((breed, i) => {
-            const node = uiNode('Breed_' + breed, this.profile, 160, 148);
-            node.setPosition((i - 1.5) * 172, 20);
-            const hen = art.sprite(node, 'Portrait', 78);
+            const node = uiChild(this.profile, 'Breed_' + breed);
+            const hen = uiPart(node, 'Portrait', Sprite);
             hen.node.setPosition(0, 28);
             art.show(hen, 'yard/hen_' + breed);
-            this.birds.push(label(node, '', -39, 15, inks[i], true));
+            this.birds.push(fixedLabel(node, 'Label', 15, inks[i], true));
         });
-        this.active = label(this.profile, '', -106, 16, '#ffe6a6');
-        this.footer = label(this.profile, '', -193, 14, '#583321');
-        this.back = uiButton(this.profile, 'ResumeFarm', 222, 42, '返回农场', '#187656', () => this.close(), paintSign);
+        this.active = fixedLabel(this.profile, 'Label_4', 16, '#ffe6a6');
+        this.footer = fixedLabel(this.profile, 'Label_5', 14, '#583321');
+        this.back = fixedButton(this.profile, 'ResumeFarm', () => this.close());
         this.back.node.setPosition(0, -244);
-        this.build=uiButton(this.profile,'OpenEstate',222,42,'庄园建设  ›','#975323',()=>{
+        this.build=fixedButton(this.profile,'OpenEstate',()=>{
             if (s.farm.level<PROJECTS.nursery.levels[0]) return;
             if (!this.estate) this.estate=new EstateView(this.overlay,s,this.save,art,()=>{
-                this.estate.node.active=false;
+                this.estate!.node.active=false;
                 this.overlay.active=false;
                 this.showProfile(false);
             });
             this.profile.active=false;
             this.estate.open();
-        },paintSign);
-        this.inherit=uiButton(this.profile,'OpenLegacy',204,42,'农场传承  ›','#854528',()=>{
+        });
+        this.inherit=fixedButton(this.profile,'OpenLegacy',()=>{
             if (s.farm.level!==MAX_LEVEL) return;
             if (!this.legacy) this.legacy=new LegacyView(this.overlay,s,this.save,art,()=>{
-                this.legacy.node.active=false;
+                this.legacy!.node.active=false;
                 this.overlay.active=false;
                 this.showProfile(false);
             },()=>{this.restart(true);this.close();});
             this.profile.active=false;
             this.legacy.open();
-        },paintSign);
+        });
         this.inherit.node.setPosition(0,-244);
 
         this.report=new ReportView(this.overlay,art,()=>{
             if (this.reportBack) this.show(this.reportBack);
             else if (s.openChests()) this.close();
         },()=>this.showReport(this.reportBack,!this.previous));
-        this.reportButton=uiButton(this.profile,'OpenReport',133,42,'守夜战报','#315477',()=>{
+        this.reportButton=fixedButton(this.profile,'OpenReport',()=>{
             const last=s.waveState==='prepare' && s.wave%5===1 && !!s.reports.previous;
             this.showReport(this.profile,last);
-        },paintSign);
+        });
         this.reportButton.node.setPosition(-249,255);
 
         this.draft = board(this.overlay, art, 'PerkDraft', 'draft', 0, 0, 816, 478);
-        this.draftTitle = label(this.draft, '', 183, 24, '#ffda83', true);
-        label(this.draft, '本局有效    ·    流派可组合，常规强化可叠加', 122, 16, '#cae7d8');
+        this.draftTitle = fixedLabel(this.draft, 'Label', 24, '#ffda83', true);
+        fixedLabel(this.draft, 'Label_1', 16, '#cae7d8');
         for (let i = 0; i < 3; i++) {
-            const button = uiButton(this.draft, `Pick_${i}`, 224, 202, '', ['#296752', '#315477', '#744967'][i], () => {
+            const node = uiChild(this.draft, `Pick_${i}`);
+            const button = fixedButton(this.draft, `Pick_${i}`, () => {
                 if (s.choose(s.choices[i])) this.close();
-            }, pennant);
+            });
             button.node.setPosition((i - 1) * 244, -54);
-            medallion(button.node,0,90,42,'#ffdf98');
-            const icon=art.sprite(button.node,'Emblem',67); icon.node.setPosition(0,90);
-            this.emblems.push(icon);
+            paintSeal(node,0,60,42,'#ffdf98');
+            const icon=uiPart(node,'Emblem',Sprite); icon.node.setPosition(0,60);
             onReveal(button.node,.9,i*.045);
             button.label.fontSize = 21; button.label.lineHeight = 28; button.label.node.setPosition(0, 28);
             this.cards.push(button);
-            this.details.push(label(button.node, '', -13, 14));
-            label(button.node, '选取', -56, 16, '#ffe19e', true);
+            this.details.push(fixedLabel(node, 'Label_1', 14));
+            fixedLabel(node, 'Label_2', 16, '#ffe19e', true).node.setPosition(0,-56);
+            this.emblems.push(icon);
         }
         const page = this.settlement = board(this.overlay, art, 'Homecoming', 'oak', 0, 0, 936, 640);
-        this.finalReport=uiButton(page,'FinalReport',137,42,'守夜战报','#315477',()=>this.showReport(page,true),paintSign);
+        this.finalReport=fixedButton(page,'FinalReport',()=>this.showReport(page,true));
         this.finalReport.node.setPosition(325,269);
-        this.headline = label(page, '', 269, 24, '#ffe496', true);
-        this.runBadge=label(page,'',269,18,'#fff1b5',true);this.runBadge.node.setPosition(-300,269);
-        const trophy=art.sprite(page,'PrizeCup',69);trophy.node.setPosition(-369,268);
+        this.headline = fixedLabel(page, 'Label', 24, '#ffe496', true);
+        this.runBadge=fixedLabel(page,'Label_1',18,'#fff1b5',true);this.runBadge.node.setPosition(-300,269);
+        const trophy=uiPart(page,'PrizeCup',Sprite);
         art.show(trophy,'yard/board_route_season');onReveal(trophy.node,.62,.085);
-        const mural = this.mural = art.sprite(page, 'Sunrise', 808);
+        const mural = this.mural = uiPart(page,'Sunrise',Sprite);
         mural.node.getComponent(UITransform)!.setContentSize(808,154);
         mural.node.setPosition(0,131);
-        const ribbon=uiNode('HuntRecord',page,536,38);ribbon.setPosition(0,77);
-        paintSign(ribbon.addComponent(Graphics),536,38,'#235548',false);
-        this.trophies=label(ribbon,'',0,16,'#ffedaa',true);
+        const ribbon=uiChild(page,'HuntRecord');
+        const ribbonGraphics = ribbon.getComponent(Graphics) || ribbon.addComponent(Graphics);
+        paintSign(ribbonGraphics,536,38,'#235548',false);
+        this.trophies=fixedLabel(ribbon,'Label',16,'#ffedaa',true);
         onReveal(ribbon,.84,.12);
-        this.record = label(page, '', 31, 17, '#fff1c7', true);
-        const slip=insert(page,art,'loot',0,-30,820,74);
-        medallion(slip,-360,0,29,'#ffdd97');
-        this.awardIcon=art.sprite(slip,'Award',45);this.awardIcon.node.setPosition(-360,0);
+        this.record = fixedLabel(page, 'Label_2', 17, '#fff1c7', true);
+        const slip=uiChild(page,'loot');
+        const pic=uiPart(slip,'Picture',Sprite); pic.getComponent(UITransform)!.setContentSize(820,74);
+        art.show(pic,'yard/board_loot');
+        paintSeal(slip,-360,0,29,'#ffdd97');
+        this.awardIcon=uiPart(slip,'Award',Sprite);this.awardIcon.node.setPosition(-360,0);
         onReveal(this.awardIcon.node,.65,.14);
-        this.payout=label(slip,'',0,18,'#833614',true);this.payout.node.setPosition(-195,0);
-        const divider=uiNode('Divider',slip).addComponent(Graphics);
-        divider.fillColor=rgba('#975228',.45);divider.rect(-41,-21,2,42);divider.fill();
-        this.spoils=label(slip,'',0,16,'#60311d',true);this.spoils.node.setPosition(171,0);
-        this.travel = label(page, '', -91, 19, '#ffdf8c', true);
-        this.nextRule = label(page, '', -121, 16, '#fff4d9');
-        this.bounty=uiButton(page,'ToggleHunt',199,57,'','#325778',()=>{
+        this.payout=fixedLabel(slip,'Label',18,'#833614',true);this.payout.node.setPosition(-195,0);
+        const divider=uiPart(slip,'Divider',Graphics);
+        divider.clear(); divider.fillColor=rgba('#975228',.45); divider.rect(-41,-21,2,42); divider.fill();
+        this.spoils=fixedLabel(slip,'Label_1',16,'#60311d',true);this.spoils.node.setPosition(171,0);
+        this.travel = fixedLabel(page, 'Label_3', 19, '#ffdf8c', true);
+        this.nextRule = fixedLabel(page, 'Label_4', 16, '#fff4d9');
+        this.bounty=fixedButton(page,'ToggleHunt',()=>{
             if (!s.journey.settlement || this.confirming) return;
             this.accepted=!this.accepted;this.previewNext(false);
-        },ticket);
+        });
         this.bounty.node.setPosition(299,-105);this.bounty.label.fontSize=16;this.bounty.label.lineHeight=21;
-        this.rebuild = uiButton(page, 'RebuildRun', 218, 43, '', '#734331', () => {
+        this.rebuild = fixedButton(page, 'RebuildRun', () => {
             if (!s.journey.settlement) return;
             if (!this.confirming) { this.previewNext(true); return; }
             this.restart(); this.close();
-        },paintSign);
-        this.advance = uiButton(page, 'ContinueRun', 262, 43, '', '#186849', () => {
+        });
+        this.advance = fixedButton(page, 'ContinueRun', () => {
             if (this.confirming) { this.previewNext(false); return; }
             if (s.continueJourney(this.accepted)) this.close();
-        },ticket);
+        });
         this.advance.label.fontSize=this.rebuild.label.fontSize=16;
-        this.receiptNote=label(page,'',-183,15,'#62331e',true);
+        this.receiptNote=fixedLabel(page,'Label_5',15,'#62331e',true);
         this.overlay.active = false;
         this.update();
-        if (resumed && !this.open && lessonStage(s)>=6) this.showProfile(true);
+        // Returning to the farm must not reopen the growth sheet over the main scene.
+        // The shortcut remains the only entry point; this also prevents an empty
+        // authored panel from looking like a stuck modal after a resumed save.
     }
 
     private previewNext(confirming:boolean) {
@@ -391,7 +442,7 @@ export class GrowthView {
     }
     private ensureVillageLocator(): void {
         if (this.villageLocator || !this.villageOpen || !socialStageUnlocked(this.s)) return;
-        this.villageLocator=shortcut(this.shell,this.art,'atlas','VillageLocator',604,312,52,80,this.villageOpen);
+        this.villageLocator=shortcut(this.shortcuts,this.art,'atlas','VillageLocator',604,312,52,80,this.villageOpen);
         this.villageLocator.label.string='村庄\n自家';
         this.villageLocator.label.fontSize=14;
         this.villageLocator.label.lineHeight=17;
@@ -417,10 +468,10 @@ export class GrowthView {
                 ? this.save.status : f.level === MAX_LEVEL ? `声望 ${f.reputation}` : `${f.xp}/${goal} 经验`;
             this.badge.updateText(status===this.save.status ? status : `Lv.${f.level}  ${status.replace(' 经验','')}`);
             const g = this.bar;
-            g.clear(); g.fillColor = hexColor('#102d27'); roundRect(g, -78, -15, 156, 7, 2); g.fill();
+            g.clear(); g.fillColor = hexColor('#102d27'); roundRect(g, -79, -15, 158, 7, 2); g.fill();
             const ratio = f.level === MAX_LEVEL ? Math.min(1,f.reputation/LEGACY_COST) : f.xp / goal;
             if (ratio > 0) {
-                g.fillColor = hexColor('#ffd261'); roundRect(g, -78, -15, 156 * ratio, 7, 2); g.fill();
+                g.fillColor = hexColor('#ffd261'); roundRect(g, -79, -15, 158 * ratio, 7, 2); g.fill();
             }
         }
         if (this.open) return;

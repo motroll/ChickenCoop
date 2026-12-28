@@ -27,6 +27,7 @@ async function run(){
     assert.match(claim('login'),/巧匠卡/);
     assert.equal(d.streak,1); assert.equal(d.total,1); assert.equal(d.lastSign,first);
     assert.equal(D.dailyNeedsAttention(d),false,'领取登录礼后入口红点应熄灭');
+    assert.equal(D.dailyNeedsAttention({ ...d, login: 0, lastSign: d.day }), false, '已记录今日签到日期时不应残留红点');
     assert.match(claim('login'),/已经领过/);
     assert.ok(waitingForFirstMove(s),'领首日礼不能启动倒计时');
     assert.equal(s.album.bag.mend,1);
@@ -81,10 +82,24 @@ async function run(){
     assert.match(claim(0),/按顺序/);
     assert.match(claim(1),/金币 ×10/);
     assert.match(claim(2),/印章 ×1/);
-    assert.match(claim(2),/领完/);
-    assert.equal(s.gold,gold+25);assert.equal(s.journal.stamps,stamps+1);
+    assert.match(claim(2),/按顺序/);
+    D.noteCock(s);
+    assert.match(claim(3),/金币 ×12/);
+    assert.equal(s.gold,gold+37);assert.equal(s.journal.stamps,stamps+1);
     assert.equal(D.readyCount(d),0);
-    assert.match(D.todayTask(d),/今日三件事已完成/);
+    assert.match(D.todayTask(d),/今日四件事已完成/);
+    // 第二个北京时间日轮换契约顺序，首日教学顺序不变。
+    const beforeRotate = { ...d };
+    const rotatedDay = (first + 1) % 3 === 0 ? first + 2 : first + 1;
+    const nextDay = { ...d, day: rotatedDay, lastSign: first };
+    assert.notEqual(D.dailyContracts(nextDay)[0].key, 'waves', '次日应轮换每日契约顺序');
+    assert.equal(D.dailyContracts(beforeRotate)[0].key, 'waves', '首日仍保持教学顺序');
+    const secondDayOrder = D.dailyContracts({ ...nextDay, total: 1, lastSign: first });
+    const secondDayAfterLogin = D.dailyContracts({ ...nextDay, total: 2, lastSign: rotatedDay });
+    assert.deepEqual(secondDayAfterLogin.map(c => c.key), secondDayOrder.map(c => c.key), '第二天登录前后契约顺序必须一致');
+    const thirdDay = { ...nextDay, day: rotatedDay + 1, total: 2, lastSign: rotatedDay };
+    assert.notDeepEqual(D.dailyContracts(thirdDay).map(c => c.key), secondDayOrder.map(c => c.key), '第三天应继续轮换契约顺序');
+
     d.seen=1;D.noteCock(s);
     const snapshot={...d};s.init();
     assert.deepEqual(s.daily,snapshot,'重建不重发奖励');
@@ -131,7 +146,7 @@ async function run(){
         assert.deepEqual(copy.daily,{...D.makeDaily(),...(sameDay?{waves:4,eggs:2,social:1}:{})});
         now+=DAY;
     }
-    panelLifecycle();
+    await panelLifecycle();
     const returnReport=await runReturnPath();
     assert.equal(returnReport.rows.length,7);
     assert.ok(returnReport.loop.stole&&returnReport.loop.stolen&&returnReport.loop.revenge);
@@ -140,46 +155,58 @@ async function run(){
 }
 
 // Renderless Cocos nodes: run the actual panel, buttons, clock and save callbacks.
-function panelLifecycle(){
-    class Node {
-        static EventType={TOUCH_END:'tap',TOUCH_START:'down',TOUCH_CANCEL:'cancel'};
-        constructor(name){this.name=name;this.active=true;this.children=[];this.events={};this.components=[];}
-        addChild(n){this.children.push(n);}
-        addComponent(T){const c=Object.assign(new T(),{node:this});this.components.push(c);return c;}
-        setPosition(){} on(k,f){this.events[k]=f;}
-        find(name){
-            if(!this.active)return;
-            if(this.name===name)return this;
-            for(const child of this.children){const match=child.find(name);if(match)return match;}
-        }
-    }
-    class Graphics {
-        clear(){} fill(){} stroke(){} rect(){} roundRect(){} ellipse(){} circle(){} moveTo(){} lineTo(){} close(){}
-    }
-    class UITransform {setContentSize(){} setAnchorPoint(){}}
-    Object.assign(load('cc'),{Node,Graphics,UITransform,Layers:{Enum:{}},Label:class{},BlockInputEvents:class{},
-        Color:class{},Vec3:class{},tween:()=>({to(){return this;},start(){},stop(){}})});
-    const art={sprite:()=>({node:{getComponent:()=>new UITransform(),setPosition(){}}}),show(){}};
+async function panelLifecycle(){
+    const {Node,Label,Sprite}=await require('./prefab-test-adapter.cjs')(load);
     const {DailyView}=load('./DailyView');
     const root=new Node('root'),sim=new Sim(),save=new FarmSave(sim,'today-panel');
     let blocked=true;
-    const view=new DailyView(root,sim,save,art,()=>blocked,new VillageClient(sim,save));
-    const labels = node => {
-        const own = (node.components || []).map(c => c.string).filter(Boolean);
-        return own.concat(...(node.children || []).map(labels));
-    };
+    const view=new DailyView(root,sim,save,()=>blocked,new VillageClient(sim,save));
+    const tile=i=>root.find('DailyTile'+i),row=i=>root.find('DailyRow'+i);
+    const text=n=>n.getComponent(Label).string;
     view.openIfNew();assert.ok(!view.open&&!sim.daily.seen);
     blocked=false;view.update();assert.ok(view.open&&sim.daily.seen);
-    assert.ok(labels(root).some(v => v.includes('尚未签到')));
-    assert.ok(labels(root).some(v => v.includes('领完再守 5 波')));
-    root.find('DailyLogin').events.tap();assert.ok(!root.find('DailyLogin'));
-    root.find('DailyClose').events.tap();view.openIfNew();assert.ok(!view.open);
+    assert.match(text(root.find('Countdown')),/刷新倒计时 \d\d:\d\d:\d\d/);
+    assert.ok(tile(0).find('ReadyDot')&&!tile(0).find('ClaimedStamp'));
+    assert.ok(!root.find('DailyClaim0')&&!root.find('Claimed'));
+    const icons=D.CONTRACTS.map((_,i)=>row(i).find('Icon').getComponent(Sprite).spriteFrame);
+    const flush=save.flush.bind(save);save.flush=()=>false;
+    root.find('DailyLogin').click();assert.ok(!sim.daily.login&&tile(0).find('ReadyDot'));
+    assert.ok(root.find('Notice')&&!root.find('Countdown'));
+    save.flush=flush;
+    root.find('DailyLogin').click();assert.ok(!root.find('DailyLogin')&&root.find('Signed'));
+    assert.ok(tile(0).find('ClaimedStamp')&&!tile(0).find('ReadyDot'));
+    assert.ok(!root.find('Notice')&&root.find('Countdown'));
+    root.find('DailyClose').click();view.openIfNew();assert.ok(!view.open);
     const copy=new Sim();assert.ok(new FarmSave(copy,'today-panel').load());
     assert.ok(copy.daily.login&&copy.daily.seen);
-    sim.daily.eggs=1;view.openPanel();assert.ok(!root.find('DailyClaim1'));
+    sim.daily.eggs=1;sim.daily.waves=3;view.openPanel();assert.ok(!root.find('DailyClaim1'));
+    assert.equal(row(0).find('Progress').getComponent(Sprite).fillRange,.6);
+    sim.daily.waves=5;view.openPanel();assert.ok(root.find('DailyClaim0').find('ReadyDot'));
+    root.find('DailyClaim0').click();assert.ok(row(0).find('Claimed')&&root.find('DailyClaim1'));
     now+=DAY;view.update();assert.ok(view.open&&sim.daily.seen&&root.find('DailyLogin'));
-    root.find('DailyClose').events.tap();now+=DAY;view.update();
+    root.find('DailyClose').click();now+=DAY;view.update();
     assert.ok(!view.open,'跨日不能打断正在进行的战斗');
     view.openIfNew();assert.ok(view.open);
+    assert.ok(root.find('MakeupActions')&&!root.find('DailyLogin')&&!root.find('Signed'));
+    sim.journal.stamps=1;root.find('Makeup').click();assert.ok(tile(2).find('Today'));
+    for(let day=3;day<=8;day++){
+        if(day!==3){now+=DAY;view.update();}
+        const d=sim.daily;
+        for(const [i,c] of D.dailyContracts(d).entries()){
+            assert.equal(text(row(i).find('Name')),c.name);
+            assert.equal(text(row(i).find('Reward')),D.rewardText(c));
+            assert.equal(row(i).find('Icon').getComponent(Sprite).spriteFrame,icons[D.CONTRACTS.indexOf(c)]);
+        }
+        const first=D.dailyContracts(d)[0];d[first.key]=first.need;view.openPanel();
+        const gold=sim.gold, stamps=sim.journal.stamps;root.find('DailyClaim0').click();
+        assert.equal(sim.gold-gold,first.gold);assert.equal(sim.journal.stamps-stamps,first.stamps);
+        if(day===8)assert.ok(!root.find('ClaimedStamp')&&tile(0).find('ReadyDot'));
+        root.find('DailyLogin').click();assert.equal(d.streak,day);
+        assert.equal(D.STREAK.filter((_,i)=>tile(i).find('ClaimedStamp')).length,(day-1)%7+1);
+    }
+    const {OPEN_DAY,dayInPass}=load('./HarvestPass');
+    now+=(6-dayInPass(Math.max(OPEN_DAY,sim.daily.day))+28)%28*DAY;view.update();
+    assert.ok(root.find('Festival')&&!root.find('Brief2'));
+    now+=DAY;view.update();assert.ok(!root.find('Festival')&&root.find('Brief2'));
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{Date.now=realNow;});

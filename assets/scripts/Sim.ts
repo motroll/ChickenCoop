@@ -22,7 +22,7 @@ import { highFlight, highFlightWave, evolve, evolveQueue } from './WildPacks';
 import { armor, power } from './Estate';
 import { dropFromWave } from './CockKit';
 import { makeDaily, noteEgg, noteWave, refreshDaily } from './Daily';
-import { farmAccess, newUnlocks, openingGrowthLocked, recordFirst, rookie, rookieTowerLock, UNLOCK } from './Rookie';
+import { farmAccess, newUnlocks, openingGrowthLocked, openingMutationLocked, recordFirst, rookie, rookieTowerLock, UNLOCK } from './Rookie';
 import { CORE_SETS, relicDrop, bonus, Bonus, elite, emptyBag, GEAR, GRADES, loot, rollTalent, Talent, TALENTS, TINTS, worn } from './Workshop';
 /**
  * 鸡舍塔防游戏 - 核心模拟仿真系统
@@ -182,8 +182,11 @@ export class Sim {
     }
     public guardCost(type: TowerType): number {
         const copies = this.towers.filter(t => t.type === type).length;
-        // First three at list price, then +25% per extra copy (up to triple).
-        return Math.round(CONFIG.TOWERS[type].cost * (1 + .25 * clamp(copies - 2, 0, 8)));
+        // First three at list price. Laser is intentionally less efficient when
+        // stacked: its single-target identity should create a real air/pack
+        // coverage decision instead of rewarding an all-rabbit board.
+        const slope = type === 'laser' ? .28 : .25;
+        return Math.round(CONFIG.TOWERS[type].cost * (1 + slope * clamp(copies - 2, 0, 8)));
     }
     public get guardCap(): number {
         return this.farm.level >= 16 ? 7 : this.farm.level >= 12 ? 6 : this.farm.level >= 8 ? 5 : this.farm.level >= 5 ? 4 : 3;
@@ -249,7 +252,16 @@ export class Sim {
     public get contract() { return contract(this.wave); }
     public get region() { return chapter(this.wave); }
     public hasMutation(key: Mutation) { return this.chickens.some(c => c.type === 'adult' && c.mutation === key); }
-    public get production() { return (this.farm.path===1 ? 1+this.farm.benefit/100 : 1) * (this.journey.harvest > 0 ? 4 : 1) * (this.hasMutation('king') ? 1.35 : 1); }
+    /** Egg output is intentionally pressured by a crowded flock: keeping rare adults occupies beds and costs upkeep. */
+    public get production() {
+        const adults=this.chickens.filter(c=>c.type==='adult').length;
+        // The flock has a shared productive capacity. Extra adults still help combat and breeding,
+        // but no longer turn every incubator tick into a linear gold multiplier.
+        const softCap=12+this.farm.pasture*2;
+        const crowding=adults>softCap ? softCap/adults : 1;
+        return (this.farm.path===1 ? 1+this.farm.benefit/100 : 1)
+            * (this.journey.harvest > 0 ? 3 : 1) * (this.hasMutation('king') ? 1.35 : 1) * crowding;
+    }
     public eggRate(c:Chicken, production=this.production) {
         return production * (1+affection(c)/100) * (c.edition===0 ? 1.25 : 1) * (c.line===0 ? 1.15 : 1) * (c.talent==='prolific' ? 1.3 : 1);
     }
@@ -297,7 +309,21 @@ export class Sim {
     public chests = 0;
     public get chestReady(): boolean { return this.chests > 0 && (this.waveState === 'prepare' || this.waveState === 'over'); }
     public get awaitingReward(): boolean { return !!this.journey.settlement || this.journey.event >= 0 || this.chestReady || this.choices.length > 0; }
-    public get growthRate(): number { return 1 + (this.perks.warmth || 0) * .25 + this.farm.nursery * .1 + (this.farm.path===2 ? this.farm.benefit/100 : 0); }
+    /** 育雏不是单纯等待：已成年的鸡会在育雏设施中提供群体照料，亲密的种鸡再额外加成。 */
+    public get flockGrowthSupport(): number {
+        if (this.farm.nursery <= 0) return 0;
+        const adults=this.chickens.filter(c=>c.type==='adult');
+        const bonded=adults.filter(c=>(c.love||0)>=50).length;
+        return Math.min(.24, adults.length*.035 + bonded*.015);
+    }
+    public get growthRate(): number {
+        return 1 + (this.perks.warmth || 0) * .25 + this.farm.nursery * .1
+            + (this.farm.path===2 ? this.farm.benefit/100 : 0) + this.flockGrowthSupport;
+    }
+    public chickGrowthPercent(c: Chicken): number {
+        if (!c || c.type==='adult') return 100;
+        return Math.min(100, Math.round(c.age / CONFIG.GROW_BASE_TIME * 100));
+    }
     public bag = emptyBag();
     public foundGear = false;
     public relicNotice: {index:number;id:number;reason:string;life:number}|null=null;
@@ -338,9 +364,13 @@ export class Sim {
     private hasHen(talent: Talent) { return this.chickens.some(c => c.type === 'adult' && c.talent === talent); }
     public get naturalChickRate(): number { return this.growthRate * (this.season===0 ? 1.12 : 1) * (this.hasMutation('king') ? 1.35 : 1) * (this.hasHen('mother') ? 1.2 : 1) * (this.chickens.some(c=>c.type==='adult' && c.edition===1) ? 1.1 : 1); }
     public get chickRate(): number { return this.naturalChickRate * (this.feedBoostTimer > 0 ? 2 : 1); }
+    public get eggMarketMultiplier() {
+        return Math.max(.55,1-Math.max(0,this.eggSales-12)*.015);
+    }
     public eggPrice(breed: Breed, talent?: Talent): number {
-        const price = Math.ceil((BREEDS[breed].price + (this.perks.harvest || 0) * 3) * (talent === 'fortune' ? 1.5 : 1));
-        return this.contract?.key==='market' ? price*2 : price;
+        const base=(BREEDS[breed].price + (this.perks.harvest || 0) * 3) * (talent === 'fortune' ? 1.5 : 1);
+        const market=this.contract?.key==='market' ? 2 : 1;
+        return Math.max(1,Math.ceil(base*this.eggMarketMultiplier*market));
     }
     private mealEligible(egg: Egg): boolean {
         return !egg.incubating && egg.breed === 'common' && egg.cross === undefined && !egg.rare
@@ -394,18 +424,30 @@ export class Sim {
     /** Visible nursery focus: damage is the legacy default, tempo trades damage for attack speed. */
     public get nurtureBonus() { return this.farm.nurtureFocus === 'damage' ? this.nurtureAdultBonus : 0; }
     public get nurtureSpeedBonus() { return this.farm.path === 2 && this.farm.nurtureFocus === 'tempo' ? this.nurtureAdultBonus : 0; }
+    /**
+     * A flock is an economy choice, not a free permanent multiplier. The first two adults and two chicks
+     * are covered by the starter coop; crowding beyond that consumes
+     * a small amount of wave income, making sell/keep/hatch decisions visible.
+     */
+    public get flockUpkeep(): number {
+        const adults = this.chickens.filter(c => c.type === 'adult').length;
+        const chicks = this.chickens.filter(c => c.type === 'chick').length;
+        const crowding = Math.max(0, adults - 4) * 2;
+        return Math.max(0, adults - 2) * 2 + crowding + Math.max(0, chicks - 2);
+    }
     /** One deterministic sentence shared by HUD and settlement for the chosen farm route. */
     public get farmRouteReceipt(): string {
         return this.farmRouteSummary ? `经营路线 · ${this.farmRouteSummary}` : '';
     }
     public get farmRouteSummary(): string {
-        if (this.farm.path === 1) return `丰收传承 · 下蛋速度 +${this.farm.benefit}% · 卖蛋 +1能量`;
+        const upkeep = this.flockUpkeep ? ` · 照料 -${this.flockUpkeep}G/波` : '';
+        if (this.farm.path === 1) return `丰收传承 · 下蛋速度 +${this.farm.benefit}% · 卖蛋 +1能量${upkeep}`;
         if (this.farm.path === 2) {
             const focus = this.farm.nurtureFocus === 'tempo' ? '攻速' : '伤害';
             const value = this.farm.nurtureFocus === 'tempo' ? this.nurtureSpeedBonus : this.nurtureBonus;
-            return `育雏传承 · ${focus} +${value}% · 成年鸡 ${this.chickens.filter(c=>c.type==='adult').length} 只`;
+            return `育雏传承 · ${focus} +${value}% · 成年鸡 ${this.chickens.filter(c=>c.type==='adult').length} 只${upkeep}`;
         }
-        if (this.farm.path === 3) return `修缮传承 · 每波回春 +${this.farm.benefit}HP`;
+        if (this.farm.path === 3) return `修缮传承 · 每波回春 +${this.farm.benefit}HP${upkeep}`;
         return '';
     }
     public setNurtureFocus(focus: 'damage' | 'tempo'): boolean {
@@ -415,8 +457,10 @@ export class Sim {
         return true;
     }
     public get flockBonus() {
-        const flock = this.perks.flock ? this.chickens.filter(c => c.type === 'adult').length * 2 : 0;
-        return Math.min(24, flock + this.nurtureBonus);
+        const adults=this.chickens.filter(c => c.type === 'adult').length;
+        // The first six hens define the flock build; later hens still matter, but with diminishing combat returns.
+        const flock=this.perks.flock ? Math.min(18,Math.min(adults,6)*2+Math.max(0,adults-6)) : 0;
+        return Math.min(24,flock+this.nurtureBonus);
     }
     public get goldBonus() { return this.perks.savings ? Math.min(20, 2 * Math.floor(this.gold / 50)) : 0; }
     public get interest() { return this.perks.savings ? Math.min(25, Math.floor(this.gold / 20)) : 0; }
@@ -543,6 +587,9 @@ export class Sim {
         return next && {...next,capacity:next.capacity+this.farm.pasture*4};
     }
     public get nestFull() { return this.chickens.length >= this.nestCapacity; }
+    /** Eggs need a finite basket as well as finite chicken beds; otherwise unsold eggs become an unbounded bank. */
+    public get eggStorageCapacity() { return this.currentIncubator.capacity + 6 + this.farm.pasture * 2; }
+    public get eggStorageFull() { return this.eggs.length >= this.eggStorageCapacity; }
     // 入孵先占位，但只有实际鸡数到达上限才停产。
     public get freeBeds() {
         return Math.max(0, this.nestCapacity - this.chickens.length - this.eggs.filter(e => e.incubating).length);
@@ -596,6 +643,8 @@ export class Sim {
     public autoHatch = false;
     public autoSell = false;
     public feedBoostTimer = 0;
+    // The egg market saturates during a run; hatching and feeding do not consume this meter.
+    public eggSales = 0;
 
     // 自由部署的防御装备列表
     public towers: Tower[] = [];
@@ -665,7 +714,7 @@ export class Sim {
             errandWave: this.errandWave, regrouping: this.regrouping,
             gold: this.gold, coopHp: this.coopHp, coopMaxHp: this.coopMaxHp,
             chickens: this.chickens, eggs: this.eggs, fortifications: this.fortifications,
-            autoHatch: this.autoHatch, autoSell: this.autoSell, feedBoostTimer: this.feedBoostTimer,
+            autoHatch: this.autoHatch, autoSell: this.autoSell, feedBoostTimer: this.feedBoostTimer, eggSales: this.eggSales,
             towers: this.towers, enemies: this.enemies, bullets: this.bullets,
             wave: this.wave, waveState: this.waveState, waveTimer: this.waveTimer,
             rallySeconds: this.rallySeconds, spawnTimer: this.spawnTimer, spawnQueue: this.spawnQueue, timeScale: this.timeScale,
@@ -762,6 +811,7 @@ export class Sim {
         this.autoHatch = false;
         this.autoSell = false;
         this.feedBoostTimer = 0;
+        this.eggSales = 0;
         this.timeScale = 1;
         this.weatherSeconds = 0;
         this.coopBrokenNotified = false;
@@ -884,8 +934,8 @@ export class Sim {
     }
 
     /** 产出一颗蛋 */
-    public layEgg(x: number, y: number, breed: Breed = 'common', parentTalent?: Talent, mother?:Chicken): void {
-        if (this.nestFull) return;
+    public layEgg(x: number, y: number, breed: Breed = 'common', parentTalent?: Talent, mother?:Chicken): boolean {
+        if (this.nestFull || this.eggStorageFull) return false;
         const inc = this.currentIncubator;
         const incubatingCount = this.eggs.filter((e) => e.incubating).length;
         const canAutoHatch = this.autoHatch && farmAccess(this)>=UNLOCK.workshop && incubatingCount < inc.capacity && this.chickens.length + incubatingCount < this.nestCapacity;
@@ -910,6 +960,7 @@ export class Sim {
         if (this.autoSell && !canAutoHatch) {
             this.sellEgg(egg.id);
         }
+        return true;
     }
 
     /** Selling eggs through the harvest legacy also charges the run's skill meter. */
@@ -930,6 +981,7 @@ export class Sim {
             const value = this.eggPrice(this.eggs[idx].breed, this.eggs[idx].parentTalent);
             this.eggs.splice(idx, 1);
             this.gold += value;
+            this.eggSales++;
             this.grantHarvestEnergy(1);
             Sfx.playSell();
             this.addFloatText(`+${value}G 卖蛋`, rnd(-15, 15), 70 + rnd(-6, 6), '#facc15', 15);
@@ -971,7 +1023,10 @@ export class Sim {
         else this.chickens = this.chickens.filter(c => !ids.has(c.id));
         const total = stock.totals[count];
         this.gold += total;
-        if (kind === 'egg') this.grantHarvestEnergy(count);
+        if (kind === 'egg') {
+            this.eggSales += count;
+            this.grantHarvestEnergy(count);
+        }
         Sfx.playSell();
         const label = kind === 'egg' ? '枚鸡蛋' : kind === 'chick' ? '只小鸡' : '只大鸡';
         this.addFloatText(`+${total}G 卖出${count}${label}`, rnd(-15, 15), 70, '#4ade80', 18);
@@ -984,7 +1039,10 @@ export class Sim {
 
     /** 将库存中的蛋放入孵化器孵化小鸡 */
     public hatchAllEggs(): number {
-        if (openingGrowthLocked(this)) return 0;
+        // The opening gate hides the growth panel; it must not discard the egg
+        // economy underneath it. Queued eggs may incubate in the background so
+        // the first post-opening hatch still lands as a memorable payoff.
+
         const inc = this.currentIncubator;
         let count = 0;
         const occupied = this.eggs.filter(e => e.incubating).length;
@@ -1447,7 +1505,9 @@ export class Sim {
         const hpGrowth = Math.min(8, growth) * .19 + Math.max(0, growth - 8) * .11;
         const late = Math.min(.6, Math.max(0, w - 8) * .014);
         hp = Math.round(hp * (1 + hpGrowth * pressure) * (1 + late * (phase === 1 ? .24 : isBoss ? .35 : 1)));
-        damage = Math.round(damage * (1 + Math.max(0, w - 10) * .017));
+        // Late waves should create a readable escalation instead of a flat difficulty wall.
+        const latePressure = 1 + Math.max(0, w - 10) * .02 + (w >= 15 && phase === 3 ? .06 : 0);
+        damage = Math.round(damage * latePressure);
         speed *= 1 + Math.min(.48, growth * .055) * pressure;
 
         if (w===2 || w===3) damage=Math.round(damage*(isAir ? .88 : .8));
@@ -1633,6 +1693,7 @@ export class Sim {
         if (this.book.lamp>0) this.book.lamp=Math.max(0,this.book.lamp-dt);
         this.updateChickens(dt);
         this.updateEggs(dt);
+        this.revealOpeningMutation();
         this.updateWave(dt);
         if (this.awaitingReward) return;
         tickAdventure(this,dt);
@@ -1702,9 +1763,11 @@ export class Sim {
                 if (this.nestFull) continue;
                 c.eggTimer += dt * this.eggRate(c,production);
                 if (c.eggTimer >= eggInterval) {
-                    c.eggTimer = 0;
-                    this.layEgg(c.x, c.y, c.breed, c.talent, c);
-                    if (king) this.gesture(king);
+                    // Keep the timer ready when the basket is full; freeing an egg immediately resumes production.
+                    if (this.layEgg(c.x, c.y, c.breed, c.talent, c)) {
+                        c.eggTimer = 0;
+                        if (king) this.gesture(king);
+                    }
                 }
             } else if (c.raising) {
                 c.age += dt * growthSpeed * (1+affection(c)/100);
@@ -1717,6 +1780,22 @@ export class Sim {
                 }
             }
         }
+    }
+
+    /**
+     * Keep the opening ladder from hiding the game's signature payoff.
+     * Early hatches build pity silently; once the ten-minute gate opens,
+     * reveal the queued first mutation on the existing flock instead of
+     * requiring a second hatch that may not fit inside the 30-wave run.
+     */
+    private revealOpeningMutation(): void {
+        const first=this.rookie.first;
+        if (!first || first.end || !this.rookie.guided || openingMutationLocked(this)
+            || this.journey.seen.length || this.journey.missed < 1) return;
+        const target=this.chickens.find(c=>!c.mutation);
+        if (!target) return;
+        this.journey.missed=0;
+        revealMutation(this,target,'fortune');
     }
 
     /** 更新孵化中的蛋 */
@@ -1849,6 +1928,11 @@ export class Sim {
                 // 第 2 波少一只鹰，把对应赏金移到过波奖励，保留接下来的布防预算。
                 const bonus = 20 + this.wave * 5 + (completed === 2 ? EAGLE_REWARD : 0);
                 this.gold += bonus+pay;
+                const upkeep = this.flockUpkeep;
+                if (upkeep) {
+                    this.gold = Math.max(0, this.gold - upkeep);
+                    this.addFloatText(`鸡群照料 · -${upkeep}G`, -100, 108, '#f6c76b', 16);
+                }
                 this.sunrise={life:2.4,text:`${clutch?'极限守住':saved?'无伤省灯':'守到天亮'} · 晨奖 +${pay}G`};
                 if (completed>=STORY_WAVES && completed%5===0) {
                     // Credit once, then persist the receipt. Reopening it never issues rewards.
@@ -2037,11 +2121,15 @@ export class Sim {
                 if (d >= range) continue;
                 if (flags && d>VEIL_RANGE && flags.some(f=>flagUp(this,f) && distSq(f,enemy)<=FLAG_RADIUS**2)) continue;
                 const priority = tower.type === 'fox' ? (tower.alternate ? enemy.hp/enemy.maxHp*10000 : -enemy.maxHp) + d * .01
+                    : tower.type === 'laser' && tower.level >= 3 ? (tower.alternate ? -enemy.hp/enemy.maxHp*10000 : enemy.hp/enemy.maxHp*10000) + d * .01
                     : tower.type === 'bull' && enemy.kind === 'tiger' ? d - range : d;
                 const combo=patrol && enemy.isAir && enemy.assault
                     || tower.type==='laser' && enemy.stunTimer>0 && primed(this,tower,enemy.snaredBy?.id)
                     || tower.type==='tesla' && !tower.surgeWait && primed(this,tower,enemy.rime?.id);
-                const score=priority-(focus && enemy.windup?1e9:0)-(combo?1e6:0);
+                // Laser is a ground-breaker first: it only spends shots on air after no ground target is in range.
+                // This preserves the need for dedicated air cover while preventing the high-rate beam from wasting its pierce window.
+                const laserGround=tower.type==='laser' && !enemy.isAir;
+                const score=priority-(focus && enemy.windup?1e9:0)-(combo?1e6:0)-(laserGround?5e5:0);
                 if (score < minDist) {
                     minDist = score;
                     target = enemy;
@@ -2217,7 +2305,7 @@ export class Sim {
             case 'frost':
             case 'bull': {
                 const ice = tower.type === 'frost';
-                const radius = ice ? (evolved ? 126 : 96) : 88;
+                const radius = ice ? (evolved ? 140 : 110) : 88;
                 this.impact(tower.type, target, radius);
                 for (const e of this.enemies) {
                     if (e.dead || (!ice && e.isAir) || dist(e, target) > radius) continue;
@@ -2230,9 +2318,9 @@ export class Sim {
                             this.impact('frost', e, 25);
                         }
                         if (this.farm.level>=TEAM_LEVEL) e.rime={id:tower.id,left:1.65};
-                        const factor = evolved ? .45 : .55;
+                        const factor = evolved ? .40 : .50;
                         if (e.slowTimer <= 0 || e.slowFactor >= factor) {
-                            e.slowFactor = factor; e.slowTimer = 2.4;
+                            e.slowFactor = factor; e.slowTimer = 2.8;
                         }
                     } else {
                         if (e.frozen) {
@@ -2406,6 +2494,13 @@ export class Sim {
             // 晶光兔走的是“穿地强、对空有折损”的取舍：它能稳定处理铁甲地兽，
             // 但空中目标仍需要巡空鸮或雷云羊补位，避免纯激光成为无脑解。
             if (source==='laser' && enemy.isAir) dmg=Math.max(1,Math.round(dmg*.78));
+            // 激光是单体核心。地面兽群压在同一落点时，光束会被目标切换和遮挡拖慢，
+            // 让雷云羊、霜羽鸭和赤尾狐在密集波次里有明确的补位价值。
+            if (source==='laser' && !enemy.isAir) {
+                const crowd=this.enemies.filter(ally=>!ally.dead && !ally.isAir
+                    && distSq(ally,enemy)<=135*135).length;
+                if (crowd>=4) dmg=Math.max(1,Math.round(dmg*.82));
+            }
             if (source && source!=='slingshot' && highFlight(this,enemy)) {
                 const factor=source==='laser' ? (this.wave===18 ? 1 : .55) : .35;
                 dmg=Math.max(1,Math.round(dmg*factor));

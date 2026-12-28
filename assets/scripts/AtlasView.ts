@@ -1,3 +1,4 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Mask, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
@@ -50,10 +51,11 @@ export class AtlasView {
 
     constructor(parent: Node, dialogs: Node, private sim: Sim, private save: FarmSave,
         private art: GuardArt, private blocked: () => boolean) {
-        this.overlay = uiNode('AtlasOverlay', dialogs, 1280, 720);
+        this.overlay = PrefabUI.mount(dialogs, 'Atlas', 1280, 720);
+        this.overlay.name = 'AtlasOverlay';
         this.overlay.addComponent(BlockInputEvents);
-        const shade = this.overlay.addComponent(Graphics);
-        shade.fillColor = rgba('#091e23', .72); shade.rect(-640, -360, 1280, 720); shade.fill();
+        const shade = uiPart(uiChild(this.overlay, 'Scrim'), '', Graphics);
+        shade.clear(); shade.fillColor = rgba('#091e23', .72); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = board(this.overlay, art, 'AtlasBoard', 'oak', 0, 0, 1220, 676);
 
         uiLabel(panel,'擂台赛区 · 电脑联赛',23,'#ffdf8c',true).node.setPosition(-418,294);
@@ -63,18 +65,18 @@ export class AtlasView {
         // 地图窗口：Graphics 画底 + Mask 裁掉溢出的地形。
         const win = uiNode('MapWindow', panel, WIN_W, WIN_H);
         win.setPosition(0, 0);
-        const wg = uiNode('MapGround',win).addComponent(Graphics);
+        const wg = uiPart(uiChild(win, 'MapGround'), '', Graphics);
         wg.fillColor = hexColor('#2d4238'); wg.rect(-WIN_W / 2, -WIN_H / 2, WIN_W, WIN_H); wg.fill();
-        const mask = win.addComponent(Mask);
+        const mask = win.getComponent(Mask) || win.addComponent(Mask);
         mask.type = Mask.Type.GRAPHICS_RECT;
         this.pan = uiNode('Pan', win, MAP_W, MAP_H);
 
-        const terrain = uiNode('Terrain', this.pan, MAP_W, MAP_H);
-        const sprite = terrain.addComponent(Sprite);
+        const terrain = uiChild(this.pan, 'Terrain');
+        const sprite = uiPart(terrain, '', Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         this.art.show(sprite, 'yard/map_village');
         // 地图压一层暖色，免得和木框抢对比。
-        const tone = uiNode('MapTint',this.pan).addComponent(Graphics);
+        const tone = uiPart(uiChild(this.pan, 'MapTint'), '', Graphics);
         tone.fillColor = rgba('#f0d9a8', .16); tone.rect(-MAP_W / 2, -MAP_H / 2, MAP_W, MAP_H); tone.fill();
 
         win.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
@@ -116,7 +118,8 @@ export class AtlasView {
         // 右侧庄园卡
         this.card = uiNode('AtlasCard', panel, 360, 236);
         this.card.setPosition(369, -48);
-        const cg = this.card.addComponent(Graphics);
+        const cg = this.card.getComponent(Graphics) || this.card.addComponent(Graphics);
+        cg.clear();
         cg.fillColor = rgba('#f6e7c4', .97); roundRect(cg, -180, -118, 360, 236, 12); cg.fill();
         cg.strokeColor = hexColor('#8a5a2c'); cg.lineWidth = 3; roundRect(cg, -180, -118, 360, 236, 12); cg.stroke();
         this.card.addComponent(BlockInputEvents);
@@ -133,7 +136,8 @@ export class AtlasView {
         // 漫游：以鸡的视角进别人院子
         this.roam = uiNode('AtlasRoam', this.overlay, 1280, 720);
         this.roam.addComponent(BlockInputEvents);
-        const rs = this.roam.addComponent(Graphics);
+        const rs = this.roam.getComponent(Graphics) || this.roam.addComponent(Graphics);
+        rs.clear();
         rs.fillColor = hexColor('#14261f'); rs.rect(-640, -360, 1280, 720); rs.fill();
         const meadow=art.sprite(this.roam,'Meadow',1280);meadow.node.getComponent(UITransform)!.setContentSize(1280,720);art.show(meadow,'weather/sunny');
         this.roamYard = uiNode('RoamYard', this.roam, 1280, 520);
@@ -143,7 +147,7 @@ export class AtlasView {
             const hen = art.sprite(this.roamYard, 'RoamHen' + i, 62);
             hen.node.setPosition(-300 + i * 130 + (i % 2) * 18, -118 + (i % 3) * 12);
         }
-        const vg = uiNode('Vignette',this.roam).addComponent(Graphics);
+        const vg = uiPart(uiChild(this.roam, 'Vignette'), '', Graphics);
         for (let i = 0; i < 7; i++) {
             vg.fillColor = rgba('#000000', .10);
             vg.rect(-640, 360 - 22 - i * 22, 1280, 22); vg.fill();
@@ -159,7 +163,8 @@ export class AtlasView {
             .node.setPosition(110, -300);
         this.roam.active = false;
         const list=this.ladder=uiNode('ArenaRank',this.overlay,1280,720);list.active=false;list.addComponent(BlockInputEvents);
-        const tint=list.addComponent(Graphics);tint.fillColor=rgba('#091e23',.78);tint.rect(-640,-360,1280,720);tint.fill();
+        const tint=list.getComponent(Graphics) || list.addComponent(Graphics);
+        tint.clear();tint.fillColor=rgba('#091e23',.78);tint.rect(-640,-360,1280,720);tint.fill();
         const page=board(list,art,'Ladder','oak',0,0,840,624);
         uiLabel(page,'本轮积分榜  ·  电脑联赛',24,'#ffe7a5',true).node.setPosition(0,258);
         uiLabel(page,'起始 30 分   ·   每胜 +12   ·   本轮最长连胜每场 +14',17,'#fff0c7',true).node.setPosition(0,216);
@@ -202,7 +207,9 @@ export class AtlasView {
         for (const p of this.plots) {
             const node = uiNode('Plot_' + p.id, this.pan, 190, 150);
             node.setPosition(p.x, p.y);
-            const g = node.addComponent(Graphics);
+            const g = node.getComponent(Graphics) || (node.getComponent(Sprite) ? null : node.addComponent(Graphics));
+            if (!g) continue;
+            g.clear();
             // 排名前三挂金边，自己的庄园挂绿边。
             const edge = p.mine ? '#2f7d5c' : order.indexOf(p) < 3 ? '#d9a13c' : '#6b4a2a';
             g.fillColor = rgba('#f7ead0', .92); roundRect(g, -86, -44, 172, 92, 9); g.fill();

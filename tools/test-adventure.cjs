@@ -1,6 +1,7 @@
 // Run together with tools/test-workshop.cjs; share the same in-memory engine adapter.
 const { assert, Sim, FarmSave, reload, storage, withRoll, enemy, load } = require('./test-workshop.cjs');
 const { cast, mutate, nextMutationRate, resolveEvent, tickAdventure, afterWave, MUTATION_KEYS, CHAPTERS, bossAction } = load('./Adventure');
+const { firstRun } = load('./Rookie');
 {
     const s = new Sim();
     s.farm.bestWave=3;
@@ -35,6 +36,18 @@ for(let id=0;id<7;id++) {
     }
     if(id===5)assert.equal(s.bag[3],1);
     if(id===6)assert.equal(s.chickens[4].talent,'phoenix');
+}
+{
+    const opening = new Sim();
+    opening.rookie.first = firstRun(); opening.rookie.guided = true;
+    opening.rookie.first.seconds = 599;
+    const early = opening.chickens[0];
+    withRoll(.9999,()=>mutate(opening,early));
+    assert.ok(!early.mutation,'新手前10分钟不应出现变异鸡');
+    assert.equal(opening.journey.missed,1);
+    opening.rookie.first.seconds = 600;
+    withRoll(.9999,()=>mutate(opening, early));
+    assert.ok(early.mutation,'10分钟后下一次孵化应恢复变异保底');
 }
 {
     const s=new Sim();const c=s.chickens[0];

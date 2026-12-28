@@ -1,0 +1,12 @@
+const fs=require('fs'); const p='assets/scripts/DailyView.ts'; let s=fs.readFileSync(p,'utf8');
+s=s.replace("section('DailyCheckinSection', 0, 168, 1000, 100);", "section('DailyCheckinSection', 0, 166, 1000, 112);");
+s=s.replace("section('DailySummarySection', 0, -243, 880, 96);", "section('DailySummarySection', 0, -204, 800, 104);");
+s=s.replace("lines.moveTo(-468, 184); lines.lineTo(468, 184);", "lines.moveTo(-468, 190); lines.lineTo(468, 190);");
+s=s.replace("const head = text(panel, name, x, -214, F.note, C.gold);", "const head = text(panel, name, x, -184, F.note, C.gold);");
+s=s.replace("this.brief.push(text(panel, '', x, -248, F.note, C.text));", "this.brief.push(text(panel, '', x, -216, F.note, C.text));");
+s=s.replace("this.festivalClaim.node.setPosition(120, -252);", "this.festivalClaim.node.setPosition(120, -216);");
+s=s.replace("const day = text(n, '', 0, 36, F.note, C.gold);", "const day = text(n, '', 0, 32, F.note, C.gold);");
+s=s.replace("text(n, prize.note, 0, -36, F.note, C.text);", "text(n, prize.note, 0, -32, F.note, C.text);");
+s=s.replace("const state = text(row, '', 392, 0, F.note, C.sub);", "const state = text(row, '已领取', 392, 0, F.note, C.gold);\n            state.enableOutline = true; state.outlineWidth = 2; state.outlineColor = hexColor('#3a2014');");
+s=s.replace("action.node.active = d.got === i && have === c.need;\n            ready.active = action.node.active;\n            state.node.active = false;", "action.node.active = d.got === i && have === c.need;\n            ready.active = action.node.active;\n            state.node.active = d.got > i;");
+fs.writeFileSync(p,s);

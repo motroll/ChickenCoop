@@ -1,0 +1,1 @@
+const fs=require('fs'),path=require('path'); for(const f of fs.readdirSync('assets/resources/prefabs/ui').filter(x=>x.endsWith('.prefab'))){const a=JSON.parse(fs.readFileSync(path.join('assets/resources/prefabs/ui',f)));const p=a.find(x=>x.__type__==='cc.PrefabInfo');console.log(f,p?.fileId?.length,p?.fileId)}

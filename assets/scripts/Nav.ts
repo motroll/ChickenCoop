@@ -3,12 +3,13 @@
 export const NAV = { drawer: true };
 export type MenuKey = 'daily' | 'album' | 'workshop' | 'errand' | 'adventure' | 'life' | 'season' | 'cock' | 'atlas';
 import type { Sim } from './Sim';
+import { CONTRACTS } from './Daily';
 import { dailyStageUnlocked, farmAccess, growthStageUnlocked, seasonStageUnlocked, taskStageUnlocked, socialStageUnlocked, UNLOCK } from './Rookie';
 
 // Keep the existing daily drawer entry focused on one action without touching Daily data.
 export function dailyDrawerState(ready:number,got:number): string {
-    if (ready>0) return '今天先做';
-    return got>=3 ? '今日完成' : `${got}/3`;
+    if (ready>0) return '待领取';
+    return got>=CONTRACTS.length ? '已完成' : `${got}/${CONTRACTS.length}`;
 }
 
 // Show one future destination at a time so the drawer teaches the next step instead of listing every lock.

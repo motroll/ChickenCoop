@@ -1,3 +1,4 @@
+import { PrefabUI } from './PrefabUI';
 import { CAPTAINS, FRIENDS, nickname, companion, reunionDue, promiseText } from './FarmLife';
 import { packPlan } from './WildPacks';
 import { VEIL_RANGE, regroupDelay, ELITE_BONUS, BOSS_BONUS, surgeBonus, SURGE_INTERVAL, gearPercent, canChoose, chooseTrial, ORE, PRICES, prize as trialPrize, refine, refineBlock, STATS, TACTICS, TRIALS } from './NightWatch';
@@ -6,14 +7,14 @@ import { BONDS, BOND_RADIUS, paired } from './Seasons';
 import { THEMES } from './HarvestPass';
 import { chance, crossOf, lampDuration, lightLamp, LINES, pair, pairProblem, plumage, TRAITS } from './Orchard';
 import { MUTANTS } from './Adventure';
-import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
+import { BlockInputEvents, Graphics, Label, Node, Sprite, Vec3, tween } from 'cc';
 import { CONFIG } from './Config';
 import { board, paintSign } from './FarmBoard';
 import { FarmSave } from './FarmSave';
 import { BREEDS, PERKS, PERK_KEYS, STYLES } from './Growth';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sim } from './Sim';
-import { reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
+import { reveal, UIButton, uiButton as makeButton, uiLabel as makeLabel, uiNode as makeNode } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import { dressGuard } from './RelicArt';
 import { farmAccess, UNLOCK, lessonStage, LESSONS, LESSON_ORDER, lessonHint, nextLesson, prize, takePrize, ALL_LESSONS } from './Rookie';
@@ -69,15 +70,33 @@ const GROUPS: { name: string; pages: number[] }[] = [
 ];
 const SUBS = ['护卫装备', '装备套装', '星砂精炼', '鸡群天赋', '护卫羁绊'];
 function text(n: Node, str: string, x: number, y: number, size = 16, color = '#ffedbd') {
-    const label = uiLabel(n, str, size, color, true);
+    const key = `Text_${Math.round(x * 10)}_${Math.round(y * 10)}_${size}`;
+    const cursors = (text as any)._cursors || ((text as any)._cursors = new WeakMap<Node, Map<string, number>>());
+    const map = cursors.get(n) || new Map<string, number>();
+    const index = map.get(key) || 0;
+    map.set(key, index + 1);
+    cursors.set(n, map);
+    const authored = n.children.filter(child => child.name === key)[index];
+    const label = authored?.getComponent(Label) || makeLabel(n, str, size, color, true);
+    label.string = str;
+    label.fontSize = size;
+    label.lineHeight = size + 5;
+    label.color = hexColor(color);
+    label.isBold = true;
+    label.node.name = authored ? key : label.node.name;
     label.node.setPosition(x, y);
     return label;
-}
-function button(n: Node, id: string, title: string, x: number, y: number, w: number, h: number, click: () => void, color = jade) {
-    const btn = uiButton(n, id, w, h, title, color, click, paintSign);
+}function button(n: Node, id: string, title: string, x: number, y: number, w: number, h: number, click: () => void, color = jade) {
+    const btn = makeButton(n, id, w, h, title, color, click, paintSign);
     btn.node.setPosition(x, y);
     btn.label.fontSize = 16; btn.label.lineHeight = 21;
     return btn;
+}
+
+/** Runtime-created decorative nodes do not necessarily carry a Graphics component.
+ * Keep the drawing code safe while preserving authored prefab components when present. */
+function graphics(node: Node): Graphics {
+    return node.getComponent(Graphics) || node.addComponent(Graphics);
 }
 
 /** The clock stops while this board is open. Only user actions redraw the lists. */
@@ -107,7 +126,19 @@ export class WorkshopView {
     }
     /** 工坊开合只有一个入口：遮罩、侧边入口、顶栏亮度必须一起切，否则会漏掉某处。 */
     private setOpen(on: boolean) {
-        this.overlay.active = on;
+        if (on) {
+            this.overlay.active = true;
+            if (typeof (this.overlay as any).setScale === 'function') {
+                this.overlay.setScale(.985, .985, 1);
+                tween(this.overlay).to(.18, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
+            }
+        } else if (typeof (this.overlay as any).setScale === 'function') {
+            tween(this.overlay).to(.11, { scale: new Vec3(.985, .985, 1) }).call(() => {
+                if (this.overlay.isValid) this.overlay.active = false;
+            }).start();
+        } else {
+            this.overlay.active = false;
+        }
         this.entry.node.active = !on;
         this.dimHud(on);
     }
@@ -195,7 +226,8 @@ export class WorkshopView {
     constructor(parent: Node, dialogs: Node, private s: Sim, private save: FarmSave,
         private art: GuardArt, private blocked: () => boolean, private hideHint:()=>boolean=()=>false,
         private dimHud: (on: boolean) => void = () => {}) {
-        this.lamp=button(parent,'WatchLamp','',-505,-222,221,59,()=>{
+        const shortcuts = parent.getChildByName('Shortcuts') || parent;
+        this.lamp=button(shortcuts,'WatchLamp','',-505,-222,221,59,()=>{
             if (!this.blocked() && !this.hideHint() && !this.open && lightLamp(s)) {
                 this.save.flush();this.update();Sfx.playBuild();
             }
@@ -203,14 +235,14 @@ export class WorkshopView {
         this.lamp.label.fontSize=14;this.lamp.label.node.setPosition(16,0);
         const lantern=art.sprite(this.lamp.node,'WatchLantern',34);
         lantern.node.setPosition(-79,0);art.show(lantern,'yard/board_icon_lantern');
-        this.watchEntry=button(parent,'WatchEntry','',-119,-222,498,64,()=>{
+        this.watchEntry=button(shortcuts,'WatchEntry','',-119,-222,498,64,()=>{
             if (!canChoose(s) || this.blocked() || this.hideHint() || this.open) return;
             this.show();this.onTrial=true;this.switchTo(7);
         },amber);
         this.watchEntry.label.node.setPosition(18,0);
         const crest=art.sprite(this.watchEntry.node,'TrialCrest',43);
         crest.node.setPosition(-211,0);art.show(crest,'yard/gear_lion');
-        this.hint=button(parent,'StarterHint','',-119,-222,498,64,()=>{
+        this.hint=button(shortcuts,'StarterHint','',-119,-222,498,64,()=>{
             if (this.blocked() || this.hideHint() || this.open) return;
             if (this.lessonTarget && this.inspect) {
                 const {page,id}=this.lessonTarget;
@@ -221,51 +253,53 @@ export class WorkshopView {
         },jade);
         this.hint.label.node.setPosition(18,0);
         this.guideIcon=art.sprite(this.hint.node,'Coach',47);this.guideIcon.node.setPosition(-211,0);
-        this.entry = button(parent, 'WorkshopEntry', '工坊', 0, -310, 210, 56, () => this.show(), blue);
+        this.entry = button(shortcuts, 'WorkshopEntry', '工坊', 0, -310, 210, 56, () => this.show(), blue);
         this.entry.label.node.setPosition(16, 0);
         const stamp = art.sprite(this.entry.node, 'Badge', 40);
         stamp.node.setPosition(-75, 0); art.show(stamp, 'yard/board_icon_workshop');
-        this.find=uiNode('RoyalFind',parent,402,62);this.find.setPosition(-119,-222);
-        paintSign(this.find.addComponent(Graphics),402,62,'#462e26',false);
+        this.find=makeNode('RoyalFind',shortcuts,402,62);this.find.setPosition(-119,-222);
+        paintSign(graphics(this.find),402,62,'#462e26',false);
         this.findArt=art.sprite(this.find,'RoyalGear',49);this.findArt.node.setPosition(-152,0);
         this.findTitle=text(this.find,'',22,11,17);
         this.findInfo=text(this.find,'',22,-11,14,'#fff2d0');
-        this.overlay = uiNode('WorkshopOverlay', dialogs, 1280, 720);
-        this.overlay.addComponent(BlockInputEvents);
-        const g = this.overlay.addComponent(Graphics);
-        g.fillColor = rgba('#091e23', .68); g.rect(-640, -360, 1280, 720); g.fill();
+        this.overlay = PrefabUI.mount(dialogs, 'Workshop', 1280, 720);
+        this.overlay.name = 'WorkshopOverlay';
+        const scrim = this.overlay.getChildByName('Scrim');
+        if (!scrim) throw new Error('[WorkshopView] 缺少 Scrim 节点');
+        const g = graphics(scrim);
+        g.clear(); g.fillColor = rgba('#091e23', .68); g.rect(-640, -360, 1280, 720); g.fill();
         const panel = board(this.overlay, art, 'WorkshopBoard', 'oak', -36, 0, 936, 640);
         this.groupTitle=text(panel,'护卫工坊',-314,270,23,'#ffdf95');
         const symbols=['board_route_workshop','hen_gold','board_icon_hatch','gear_lion','board_route_life'];
         GROUPS.forEach((group,i)=>{
-            const btn=uiButton(panel,'BookGroup_'+i,82,82,group.name,jade,()=>{
+            const btn=makeButton(panel,'BookGroup_'+i,82,82,group.name,jade,()=>{
                 this.onTrial=false;
                 this.switchTo(i===1 && farmAccess(this.s)<UNLOCK.talents?6:group.pages[0]);
             },paintSign);
-            btn.node.setPosition(490,192-i*96);
+            btn.node.setPosition(420,192-i*96);
             btn.label.fontSize=15;btn.label.node.setPosition(0,-20);
             const icon=art.sprite(btn.node,'Chapter',40);icon.node.setPosition(0,10);
             art.show(icon,'yard/'+symbols[i]);this.groupIcons.push(icon);this.tabs.push(btn);
         });
-        const close=uiButton(panel,'CloseWorkshop',48,48,'×','#a24028',()=>this.setOpen(false),paintSign);
+        const close=makeButton(panel,'CloseWorkshop',48,48,'×','#a24028',()=>this.setOpen(false),paintSign);
         close.node.setPosition(367,267);close.label.fontSize=29;
         for(let i=0;i<3;i++) {
-            const btn=uiButton(panel,'BookSub_'+i,143,45,'',jade,()=>this.pickSub(i),bookmark);
+            const btn=makeButton(panel,'BookSub_'+i,143,45,'',jade,()=>this.pickSub(i),bookmark);
             btn.label.fontSize=17;this.subs.push(btn);
         }
-        for (let i = 0; i < 8; i++) this.sheets.push(uiNode('Page_' + i, panel));
+        for (let i = 0; i < 8; i++) this.sheets.push(makeNode('Page_' + i, panel));
         // 一行"这页怎么用"，每个页签的入口动作不同，光看标题猜不出来
         this.guide = text(panel, '', 0, 195, 15, '#f3d8a2');
         const [gear, birds, styles, kits, lessons, hatchery, bonds] = this.sheets;
         const watch=this.sheets[7];
-        this.forge=uiNode('Forge',watch);this.trials=uiNode('TrialBoard',watch);
+        this.forge=makeNode('Forge',watch);this.trials=makeNode('TrialBoard',watch);
         this.balance=text(watch,'',296,162,17,'#ffebbb');
         this.watchSwitch=button(watch,'WatchSwitch','',-216,-222,172,44,()=>{
             this.onTrial=!this.onTrial;this.switchTo(7);
         },blue);
         this.watchApply=button(watch,'WatchApply','',-8,-222,220,44,()=>this.applyWatch(),amber);
         ['常规装备','兽王专属'].forEach((name,i)=>{
-            const btn=uiButton(panel,'Family_'+i,138,39,name,jade,()=>{
+            const btn=makeButton(panel,'Family_'+i,138,39,name,jade,()=>{
                 if (this.royal===!!i) return;
                 this.royal=!!i;this.design=i*CORE_DESIGNS;
                 this.refresh();reveal(this.tab===3?kits:this.forge,.97);
@@ -283,8 +317,8 @@ export class WorkshopView {
         text(this.forge,'同款所有品质共享精炼 · 每级主属性 +1 个百分点 · 不消耗装备 · 重建保留',0,-122,15,'#b7f2df');
         this.forecastPlan=text(this.trials,'',0,114,15,'#ffdf8c');
         for(let i=0;i<6;i++) {
-            const badge=uiNode('ChapterSeal'+i,this.trials,83,32);badge.setPosition(-349+i*88,157);
-            paintSign(badge.addComponent(Graphics),83,32,'#563823',false);
+            const badge=makeNode('ChapterSeal'+i,this.trials,83,32);badge.setPosition(-349+i*88,157);
+            paintSign(graphics(badge),83,32,'#563823',false);
             this.medals.push(text(badge,'',0,0,14,'#ffde7c'));
         }
         TRIALS.forEach((name,i)=>{
@@ -340,8 +374,8 @@ export class WorkshopView {
         this.owner=text(kits,'',0,123,16);
         SETS.forEach((set,i)=>{
             const x=(i%CORE_SETS-1)*271;
-            const card=uiNode('Kit_'+i,kits);card.setPosition(x,0);
-            const trim=card.addComponent(Graphics);
+            const card=makeNode('Kit_'+i,kits);card.setPosition(x,0);
+            const trim=graphics(card);
             trim.fillColor=rgba('#112f29',.76);trim.roundRect(-129,-137,258,238,16);trim.fill();
             trim.strokeColor=rgba(set.color,.64);trim.lineWidth=1.5;trim.roundRect(-126,-134,252,232,14);trim.stroke();
             trim.strokeColor=rgba(set.color,.4);trim.moveTo(-106,-8);trim.lineTo(106,-8);trim.stroke();
@@ -365,9 +399,9 @@ export class WorkshopView {
             });
             this.kits.push({card,source,button:btn,items,pics});
         });
-        this.lessonRoad=uiNode('Milestones',lessons).addComponent(Graphics);
+        this.lessonRoad=graphics(makeNode('Milestones',lessons));
         const journal=art.sprite(lessons,'TaskBook',144);art.show(journal,'yard/board_route_life');journal.node.setPosition(-282,33);
-        const task=uiNode('Paper',lessons).addComponent(Graphics);task.fillColor=hexColor('#ffebbd');
+        const paper=makeNode('Paper',lessons); const task=graphics(paper);task.fillColor=hexColor('#ffebbd');
         task.roundRect(-169,-70,528,202,22);task.fill();
         this.lessonDone=text(lessons,'全部手记已完成',95,33,24,'#693815');
         LESSONS.forEach((task,i)=>{
@@ -387,10 +421,10 @@ export class WorkshopView {
             s.rookie.muted=!s.rookie.muted;this.commit();
         },blue);
         // 试衣台：护卫站在中间、三个槽贴在人身上——原来三行横条只有文字，看不出"穿"了什么
-        const stage=uiNode('FitStage',gear,334,334);stage.setPosition(-257,28);
-        const sg=stage.addComponent(Graphics);sg.fillColor=hexColor('#c18c48');sg.roundRect(-169,-169,338,338,26);sg.fill();
+        const stage=makeNode('FitStage',gear,334,334);stage.setPosition(-257,28);
+        const sg=graphics(stage);sg.fillColor=hexColor('#c18c48');sg.roundRect(-169,-169,338,338,26);sg.fill();
         const backdrop=art.sprite(stage,'Woodshop',334);art.show(backdrop,'yard/board_forge');
-        const bar=uiNode('GuardName',stage).addComponent(Graphics);
+        const guardName=makeNode('GuardName',stage); const bar=graphics(guardName);
         bar.fillColor=rgba('#261e18',.84);bar.roundRect(-120,101,240,62,18);bar.fill();
         button(stage,'PrevGuard','‹',-142,130,40,40,()=>this.cycle(-1),blue);
         button(stage,'NextGuard','›',142,130,40,40,()=>this.cycle(1),blue);
@@ -401,26 +435,26 @@ export class WorkshopView {
         this.statLine=text(gear,'',-257,-126,14,'#fff1cb');
         const spots=[[-380,48],[-134,48],[-257,-67]];
         spots.forEach(([x,y],i)=>{
-            const btn=uiButton(gear,'Slot_'+i,68,68,'','#ad8150',()=>{
+            const btn=makeButton(gear,'Slot_'+i,68,68,'','#ad8150',()=>{
                 this.slot=i;this.picked=0;this.refresh();
             },gearSocket);
             btn.node.setPosition(x,y);this.slots.push(btn);this.addIcon(btn,0,42,4);
         });
         this.gearPage=text(gear,'',124,174,18,'#ffdb87');
-        this.bagFilter=uiButton(gear,'BagFilter',139,40,'只看兽王',blue,()=>{
+        this.bagFilter=makeButton(gear,'BagFilter',139,40,'只看兽王',blue,()=>{
             this.relicOnly=!this.relicOnly;this.page=0;this.turn(0);
         },bookmark);
         this.bagFilter.node.setPosition(228,174);this.bagFilter.label.fontSize=16;
         this.bagTurns.push(button(gear,'GearPrev','‹',332,174,36,36,()=>this.turn(-1),blue),
             button(gear,'GearNext','›',379,174,36,36,()=>this.turn(1),blue));
-        const lining=uiNode('InventoryLining',gear).addComponent(Graphics);
+        const liningNode=makeNode('InventoryLining',gear); const lining=graphics(liningNode);
         lining.fillColor=rgba('#0c211d',.57);lining.roundRect(-65,-137,484,277,22);lining.fill();
-        this.emptyBag=uiNode('EmptyBag',gear);
+        this.emptyBag=makeNode('EmptyBag',gear);
         const parcel=art.sprite(this.emptyBag,'Supply',124);art.show(parcel,'yard/board_route_errand');parcel.node.setPosition(177,36);
         text(this.emptyBag,'背包里还没有闲置装备',177,-50,19);
         text(this.emptyBag,'完成手记或击败首领，收集第一件装备',177,-83,15,'#c5e2ca');
         for(let i=0;i<BAG_SIZE;i++) {
-            const btn=uiButton(gear,'Bag_'+i,78,78,'',blue,()=>{
+            const btn=makeButton(gear,'Bag_'+i,78,78,'',blue,()=>{
                 const item=this.inventory()[this.page*BAG_SIZE+i];
                 if(item){this.picked=item.id;this.slot=-1;this.refresh();reveal(btn.node,.89);}
             },gearSocket);
@@ -428,7 +462,7 @@ export class WorkshopView {
             this.stock.push(btn);this.addIcon(btn,0,50,5);
         }
         this.wear = button(gear, 'Wear', '', -209, -222, 190, 44, () => this.change());
-        this.fuse=uiButton(gear,'Fuse',184,44,'',amber,()=>this.merge(),bookmark);
+        this.fuse=makeButton(gear,'Fuse',184,44,'',amber,()=>this.merge(),bookmark);
         this.fuse.node.setPosition(0,-222);this.fuse.label.fontSize=15;
         for (let i = 0; i < 5; i++) {
             const y = 126 - i * 49;
@@ -465,7 +499,7 @@ export class WorkshopView {
         this.next = button(panel, 'BookNext', '下一页', 200, -110, 112, 38, () => this.turn(1), blue);
         this.counter = text(panel, '', 0, -110, 15);
         this.note = text(panel, '', 0, -176, 15, '#602f1a');
-        uiButton(panel,'WorkshopBack',158,44,'‹  返回农场',blue,()=>this.setOpen(false),bookmark).node.setPosition(218,-222);
+        makeButton(panel,'WorkshopBack',158,44,'‹  返回农场',blue,()=>this.setOpen(false),bookmark).node.setPosition(218,-222);
         this.overlay.active = false; this.update();
     }
     private adults() {return this.s.chickens.filter(c=>c.type==='adult');}
@@ -822,7 +856,8 @@ export class WorkshopView {
                 const identity = ['胆小 · 速度 +4','护雏 · 耐力 +10','贪吃 · 力量 +5'][c.trait] || '普通性格';
                 const rescues = c.history?.saves || 0;
                 const memory = rescues ? ` · 救援 ${rescues} 次` : '';
-                info.string = `【${nickname(c)}】 ${identity}${memory}\n${THEMES[c.edition]?.bird || LINES[c.line]?.name || (c.mutation ? MUTANTS[c.mutation][0] : BREEDS[c.breed].name)} · ${adult ? '成年' : c.raising ? '饲养' : '幼雏'}`;
+                const growth = adult ? '' : ` · 成长 ${this.s.chickGrowthPercent(c)}%`;
+                info.string = `【${nickname(c)}】 ${identity}${memory}\n${THEMES[c.edition]?.bird || LINES[c.line]?.name || (c.mutation ? MUTANTS[c.mutation][0] : BREEDS[c.breed].name)} · ${adult ? '成年' : c.raising ? '饲养' : '幼雏'}${growth}`;
                 effect.string = !talent ? '孵出的新鸡自带天赋' : c.talent === 'phoenix' && s.phoenixUsed ? '本局重生已使用' : talent[1];
                 if (c.mutation) {
                     effect.string = MUTANTS[c.mutation][1] + (talent ? '\n' + talent[1] : '');
@@ -836,7 +871,7 @@ export class WorkshopView {
                 keep.updateText(c.breeder ? '取消留种' : '留种'); keep.updateBg(c.breeder ? amber : blue);
                 lock.updateText(c.breeder ? '种鸡' : c.locked ? '已锁定' : '锁定'); lock.updateBg(c.locked ? amber : jade);
             });
-            this.note.string = s.farm.level>=FRIENDS?'点鸡的头像查看亲密与喜好 · 陪伴后自动锁定 · 重建只带走指定种鸡':'胆小避敌 · 护雏抵挡伤害 · 贪吃抢谷粒 · 重建保留 1 只种鸡';
+            this.note.string = s.farm.level>=FRIENDS?'点鸡的头像查看亲密与喜好 · 陪伴小鸡会直接推进成长 · 重建只带走指定种鸡':'胆小避敌 · 护雏抵挡伤害 · 贪吃抢谷粒 · 重建保留 1 只种鸡';
         } else if (this.tab === 2) {
             const states = [s.weather.key === 'rain' ? '雨天 · 落雷' : '连闪 +2', '冻结后可碎冰', '燃烧可蔓延',
                 `伤害 +${s.flockBonus}%`, `伤害 +${s.goldBonus}% · 利息 ${s.interest}G`, s.coopHp <= s.coopMaxHp * .35 ? '攻速 +40%' : '等待残血'];

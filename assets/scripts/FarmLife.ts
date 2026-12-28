@@ -61,6 +61,8 @@ export function care(s:Sim,c:Chicken,choice:number) {
     refresh(s.journal);
     if (s.journal.reunionDay<0) s.journal.reunionDay=s.journal.day;
     s.book.cared=true;c.love+=gain;c.locked=true;
+    // Caring for a chick is a direct growth decision, not only a future affection bonus.
+    if (c.type==='chick') c.age += gain * 2;
     s.farm.bestLove=Math.max(s.farm.bestLove,c.love);
     return gain;
 }

@@ -1,5 +1,6 @@
 import { Graphics, Sprite, Tween, UIOpacity, Vec3, tween } from 'cc';
 import { uiNode } from './UIKit';
+import { uiChild, uiPart } from './PrefabUI';
 import { hexColor } from './Utils';
 import type { Breed } from './Growth';
 import type { Mutation } from './Adventure';
@@ -66,13 +67,22 @@ export class HenOutfit {
     private grades=[0,0,0,0];
     private profile=outfitProfile();
     private mounted=false;
-    constructor(private body:Sprite, private size:number) {
+    constructor(private body:Sprite, private size:number, private authored=false) {
         // Boots sit behind talons and the overlapping breastplate.
         for (const slot of [3,2,1,0]) {
-            const n=uiNode(['Headpiece','Talons','Cuirass','Boots'][slot],body.node);
-            const g=n.addComponent(Graphics);
-            this.layers[slot]=g; this.opacity[slot]=n.addComponent(UIOpacity); n.active=false;
-            const shine=uiNode('EquipShine',n); this.shines[slot]=shine.addComponent(Graphics);
+            const name = ['Headpiece','Talons','Cuirass','Boots'][slot];
+            if (authored) {
+                const part = uiChild(body.node, name);
+                this.layers[slot] = uiPart(part, '', Graphics);
+                this.opacity[slot] = uiPart(part, '', UIOpacity);
+                this.shines[slot] = uiPart(part, 'EquipShine', Graphics);
+                part.active = false;
+                continue;
+            }
+            const n=uiNode(name,body.node);
+            const g=n.getComponent(Graphics) || n.addComponent(Graphics);
+            this.layers[slot]=g; this.opacity[slot]=n.getComponent(UIOpacity) || n.addComponent(UIOpacity); n.active=false;
+            const shine=uiNode('EquipShine',n); this.shines[slot]=shine.getComponent(Graphics) || shine.addComponent(Graphics);
         }
     }
     // Arena: 1..3. Workshop callers translate their 0-based grades here.
@@ -123,8 +133,8 @@ export class HenOutfit {
         if (slot===0) g.circle(x*k,y*k,24*k);
         else if (slot===2) { g.ellipse(x*k,y*k,30*k,22*k); }
         else { g.ellipse(x*k,y*k,18*k,9*k); }
-        const op=g.node.addComponent(UIOpacity);op.opacity=0;
-        tween(op).to(.045,{opacity:190}).to(.13,{opacity:0}).call(()=>{if(op.isValid)op.destroy();}).start();
+        const op=this.authored ? uiPart(g.node, '', UIOpacity) : g.node.addComponent(UIOpacity);op.opacity=0;
+        tween(op).to(.045,{opacity:190}).to(.13,{opacity:0}).call(()=>{if(!this.authored && op.isValid)op.destroy();}).start();
     }
     private paint(g:Graphics,slot:number,grade:number){
         const m=METALS[grade-1],k=this.size/200,ink='#482619',leather='#783e26';

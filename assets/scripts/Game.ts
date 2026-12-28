@@ -7,7 +7,7 @@ import { AdventureView } from './AdventureView';
 import { WorkshopView } from './WorkshopView';
 /**
  * 鸡舍塔防游戏 - 主控制器组件 (Game Component)
- * 组装与驱动 Sim 模拟层、WorldView 表现层、Hud 与 Panels UI
+ * 组装与驱动 Sim 模拟层、WorldView 表现层、Hud 和 Panels UI
  */
 
 import {
@@ -39,6 +39,8 @@ import { Sfx } from './Sfx';
 import { Sim } from './Sim';
 import { reveal, uiNode } from './UIKit';
 import { WorldView } from './WorldView';
+import { CONFIG } from './Config';
+import { PrefabUI } from './PrefabUI';
 
 const { ccclass } = _decorator;
 
@@ -58,10 +60,8 @@ export class Game extends Component {
     private cockfight?: CockfightView;
     private atlas?: AtlasView;
     private daily?: DailyView;
-    private dialogs?: Node;
     private layoutW = -1;
     private layoutH = -1;
-    private layoutPortrait = false;
     private hidden = false;
     private hide() { this.hidden = true; Sfx.setHidden(true); this.save?.suspend(); }
     private resume() { this.save?.resume(); Sfx.setHidden(false); this.hidden = false; }
@@ -71,7 +71,7 @@ export class Game extends Component {
     private modalClosing = new WeakSet<Node>();
 
     onLoad() {
-        // 保证本节点拥有 UITransform，避免 pointerEventProcessor 排序时 trans 为 null
+        // 保证本节点拥�?UITransform，避�?pointerEventProcessor 排序�?trans �?null
         let ut = this.node.getComponent(UITransform);
         if (!ut) {
             ut = this.node.addComponent(UITransform);
@@ -79,11 +79,18 @@ export class Game extends Component {
             ut.setAnchorPoint(0.5, 0.5);
         }
 
-        // 隐藏 Cocos 调试性能监控 HUD，避免遮挡底部操作面板
+        // 隐藏 Cocos 调试性能监控 HUD，避免遮挡底部操作面�?
         profiler.hideStats();
     }
 
-    start() {
+    async start() {
+        // 页面先完成预制体载入，再创建登录页和游戏页；页面脚本不再拼装根节点。
+        try {
+            await PrefabUI.preload();
+        } catch (err) {
+            console.error('[PrefabUI] UI 预制体载入失败', err);
+            return;
+        }
         Sfx.attach(this.node);
         game.on(CCGame.EVENT_HIDE, this.hide, this);
         game.on(CCGame.EVENT_SHOW, this.resume, this);
@@ -111,7 +118,7 @@ export class Game extends Component {
         this.worldView = new WorldView(this.node);
         this.worldView.renderBg(this.sim.region.routes);
 
-        // 3. 初始化顶部 HUD
+        // 3. 初始化顶�?HUD
         const restart = (inherited=false) => {
             if (!inherited) {
                 const restarted = this.sim.waveState === 'over'
@@ -122,7 +129,7 @@ export class Game extends Component {
             }
             this.worldView.selectedTowerId = null;
             this.panels.selectTower(null);
-            this.sim.addFloatText(inherited ? `传承成功 · 第 ${this.sim.farm.generation+1} 代` : '鸡舍重建完成，重新开始！', 0, 50, '#22c55e', 22);
+            this.sim.addFloatText(inherited ? `传承成功 · �?${this.sim.farm.generation+1} 代` : '鸡舍重建完成，重新开始！', 0, 50, '#22c55e', 22);
         };
         this.hud = new Hud(this.node, this.worldView.art, {
             onRally: () => {
@@ -141,19 +148,24 @@ export class Game extends Component {
             },
         });
 
-        // 4. 商城与场景共用同一组护卫资源。
+        // 主场景快捷入口统一挂在一个可编辑 Prefab 中，页面只负责更新状态和回调。
+        PrefabUI.mount(this.node, 'Shortcuts').name = 'Shortcuts';
+
+        // 4. 商城与场景共用同一组护卫资源�?
         // Attach the shared modal layer last, above both HUD shortcuts.
         const dialogs = uiNode('FarmDialogs', null, 1280, 720);
-        this.dialogs = dialogs;
         this.panels = new Panels(this.node, this.sim, this.worldView.art, dialogs);
         this.panels.onWipe = () => {
             this.save.wipe();
             this.worldView.selectedTowerId = null;
             this.panels.selectTower(null);
             this.worldView.renderBg(this.sim.region.routes);
-            this.sim.addFloatText('存档已清空 · 农场回到 Lv.1', 0, 50, '#fbbf24', 22);
+            this.sim.addFloatText('存档已清�?· 农场回到 Lv.1', 0, 50, '#fbbf24', 22);
         };
         this.growth = new GrowthView(this.node, this.sim, this.save, resumed && !!this.sim.daily.seen, this.worldView.art, dialogs, restart);
+        // Growth is a modal sheet, never a persistent child of the farm scene.
+        // Force the boot state closed so a resumed save cannot leave an empty panel.
+        this.growth.hide();
 
         this.album = new AlbumView(this.node, this.sim, this.save, this.worldView.art,
             () => this.growth.open || this.panels.modalOpen || this.sim.awaitingReward, dialogs);
@@ -172,12 +184,12 @@ export class Game extends Component {
         this.atlas = new AtlasView(this.node, dialogs, this.sim, this.save, this.worldView.art,
             () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open
                 || this.workshop.open || this.cockfight.open || this.adventure.open);
-        this.daily = new DailyView(dialogs, this.sim, this.save, this.worldView.art,
+        this.daily = new DailyView(dialogs, this.sim, this.save,
             () => this.growth.open || this.panels.modalOpen || this.album.open || this.errand.open
                 || this.workshop.open || this.cockfight.open || this.adventure.open || this.atlas.open
                 || this.panels.placing || !!this.manor?.open || this.sim.awaitingReward
                 || this.sim.regrouping || this.sim.waveState === 'over', this.album.client);
-        // 农场抽屉：底栏不再并排摆六个入口，统一从这里进。
+        // 农场抽屉：底栏不再并排摆六个入口，统一从这里进�?
         this.panels.openMenu = key => {
             if (key === 'album') this.album.openAt(0);
             else if (key === 'workshop') this.workshop.show();
@@ -205,8 +217,10 @@ export class Game extends Component {
         };
         this.node.addChild(dialogs);
         this.bindModalMotion(dialogs);
+        // 最终启动保险：所有子视图完成挂载后，成长页仍保持关闭，避免空面板残留。
+        this.growth.hide();
 
-        // 5. 监听全局屏幕触摸/鼠标点击（自由建造部署与选中已有装备）
+        // 5. 监听全局屏幕触摸/鼠标点击（自由建造部署与选中已有装备�?
         input.on(Input.EventType.TOUCH_START, this.onTouchStart, this);
         input.on(Input.EventType.MOUSE_MOVE, this.onPointerMove, this);
 
@@ -214,7 +228,7 @@ export class Game extends Component {
         Sfx.startBgm();
         if (typeof location !== 'undefined' && location.search.includes('atlas')) this.atlas?.openPanel();
         if (resumed) this.sim.addFloatText(`欢迎回来，${identity.nickname}`, 0, 110, '#e6c98b', 20);
-        // 签到是角落入口里的茶点，不在首屏自动弹窗；入口由 Panels 按成长阶段创建。
+        // 签到是角落入口里的茶点，不在首屏自动弹窗；入口由 Panels 按成长阶段创建�?
     }
 
     onDestroy() {
@@ -231,7 +245,7 @@ export class Game extends Component {
         Sfx.stopBgm();
     }
 
-    /** Keep every shared modal on the same 0.94 → 1 backOut entrance and 0.12s close. */
+    /** Keep every shared modal on the same 0.94 �?1 backOut entrance and 0.12s close. */
     private bindModalMotion(container:Node):void {
         for (const node of container.children) {
             node.on(Node.EventType.ACTIVE_IN_HIERARCHY_CHANGED, () => {
@@ -253,29 +267,17 @@ export class Game extends Component {
         }
     }
 
-    /**
-     * The project is authored at 1280×720 with fitHeight. On a 375×812 portrait
-     * viewport the visible design width is only about 332 units, so a landscape
-     * modal would be clipped. Rotate modal roots for portrait and fit them to the
-     * visible design rectangle; landscape keeps the authored layout and scale.
-     */
+    /** Fit the shared design space once. World, HUD, touch conversion and modal
+     * layers must use the same transform, even while PrefabUI is loading. */
     private layoutResponsiveLayers() {
-        const visible = view.getVisibleSize();
-        const frame = view.getFrameSize();
-        const portrait = frame.width < frame.height;
-        if (Math.abs(visible.width - this.layoutW) < .5 && Math.abs(visible.height - this.layoutH) < .5 && portrait === this.layoutPortrait) return;
-        this.layoutW = visible.width; this.layoutH = visible.height; this.layoutPortrait = portrait;
-        const designW = portrait ? 720 : 1280;
-        const designH = portrait ? 1280 : 720;
-        const scale = Math.max(.25, Math.min((visible.width - 24) / designW, (visible.height - 24) / designH));
-        const apply = (node: Node | null | undefined) => {
-            if (!node) return;
-            node.angle = portrait ? 90 : 0;
-            node.setScale(scale, scale, 1);
-            node.setPosition(0, 0);
-        };
-        apply(this.dialogs);
-        apply(this.loginView?.root);
+        const { width, height } = view.getVisibleSize();
+        if (width <= 0 || height <= 0 || (width === this.layoutW && height === this.layoutH)) return;
+        this.layoutW = width;
+        this.layoutH = height;
+        const portrait = width < height;
+        const scale = Math.min(Math.max(width, height) / 1280, Math.min(width, height) / 720);
+        this.node.angle = portrait ? 90 : 0;
+        this.node.setScale(scale, scale, 1);
     }
 
     private onPointerMove(event: EventMouse) {
@@ -287,16 +289,16 @@ export class Game extends Component {
     }
 
     private onTouchStart(event: EventTouch) {
-        if(this.daily?.open || this.manor?.open) return;
+        if(this.daily?.open || this.manor?.open || this.cockfight?.open || this.atlas?.open) return;
         if (this.adventure?.open || this.workshop?.open || this.errand?.open || this.album?.open || this.growth?.open || this.panels.modalOpen || this.sim.waveState === 'over') return;
         const touchLoc = event.getUILocation();
         const nodeUiTrans = this.node.getComponent(UITransform);
         if (!nodeUiTrans) return;
 
-        // 转换成局部世界坐标
+        // 转换成局部世界坐�?
         const localPos = nodeUiTrans.convertToNodeSpaceAR(new Vec3(touchLoc.x, touchLoc.y, 0));
 
-        // 过滤顶部 HUD、地面边界，以及右侧 3x3 商城侧边栏
+        // 过滤顶部 HUD、地面边界，以及右侧 3x3 商城侧边�?
         if (this.adventure?.hitsAlarm(localPos.x,localPos.y) || localPos.y > 265 || localPos.y < -170 || localPos.x > 375) {
             return;
         }
@@ -320,6 +322,13 @@ export class Game extends Component {
             return;
         }
 
+        // 鸡舍是一个可交互建筑：点击建筑本体直接进入科技页的修理鸡舍�?
+        // 命中范围略小于整张立绘，避免把鸡舍旁边的空地误判成建筑�?
+        // 鸡群检测保持在前面，避免鸡和鸡舍视觉范围重叠时丢失鸡的点击�?
+        const coopDx = localPos.x - CONFIG.COOP_POS.x;
+        const coopDy = localPos.y - (CONFIG.COOP_POS.y + 18);
+        const clickedCoop = (coopDx * coopDx) / (104 * 104) + (coopDy * coopDy) / (82 * 82) <= 1;
+
         if (this.sim.arranging && this.sim.farm.level>=FRIENDS && this.panels.selectedTowerId===null) {
             let closest=Infinity, bird=0;
             for(const c of this.sim.chickens) {
@@ -329,9 +338,15 @@ export class Game extends Component {
             }
             if(bird) {this.growth.openLife(0,bird);return;}
         }
-        // 2. 点击了草地开阔空地
+
+        if (clickedCoop) {
+            this.panels.focusCoop();
+            Sfx.playButton();
+            return;
+        }
+        // 2. 点击了草地开阔空�?
         if (this.panels.selectedTowerId !== null) {
-            // 如果之前有选中的装备，点击草地空地则取消选中，返回建造模式
+            // 如果之前有选中的装备，点击草地空地则取消选中，返回建造模�?
             this.worldView.selectedTowerId = null;
             this.panels.selectTower(null);
         }
@@ -341,7 +356,7 @@ export class Game extends Component {
         if (this.hidden) return;
         this.layoutResponsiveLayers();
         if (!this.gameStarted) { this.loginView?.update(Math.min(dt,.1)); return; }
-        // 限频与平滑
+        // 限频与平�?
         const clampedDt = Math.min(dt, 0.1);
         this.daily?.update();
         if (!this.daily?.open) recordFirst(this.sim,dt);
@@ -374,7 +389,7 @@ export class Game extends Component {
         // 驱动世界渲染
         this.worldView.render(this.sim, clampedDt);
 
-        // 驱动 HUD 与面板更新
+        // 驱动 HUD 与面板更�?
         this.hud.update(this.sim, this.panels.placing, clampedDt);
         this.panels.update();
     }

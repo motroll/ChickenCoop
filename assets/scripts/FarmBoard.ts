@@ -1,62 +1,85 @@
-import { Graphics, Node, UITransform, UIOpacity } from 'cc';
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { Graphics, Node, Sprite, UITransform, UIOpacity } from 'cc';
 import { GuardArt } from './GuardArt';
-import { onReveal, uiButton, uiNode, PANEL_VARIANT, PanelVariant, panelStyle, UI } from './UIKit';
+import { onReveal, uiButton, PANEL_VARIANT, PanelVariant, panelStyle, UI } from './UIKit';
 import { hexColor, rgba, roundRect } from './Utils';
+
+// Secondary frames live in their own Prefab so each panel can be edited independently.
+const splitBoards: Record<string, string> = {
+    BattleSkills: 'AdventureBattleSkills',
+    FarmBook: 'AlbumFarmBook',
+    FarmAccount: 'AlbumFarmAccount',
+    RaidVista: 'AlbumRaidVista',
+    RosterBook: 'ArenaRosterBook',
+    Duel: 'ArenaDuel',
+    PerkDraft: 'GrowthPerkDraft',
+    Homecoming: 'GrowthHomecoming',
+    EstateBoard: 'EstateBoardPanel',
+    Quote: 'PanelsQuote',
+    EncounterBoard: 'PanelsEncounterBoard',
+};
 
 // Keep a solid underlay while the timber and linen textures load.
 export function board(n: Node, art: GuardArt, id: string, key: string, x: number, y: number, w: number, h: number,
     variant: PanelVariant = PANEL_VARIANT) {
-    const p = uiNode(id, n, w, h); p.setPosition(x, y);
-    const g = p.addComponent(Graphics);
+    const authored = n.getChildByName(id);
+    const split = splitBoards[id];
+    const p = authored || PrefabUI.mount(n, split || 'Board', w, h);
+    p.name = id; p.setPosition(x, y);
+    uiPart(p, '', UITransform).setContentSize(w, h);
     const style = panelStyle(variant);
-    // 统一面板底材质：柔和投影 + 0.86/0.90 绿底，避免木框把农场背景完全压黑。
-    g.fillColor = rgba(style.shadow, style.shadowAlpha);
-    roundRect(g, -w / 2 + 4, -h / 2 - 5, w, h, UI.radius); g.fill();
-    g.fillColor = rgba(style.surface, style.surfaceAlpha);
-    roundRect(g, -w / 2, -h / 2, w, h, UI.radius); g.fill();
-    g.fillColor = rgba(style.inner, style.innerAlpha);
-    roundRect(g, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, UI.radius - 2); g.fill();
-    g.fillColor = hexColor(key === 'ledger' || key.startsWith('yard_') ? '#ffeab6' : '#184539');
-    // Keep loading underlays inside the shaped plaques, clear of the ropes and scalloped edges.
-    if (key.startsWith('battle_')) g.roundRect(-w/2+22,-h/2+13,w-44,h-31,10);
-    else g.rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
-    g.fill();
-    if (key === 'welcome') {
-        g.fillColor=hexColor('#ffeab6');g.rect(-199,80,397,127);g.fill();
-    } else if (key === 'encounter') {
-        g.fillColor=hexColor('#ffeabb'); g.rect(-384,-131,768,264); g.fill();
-    } else if (key === 'oak') {
-        g.fillColor = hexColor('#ffeab6'); g.rect(-416, -260, 832, 112); g.fill();
-    } else if (key === 'progress') {
-        g.fillColor = hexColor('#ffeab6');
-        g.rect(-340, -270, 680, 109); g.rect(-340, -53, 680, 261); g.fill();
-    } else if (key === 'counter' || key === 'stall') {
-        g.fillColor = hexColor('#ffeab6');
-        if (key === 'counter') g.rect(-484, -28, 372, 56);
-        else g.rect(-110, -286, 220, 116);
+    const picture = uiPart(p, 'Illustration', Sprite);
+    const authoredArt = !!(authored || split) && !!picture.spriteFrame && (!!picture.spriteFrame.texture || !!split);
+    const g = authoredArt ? null : uiPart(p, '', Graphics);
+    if (!authoredArt) {
+        // Legacy fallback for dynamic board variants whose art is selected at runtime.
+        g.clear();
+        g.enabled = true;
+        g.fillColor = rgba(style.shadow, style.shadowAlpha);
+        roundRect(g, -w / 2 + 4, -h / 2 - 5, w, h, UI.radius); g.fill();
+        g.fillColor = rgba(style.surface, style.surfaceAlpha);
+        roundRect(g, -w / 2, -h / 2, w, h, UI.radius); g.fill();
+        g.fillColor = rgba(style.inner, style.innerAlpha);
+        roundRect(g, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, UI.radius - 2); g.fill();
+        g.fillColor = hexColor(key === 'ledger' || key.startsWith('yard_') ? '#ffeab6' : '#184539');
+        if (key.startsWith('battle_')) g.roundRect(-w / 2 + 22, -h / 2 + 13, w - 44, h - 31, 10);
+        else g.rect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12);
         g.fill();
-    } else if (key.startsWith('yard_')) {
-        g.fillColor = hexColor('#633125'); g.rect(-78, 2, 156, 34); g.fill();
+        if (key === 'welcome') {
+            g.fillColor = hexColor('#ffeab6'); g.rect(-199, 80, 397, 127); g.fill();
+        } else if (key === 'encounter') {
+            g.fillColor = hexColor('#ffeabb'); g.rect(-384, -131, 768, 264); g.fill();
+        } else if (key === 'oak') {
+            g.fillColor = hexColor('#ffeab6'); g.rect(-416, -260, 832, 112); g.fill();
+        } else if (key === 'progress') {
+            g.fillColor = hexColor('#ffeab6');
+            g.rect(-340, -270, 680, 109); g.rect(-340, -53, 680, 261); g.fill();
+        } else if (key === 'counter' || key === 'stall') {
+            g.fillColor = hexColor('#ffeab6');
+            if (key === 'counter') g.rect(-484, -28, 372, 56); else g.rect(-110, -286, 220, 116);
+            g.fill();
+        } else if (key.startsWith('yard_')) {
+            g.fillColor = hexColor('#633125'); g.rect(-78, 2, 156, 34); g.fill();
+        }
     }
-    const picture = art.sprite(p, 'Illustration', w);
-    picture.node.getComponent(UITransform)!.setContentSize(w, h);
-    // Renderless tests use a tiny sprite stub; keep the production opacity path optional there.
-    const pictureNode = picture.node as any;
-    if (typeof pictureNode.addComponent === 'function') {
-        const frameOpacity = pictureNode.addComponent(UIOpacity) as UIOpacity;
-        frameOpacity.opacity = Math.round(style.frameAlpha * 255);
+    uiPart(picture.node, '', UITransform).setContentSize(w, h);
+    uiPart(picture.node, '', UIOpacity).opacity = Math.round(style.frameAlpha * 255);
+    if (!authoredArt && key !== 'oak') {
+        picture.spriteFrame = null;
+        const skin = key === 'draft' || key === 'quote' ? 'inlay' : key;
+        art.show(picture, 'yard/board_' + skin);
     }
-    const skin=key==='oak'?'timber':key==='draft' || key==='quote'?'inlay':key;
-    art.show(picture, 'yard/board_' + skin);
-    if (style.glowAlpha > 0) {
-        const glow = uiNode('PanelTopGlow', p, w - 8, Math.min(92, h * .18));
+    const glow = uiChild(p, 'PanelTopGlow');
+    glow.active = !authoredArt && style.glowAlpha > 0;
+    if (!authoredArt && style.glowAlpha > 0) {
+        uiPart(glow, '', UITransform).setContentSize(w - 8, Math.min(92, h * .18));
         glow.setPosition(0, h / 2 - Math.min(92, h * .18) / 2 - 4);
-        const gg = glow.addComponent(Graphics);
+        const gg = uiPart(glow, '', Graphics);
         gg.fillColor = rgba(UI.panel.glow, style.glowAlpha);
         roundRect(gg, -(w - 8) / 2, -Math.min(92, h * .18) / 2, w - 8, Math.min(92, h * .18), UI.radius - 2);
         gg.fill();
     }
-    if (['oak','draft','quote','progress','encounter'].includes(key)) onReveal(p,.973);
+    if (['oak', 'draft', 'quote', 'progress', 'encounter'].includes(key)) onReveal(p, .973);
     return p;
 }
 export function paintSign(g: Graphics, w: number, h: number, color: string, pressed: boolean) {
@@ -92,6 +115,15 @@ export function paintSign(g: Graphics, w: number, h: number, color: string, pres
 /** The wood and enamel are baked into the plaque; only paint its pressed state. */
 export function shortcut(parent: Node, art: GuardArt, key: string, id: string, x: number, y: number, w: number, h: number, click: () => void) {
     const plank = board(parent, art, id + 'Sign', key, x, y, w, h);
+    // FarmLevel already has its real timber plaque in FarmLevelSign.  The
+    // nested generic button skin was covering that plaque with a flat green
+    // rectangle, making the experience entry look unlike the other shortcuts.
+    // Keep the prefab button for input, but let the authored plaque remain the
+    // only visible background.
+    if (id === 'FarmLevel') {
+        const skin = plank.getChildByName(id)?.getComponent(Sprite);
+        if (skin) skin.enabled = false;
+    }
     const btn = uiButton(plank, id, w, h, '', '#184539', click, (g, width, height, _, pressed) => {
         if (!pressed) return;
         g.fillColor = rgba('#381e14', .35);

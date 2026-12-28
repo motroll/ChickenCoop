@@ -14,6 +14,7 @@ export class GuardArt {
     private requested = new WeakMap<Sprite, string>();
     // One horizontal strip per visible species/rank, shared even in a crowded formation.
     private strips = new Map<string, SpriteFrame[]>();
+    private spriteCursors = new WeakMap<Node, Map<string, number>>();
     private disposed = false;
 
     showGuard(sprite: Sprite, key: string, pose: number): void {
@@ -55,7 +56,16 @@ export class GuardArt {
     }
 
     sprite(parent: Node, name: string, size: number): Sprite {
-        const sprite = uiNode(name, parent, size, size).addComponent(Sprite);
+        // Reuse authored prefab sprites. A few market shelves intentionally
+        // share the same name, so consume matching siblings in call order.
+        const siblings = parent.children.filter(child => child.name === name);
+        const cursors = this.spriteCursors.get(parent) || new Map<string, number>();
+        this.spriteCursors.set(parent, cursors);
+        const cursor = cursors.get(name) || 0;
+        cursors.set(name, cursor + 1);
+        const authored = siblings[cursor];
+        const node = authored || uiNode(name, parent, size, size);
+        const sprite = node.getComponent(Sprite) || node.addComponent(Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         return sprite;
     }

@@ -1,0 +1,2 @@
+const fs=require('fs');
+const p='tools/generate-ui-prefabs.cjs'; let s=fs.readFileSync(p,'utf8'); if(!s.includes("Board:")) s=s.replace("  Panels: ['Scrim','Drawer','Modal','TowerInfo','Actions'], Hud: ['TopBar','RightRail','BottomRail','Alerts'],", "  Panels: ['Scrim','Drawer','Modal','TowerInfo','Actions'], Hud: ['TopBar','RightRail','BottomRail','Alerts'], Board: ['Frame','Content','Title','Actions'],"); fs.writeFileSync(p,s);

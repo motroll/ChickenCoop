@@ -4,7 +4,7 @@ import { OPEN_DAY, period } from './HarvestPass';
 import type { Sim } from './Sim';
 
 /**
- * 每日回流：连续登录的阶梯奖励 + 三件日常契约。
+ * 每日回流：连续登录的阶梯奖励 + 四件日常契约。
  * 计数按北京时间 dayKey 切换；连续天数只在真正领取登录礼时增长。
  */
 export interface Daily {
@@ -26,8 +26,24 @@ export interface Daily {
 export const CONTRACTS = [
     { key: 'waves', need: 5, name: '守住 5 波', note: '主线或无尽', gold: 15, stamps: 0 },
     { key: 'eggs', need: 1, name: '孵出 1 只小鸡', note: '等鸡蛋出壳', gold: 10, stamps: 0 },
-    { key: 'social', need: 1, name: '邻里互动 1 次', note: '去村庄点个赞', gold: 0, stamps: 1 },
+    { key: 'social', need: 1, name: '邻里互动 1 次', note: '点赞、送礼或援卫', gold: 0, stamps: 1 },
+    { key: 'cock', need: 1, name: '完成 1 场斗鸡', note: '参加斗鸡擂台', gold: 12, stamps: 0 },
 ] as const;
+
+/**
+ * 首日固定顺序用于教学；从第二个北京时间日开始轮换契约顺序。
+ * 轮换只改变领取顺序，不改变计数与奖励，因此旧存档无需迁移。
+ */
+export function dailyContracts(d: Pick<Daily, 'day' | 'total' | 'lastSign'>): typeof CONTRACTS {
+    // 首次登录当天继续保持“守波 → 孵蛋 → 社交”的引导节奏。
+    // `lastSign === day` 不能单独代表首日：第二天领取登录礼后也会满足，
+    // 导致同一天内契约顺序从轮换版跳回教学版。累计签到仍为 1 且当天就是首次签到时，
+    // 才是首日；从第二个北京时间日开始，顺序只由 day 决定，登录前后保持稳定。
+    if (d.total === 0 || (d.total === 1 && d.lastSign === d.day)) return CONTRACTS;
+    const offset = ((d.day % CONTRACTS.length) + CONTRACTS.length) % CONTRACTS.length;
+    if (!offset) return CONTRACTS;
+    return [...CONTRACTS.slice(offset), ...CONTRACTS.slice(0, offset)] as unknown as typeof CONTRACTS;
+}
 
 export function rewardText(c: typeof CONTRACTS[number]) {
     return c.gold ? `金币 ×${c.gold}` : `村庄印章 ×${c.stamps}`;
@@ -57,7 +73,9 @@ export function migrateDaily(d: Daily) {
 }
 
 const season = (day: number) => period(Math.max(OPEN_DAY, day));
-export function dailyNeedsAttention(d: Daily): boolean { return d.login === 0; }
+// The claimed date is the durable source of truth. This also clears a stale red dot
+// when an older save has lastSign=today but its transient login flag was not persisted.
+export function dailyNeedsAttention(d: Daily): boolean { return d.login === 0 && d.lastSign !== d.day; }
 
 export function canMakeup(d: Daily): boolean {
     return !d.login && d.streak > 0 && d.day - d.lastSign === 2 && d.makeupSeason < season(d.day);
@@ -72,7 +90,7 @@ export function validDaily(d: Daily): boolean {
         && (!d.streak || (d.lastSign >= 0 && (d.day - d.lastSign <= 1 || canMakeup(d))))
         && n(d.got, CONTRACTS.length) && d.best >= d.streak && d.total >= d.best
         && d.login <= 1 && d.seen <= 1
-        && CONTRACTS.every((c, i) => i >= d.got || d[c.key] >= c.need);
+        && dailyContracts(d).every((c, i) => i >= d.got || d[c.key] >= c.need);
 }
 
 /** 无论昨天是否打开过游戏，都从上次实际签到算起。 */
@@ -97,9 +115,10 @@ export function rewardDay(d: Daily): number {
 
 export function todayTask(d: Daily): string {
     if (!d.login) return `尚未签到 · 今天可领 ${streakPrize(rewardDay(d)).note}`;
-    if (d.got >= CONTRACTS.length) return '今日三件事已完成 · 明天再来';
-    const c = CONTRACTS[d.got];
-    return `${c.name} · ${Math.min(c.need, d[c.key])}/${c.need}`;
+    if (d.got >= CONTRACTS.length) return '今日四件事已完成 · 明天再来';
+    const c = dailyContracts(d)[d.got];
+    const hint = c.key === 'social' ? '（点赞 / 送礼 / 援卫均可）' : '';
+    return `${c.name}${hint} · ${Math.min(c.need, d[c.key])}/${c.need}`;
 }
 
 export function focusTask(d: Daily, passDay: number, festival?: { total: number; goal: number; paid: boolean }): string {
@@ -113,7 +132,8 @@ export function tomorrowPrizeText(d: Daily): string {
 
 export function readyCount(d: Daily): number {
     let i = d.got;
-    while (i < CONTRACTS.length && d[CONTRACTS[i].key] >= CONTRACTS[i].need) i++;
+    const contracts = dailyContracts(d);
+    while (i < contracts.length && d[contracts[i].key] >= contracts[i].need) i++;
     return i - d.got + (d.login ? 0 : 1);
 }
 
@@ -156,9 +176,10 @@ export function claimDaily(s: Sim, displayedDay: number, which: number | 'login'
         a.bag[key]--; a.unread--;
         if (newCard) a.found.pop();
     } else {
-        if (d.got === CONTRACTS.length) return '今日契约已经领完';
+        const contracts = dailyContracts(d);
+        if (d.got === contracts.length) return '今日契约已经领完';
         if (which !== d.got) return '请按顺序领取';
-        const c = CONTRACTS[which];
+        const c = contracts[which];
         if (d[c.key] < c.need) return `还没完成：${c.name}`;
         d.got++;
         s.gold += c.gold;

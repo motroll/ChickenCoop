@@ -33,7 +33,9 @@ export class EstateView {
             const b=uiButton(panel,id,w,h,title,jade,fn,paintSign);b.node.setPosition(x,y);b.label.fontSize=15;return b;
         };
         this.title=text(0,258,23,'#ffe3a1',true);
-        const g=uiNode('Dividers',panel).addComponent(Graphics);
+        const divNode = uiNode('Dividers', panel);
+        const g = divNode.getComponent(Graphics) || divNode.addComponent(Graphics);
+        g.clear();
         const rows=[176,88,-4,-99];
         rows.forEach((y,i)=>{
             if(i) {g.fillColor=rgba('#edcf92',.32);g.rect(-392,y+46,784,1);g.fill();}

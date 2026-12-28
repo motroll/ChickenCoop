@@ -1,8 +1,10 @@
-import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { PrefabUI } from './PrefabUI';
+import { Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { advice, moment, ranking, runInsight, WatchStats } from './BattleReport';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
 import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText, panelStyle } from './UIKit';
+import { uiChild, uiPart } from './PrefabUI';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // Reuse the same sheet for the chest receipt and voluntarily revisiting a watch.
@@ -46,15 +48,15 @@ export class ReportView {
     private cardData:{v:WatchStats;end:number;level:number;caption:string}|null=null;
 
     constructor(parent:Node,private art:GuardArt,close:()=>void,toggle:()=>void) {
-        const n=this.node=board(parent,art,'BossChest','oak',0,0,1120,672);
+        const root=PrefabUI.mount(parent,'Report',1280,720); const n=board(root,art,'BossChest','oak',0,0,1120,672); this.node=root;
         const text=(x:number,y:number,size:TypeSize,color:string,str='')=>{
             const l=gameLabel(n,str,size,color,true);l.node.setPosition(x,y);return l;
         };
         this.title=text(0,272,F.title,C.text);
-        const frame=uiNode('ReportInk',n).addComponent(Graphics);
+        const frame=uiPart(n,'ReportInk',Graphics);
         frame.fillColor=rgba(C.deep,.85);
         for (const x of [-480,8]) {roundRect(frame,x,-72,472,232,16);frame.fill();}
-        this.bars=uiNode('DamageBars',n).addComponent(Graphics);
+        this.bars=uiPart(n,'DamageBars',Graphics);
         this.totals=text(0,192,F.body,C.text);
         text(-248,128,F.section,C.gold,'护卫输出前三');
         text(248,128,F.section,C.gold,'鸡舍受损来源');
@@ -73,9 +75,8 @@ export class ReportView {
         },paintSign);
 
         // Portrait sheet. Blocking input keeps taps from reaching the report behind it.
-        const card=this.card=uiNode('ShareCard',n,420,600);
-        card.addComponent(BlockInputEvents);
-        const paper=card.addComponent(Graphics);
+        const card=this.card=uiChild(n,'ShareCard');
+        const paper=uiPart(card,'',Graphics);
         paper.fillColor=rgba(C.base, panelStyle('deep').scrimAlpha);roundRect(paper,-208,-298,416,600,18);paper.fill();
         paper.fillColor=hexColor(C.ink);roundRect(paper,-204,-294,408,592,16);paper.fill();
         paper.fillColor=hexColor(C.sub);roundRect(paper,-196,-286,392,576,12);paper.fill();
@@ -90,7 +91,7 @@ export class ReportView {
         this.cardWave=ct(0,224,F.display,C.text,'');
         this.cardCaption=ct(0,184,F.note,C.text,'');
         ct(0,146,F.note,C.ink,'护卫输出前三  ·  同类合计');
-        this.cardBars=uiNode('CardBars',card).addComponent(Graphics);
+        this.cardBars=uiPart(card,'CardBars',Graphics);
         for (let i=0;i<3;i++) {
             const y=112-i*41;
             const icon=art.sprite(card,'CardGuard'+i,32);icon.node.setPosition(-168,y);
@@ -196,3 +197,5 @@ export class ReportView {
         this.cardFeedback.string=done?'已复制，粘贴即可分享':'复制失败，请截图分享';
     }
 }
+
+

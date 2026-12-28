@@ -1,6 +1,6 @@
 import { Graphics, Node } from 'cc';
 import { design, FESTIVAL_DECOR, PLOTS, style } from './Manor';
-import { uiNode } from './UIKit';
+import { uiPart } from './PrefabUI';
 import { rgba, TAU } from './Utils';
 
 // Roof, trim, foliage, young leaves, blossom, plaster, stone.
@@ -107,12 +107,10 @@ export class ManorArt {
     private lights:Graphics;
     private hasDecor=false;
     private lightKey='';
-    installLights(parent:Node) {
-        this.lights=uiNode('ManorLights',parent).addComponent(Graphics);
-    }
     private cache=['','',''];
     constructor(parent:Node) {
-        for(const key of ['Ground','Buildings','Ornaments']) this.layers.push(uiNode('Manor'+key,parent).addComponent(Graphics));
+        for (const key of ['Ground','Buildings','Ornaments']) this.layers.push(uiPart(parent, 'Manor' + key, Graphics));
+        this.lights = uiPart(parent, 'ManorLights', Graphics);
     }
     draw(decor:number[],clock:number,night:number,snow:boolean,memorial=false) {
         if(!decor.some(Boolean) && !memorial) {

@@ -159,4 +159,8 @@ func TestProgress(t *testing.T) {
 	if _, ok := v.(response); ok {
 		t.Fatal("bad level accepted")
 	}
+	v, _ = s.handle(request{Token: &token, Progress: &Progress{Level: 7, NestLevel: 1, BestWave: 3, Bosses: 4, Hatched: 0, Discovered: []string{"common"}}})
+	if _, ok := v.(response); ok {
+		t.Fatal("boss count beyond best wave accepted")
+	}
 }

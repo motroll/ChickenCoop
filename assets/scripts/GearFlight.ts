@@ -42,9 +42,9 @@ export class GearFlight {
     private landed=new WeakSet<GearCue>();
     constructor(parent:Node,private art:GuardArt) {
         this.layer=uiNode('GearFlight',parent);
-        this.fx=this.layer.addComponent(Graphics);
+        this.fx=this.layer.getComponent(Graphics) || this.layer.addComponent(Graphics);
         this.bag=uiNode('GearSatchel',this.layer);
-        satchel(this.bag.addComponent(Graphics));
+        satchel(this.bag.getComponent(Graphics) || this.bag.addComponent(Graphics));
         this.layer.active=false;
     }
     update(hits:Sim['highlights']) {

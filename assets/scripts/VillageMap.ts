@@ -1,8 +1,9 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { crown } from './ArenaView';
 import { paintSign } from './FarmBoard';
 import { trialLeft } from './Album';
-import { FIRST_SOCIAL_WAVE, firstSocialLocked } from './Rookie';
+import { firstSocialLocked, openingSeconds } from './Rookie';
 import { guardFrame, GuardArt } from './GuardArt';
 import { coopTier } from './Growth';
 import { skinKey } from './HarvestPass';
@@ -87,14 +88,14 @@ export class VillageMap {
     get open(){return this.root.active;}
     constructor(parent:Node,private s:Sim,private c:VillageClient,private art:GuardArt,
         private quote:(action:Social,other?:Neighbor)=>void,sync:()=>void,yard:()=>void,close:()=>void,arena:()=>void,practice:()=>void,playback:(thief:Neighbor)=>void) {
-        const root=this.root=uiNode('VillageMap',parent,1280,720);root.active=false;root.addComponent(BlockInputEvents);
-        const g=root.addComponent(Graphics);g.fillColor=hexColor('#79a755');g.rect(-640,-360,1280,720);g.fill();
-        this.terrain=uiNode('Valley',root,1280,720);
+        const root=this.root=PrefabUI.mount(parent,'VillageMap',1280,720);root.active=false;
+        const g=uiPart(root,'Scrim',Graphics);g.fillColor=hexColor('#79a755');g.rect(-640,-360,1280,720);g.fill();
+        this.terrain=uiChild(root,'Valley');
         for(let i=0;i<9;i++) {
             const tile=art.sprite(this.terrain,'Meadow'+i,1200);tile.node.getComponent(UITransform)!.setContentSize(1200,720);
             art.show(tile,'yard/village_valley');this.tiles.push(tile);
         }
-        const field=uiNode('MapField',root,1280,550);
+        const field=uiChild(root,'MapField');
         field.on(Node.EventType.TOUCH_START,(e:EventTouch)=>{
             if(!this.drag&&!c.busy)this.drag={id:e.getID(),start:this.point(e),origin:{...this.camera},moved:false};
         });
@@ -107,8 +108,8 @@ export class VillageMap {
             if(hit)this.enter(hit);
         });
         field.on(Node.EventType.TOUCH_CANCEL,()=>this.drag=undefined);
-        this.visit=uiNode('VisitManor',root,1280,570);this.visit.addComponent(BlockInputEvents);
-        const vg=this.visit.addComponent(Graphics);vg.fillColor=rgba('#102d29',.82);vg.rect(-640,-289,1280,578);vg.fill();
+        this.visit=uiChild(root,'VisitManor');
+        const vg=uiPart(this.visit,'',Graphics);vg.fillColor=rgba('#102d29',.82);vg.rect(-640,-289,1280,578);vg.fill();
         panel(vg,-625,-266,929,532);panel(vg,313,-266,311,532);
         this.photo=art.sprite(this.visit,'Panorama',908);this.photo.node.setPosition(-160,0);
         this.photo.node.getComponent(UITransform)!.setContentSize(908,511);
@@ -116,19 +117,20 @@ export class VillageMap {
             const pic=art.sprite(this.visit,'Landscape',123);pic.node.setPosition(-160+x*.71,-126);
             pic.node.getComponent(UITransform)!.setContentSize(123,82);this.scenes.push(pic);
         }
-        this.garden=uiNode('VisitDecor',this.visit,908,511).addComponent(Graphics);
+        this.garden=uiPart(this.visit,'VisitDecor',Graphics);
         this.house=art.sprite(this.visit,'VisitCoop',142);this.house.node.setPosition(-231,34);
-        this.regalia=uiNode('ChampionCrest',this.visit);this.regalia.setPosition(-231,100);
-        crown(this.regalia.addComponent(Graphics),0,0,1.15);
+        this.regalia=uiChild(this.visit,'ChampionCrest');this.regalia.setPosition(-231,100);
+        crown(uiPart(this.regalia,'',Graphics),0,0,1.15);
         for(let i=0;i<24;i++)this.guards.push(art.sprite(this.visit,'HostGuard'+i,56));
         for(let i=0;i<8;i++)this.hens.push(art.sprite(this.visit,'HostHen'+i,33));
-        this.title=text(this.visit,'',468,214,25,gold);
-        this.stats=text(this.visit,'',468,154,16);
-        this.detail=text(this.visit,'',468,76,16,'#ffdd94');
-        for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,1-i*59,236,()=>this.choose(i),i===0?red:green,50));
-        btn(this.visit,'Back','返回地图',468,-201,200,()=>{if(!c.busy)this.overview();},blue);
-        const ribbon=uiNode('NeighborRibbon',this.visit,826,74);ribbon.setPosition(-160,-204);
-        panel(ribbon.addComponent(Graphics),-413,-37,826,74,'#433226');
+        // 右侧信息栏按“标题 → 状态 → 事件 → 说明 → 操作”顺序留出独立层级，避免事件条压住标题。
+        this.title=text(this.visit,'',468,242,25,gold);
+        this.stats=text(this.visit,'',468,185,16);
+        this.detail=text(this.visit,'',468,35,16,'#ffdd94');
+        for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,-43-i*59,236,()=>this.choose(i),i===0?red:green,50));
+        btn(this.visit,'Back','返回地图',468,-236,200,()=>{if(!c.busy)this.overview();},blue);
+        const ribbon=uiChild(this.visit,'NeighborRibbon');ribbon.setPosition(-160,-204);
+        panel(uiPart(ribbon,'',Graphics),-413,-37,826,74,'#433226');
         this.help=art.sprite(ribbon,'Sentinel',59);this.help.node.setPosition(-364,0);
         this.support=text(ribbon,'',-194,0,16,gold);
         const social=(action:'like'|'aid')=>{
@@ -138,15 +140,15 @@ export class VillageMap {
         this.like=btn(ribbon,'Like','点赞',47,0,175,()=>social('like'),'#a44346');
         this.send=btn(ribbon,'Aid','派出援卫',266,0,244,()=>social('aid'),blue);
         this.heart=art.sprite(this.visit,'LikeSpark',47);this.heart.node.active=false;art.show(this.heart,'yard/board_elite_heart');
-        const file=this.caseFile=uiNode('Incident',this.visit,822,84);file.setPosition(-160,195);
-        panel(file.addComponent(Graphics),-411,-42,822,84,'#3d3027');
+        const file=this.caseFile=uiChild(this.visit,'Incident');file.setPosition(-160,125);
+        panel(uiPart(file,'',Graphics),-411,-42,822,84,'#3d3027');
         const badge=art.sprite(file,'MissingHen',64);badge.node.setPosition(-355,0);art.show(badge,'yard/card_steal');
         this.caseNote=text(file,'',-46,0,18,gold);
         this.film=btn(file,'Replay','路线回放',286,0,197,()=>{
             const row=this.rows.find(p=>p.yard.id===this.selected);
             if(row&&!c.busy)playback(row.yard);
         },blue,50);
-        const chrome=uiNode('MapChrome',root).addComponent(Graphics);
+        const chrome=uiPart(root,'MapChrome',Graphics);
         panel(chrome,-653,279,1306,94);panel(chrome,-653,-375,1306,102);
         const crest=art.sprite(root,'Compass',58);crest.node.setPosition(-594,319);art.show(crest,'yard/board_route_adventure');
         text(root,'村庄地图',-489,320,26,gold);
@@ -155,7 +157,7 @@ export class VillageMap {
         btn(root,'Yard','鸡栏管理',208,320,129,()=>{if(!c.busy)yard();});
         btn(root,'Arena','擂台赛区',355,320,135,()=>{if(!c.busy)arena();},'#864a20');
         btn(root,'Exit','返回农场',532,320,161,()=>{if(!c.busy)close();},'#76452a');
-        this.controls=uiNode('CompassBar',root);
+        this.controls=uiChild(root,'CompassBar');
         this.festival=btn(this.controls,'Festival','丰收节',-485,239,246,()=>{
             if(!c.busy)this.openFestival();
         },'#905021',49);
@@ -176,15 +178,15 @@ export class VillageMap {
         this.buildFestival();
     }
     private buildFestival(){
-        const n=this.hall=uiNode('FestivalHall',this.root,1280,720);n.active=false;n.addComponent(BlockInputEvents);
-        const g=n.addComponent(Graphics);g.fillColor=rgba('#0b201c',.78);g.rect(-640,-360,1280,720);g.fill();
+        const n=this.hall=uiChild(this.root,'FestivalHall');n.active=false;
+        const g=uiPart(n,'',Graphics);g.fillColor=rgba('#0b201c',.78);g.rect(-640,-360,1280,720);g.fill();
         panel(g,-551,-301,1102,602);panel(g,-481,111,962,97,'#423021');
         text(n,'村庄丰收节',0,254,32,gold);
         for(const x of [-173,173]){
             const badge=this.art.sprite(n,'Wheat',65);badge.node.setPosition(x,254);this.art.show(badge,'yard/board_route_season');
         }
         this.harvest=text(n,'',-246,177,19,gold);this.prize=text(n,'',210,158,17);
-        this.meter=uiNode('HarvestMeter',n).addComponent(Graphics);
+        this.meter=uiPart(n,'HarvestMeter',Graphics);
         for(let i=0;i<3;i++){
             const x=(i-1)*337;
             panel(g,x-154,-200,308,288,'#273d34');
@@ -233,7 +235,9 @@ export class VillageMap {
         d.moved=true;this.camera={x:d.origin.x-dx/this.zoom,y:d.origin.y-dy/this.zoom};this.paint();
     }
     show(reset=false) {
+        const wasOpen=this.root.active;
         this.root.active=true;this.drag=undefined;
+        if(!wasOpen && typeof (this.root as any).setScale === 'function') reveal(this.root, .985);
         this.hall.active=false;this.c.refreshPractice();this.stale=this.c.outdated;
         const prior=this.rows[0]?.yard.id;
         this.rows=plots(this.s,this.c);
@@ -288,7 +292,8 @@ export class VillageMap {
         const root=uiNode('VillagePlot',this.terrain,216,202);
         const house=this.art.sprite(root,'MapCoop',139);house.node.setPosition(0,22);
         const hen=this.art.sprite(root,'MapHen',38);hen.node.setPosition(-65,-8);this.art.show(hen,'yard/hen_common');
-        const sign=uiNode('Address',root).addComponent(Graphics);
+        const signNode=uiNode('Address',root);
+        const sign=signNode.getComponent(Graphics) || signNode.addComponent(Graphics);
         const name=text(root,'',0,-53,16),state=text(root,'',0,-77,15,gold);
         const pin={root,house,hen,sign,name,state,id:''};this.pins.push(pin);return pin;
     }
@@ -370,7 +375,7 @@ export class VillageMap {
             h.node.active=i<(pic?.birds||0);if(!h.node.active)return;
             this.art.show(h,i%3?'yard/hen_common':'yard/chick_common');
         });
-        const trialLocked=!own&&!this.c.online&&firstSocialLocked(this.s.wave,!!bag.steal,!!trialLeft(this.s.album));
+        const trialLocked=!own&&!this.c.online&&firstSocialLocked(this.s.wave,!!bag.steal,!!trialLeft(this.s.album),openingSeconds(this.s));
         this.choices[0].node.active=!trialLocked;
         this.choices[0].updateBg(helping?'#645342':red);
         this.choices[0].updateText(helping?'驻防中 · 暂停潜入':own?`布置逮贼卡  ×${bag.trap}`:`偷鸡  ·  ${bag.steal?'持卡 '+bag.steal:(!this.c.online&&trialLeft(this.s.album))?'体验 1 次':'无卡'}`);
@@ -379,7 +384,7 @@ export class VillageMap {
         this.choices[2].node.active=!own && (revenge||!!this.c.online);
         this.choices[2].updateText(revenge?'追踪反击':this.s.album.friends.includes(y.id)?'取消好友':'加为好友');
         this.message(trialLocked
-            ? `电脑练习场   ·   第 ${FIRST_SOCIAL_WAVE} 波后开放首访体验   ·   先守住前几波`
+            ? `电脑练习场   ·   游玩满 10 分钟后开放首访体验   ·   先守住前几波`
             : (this.c.online?(own?'我的庄园':'邻居最近同步的庄园'):'电脑练习场')+'   ·   '+watchLabel(y.watch)+'   ·   只影响邻里鸡栏，主农场安全'+
                 (!own&&!this.c.online&&!bag.steal&&trialLeft(this.s.album)?'   ·   体验卡可用 1 次':''));
         this.caseSecond=-1;this.lastFrame=-1;this.update();

@@ -24,12 +24,12 @@ function read(run){
 {
     const s=farm(5);assert.ok(!upgrade(s,'nursery',0));assert.equal(s.gold,10000);
     s.gainXP(xpFor(5));assert.ok(upgrade(s,'nursery',0));assert.equal(s.gold,9820);
-    assert.ok(!upgrade(s,'nursery',0));assert.equal(s.growthRate,1.1);
+    assert.ok(!upgrade(s,'nursery',0));assert.ok(Math.abs(s.growthRate-1.17)<1e-6); // 育雏房 + 成年鸡群照料
     s.hatchAllEggs();s.updateEggs(110);assert.equal(s.chickens.length,8);
     s.farm.level=10;assert.ok(upgrade(s,'pasture',0));assert.equal(s.freeBeds,4);
     assert.equal(s.nextNest.capacity,16);assert.ok(s.expandNest());assert.equal(s.nestCapacity,16);
     s.gainXP(100000);for(const k of ['nursery','pasture'])for(const i of [1,2])assert.ok(upgrade(s,k,i));
-    assert.ok(!upgrade(s,'pasture',3));assert.equal(s.growthRate,1.3);
+    assert.ok(!upgrade(s,'pasture',3));assert.ok(Math.abs(s.growthRate-1.37)<1e-6); // 三级育雏房 + 成年鸡群照料
     const copy=reload(s);copy.init();assert.equal(copy.nestCapacity,24);assert.ok(copy.yardBounds.maxX>100);
     copy.gold=20000;while(copy.nextNest)assert.ok(copy.expandNest());assert.equal(copy.nestCapacity,72);
     copy.farm.pasture=4;assert.equal(read(copy.snapshot()),null);

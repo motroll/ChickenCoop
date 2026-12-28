@@ -1,0 +1,1 @@
+const fs=require('fs'); const p='assets/scripts/FarmBoard.ts'; let s=fs.readFileSync(p,'utf8'); if(!s.includes("import { PrefabUI }")) s="import { PrefabUI } from './PrefabUI';\n"+s; s=s.replace("const p = uiNode(id, n, w, h); p.setPosition(x, y);", "const p = PrefabUI.mount(n, 'Board', w, h); p.name = id; p.setPosition(x, y);"); fs.writeFileSync(p,s);

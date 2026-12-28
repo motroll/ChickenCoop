@@ -1,7 +1,7 @@
 // node tools/test-rookie.cjs [Creator TypeScript module]
 const {assert, Sim, FarmSave, reload, storage, enemy, load, withRoll}=require('./test-workshop.cjs');
 const {bonus,matchingGear,loot}=load('./Workshop');
-const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,firstSocialLocked,onboardingStage,nextOnboardingUnlock,firstChoiceComplete,firstRun}=load('./Rookie');
+const {takePrize,farmAccess,nextUnlock,lessonStage,FIRST_SOCIAL_WAVE,FIRST_SOCIAL_SECONDS,firstSocialLocked,onboardingStage,nextOnboardingUnlock,firstChoiceComplete,firstRun,openingSpot}=load('./Rookie');
 const {advancePass,collectPass,period}=load('./HarvestPass');
 const {claim}=load('./Journal');
 const {pairProblem}=load('./Orchard');
@@ -51,9 +51,9 @@ const {nextDrawerUnlock,drawerEntriesFor}=load('./Nav');
     assert.equal(nextDrawerUnlock(()=>true),undefined);
 }
 {
-    assert.ok(firstSocialLocked(FIRST_SOCIAL_WAVE-1,false,true),'首访体验应在第9波前保持锁定');
-    assert.ok(!firstSocialLocked(FIRST_SOCIAL_WAVE,false,true),'第9波应开放首访体验');
-    assert.ok(!firstSocialLocked(1,true,true),'已有偷鸡卡时不应额外阻塞');
+    assert.ok(firstSocialLocked(FIRST_SOCIAL_WAVE,false,true,FIRST_SOCIAL_SECONDS-1),'首访体验应在10分钟内保持锁定');
+    assert.ok(!firstSocialLocked(FIRST_SOCIAL_WAVE,true,true,0),'已有偷鸡卡时不应额外阻塞');
+    assert.ok(!firstSocialLocked(FIRST_SOCIAL_WAVE,false,true,FIRST_SOCIAL_SECONDS),'10分钟后应开放首访体验');
     assert.ok(!firstSocialLocked(1,false,false),'非体验场景不应套用新手节奏门槛');
 }
 {
@@ -136,7 +136,7 @@ const {tickAdventure}=load('./Adventure');
     const expected=Math.round(bullet.damage*1.18);s.takeOff(t,0);const copy=reload(s);copy.updateBullets(.24);
     assert.equal(copy.enemies[1].hp,10000-expected);assert.equal(close.hp,10000);
     const f={...t,type:'frost',gear:[37,43,49]};const victim=enemy(s,'weasel',220);
-    s.fireTower(f,victim);assert.equal(10000-victim.hp,s.damageFor(f));assert.equal(victim.slowFactor,.55);
+    s.fireTower(f,victim);assert.equal(10000-victim.hp,s.damageFor(f));assert.equal(victim.slowFactor,.50);
     const prev=victim.hp;s.fireTower(f,victim);assert.equal(prev-victim.hp,Math.round(1.12*s.damageFor(f)));
     const ordinary=enemy(s,'weasel',320);s.fireTower({...f,type:'laser'},ordinary);assert.equal(ordinary.slowFactor,.88);
     withRoll(.5,()=>assert.ok(loot('eagle_boss',false,0)>=37));
@@ -176,7 +176,7 @@ for (const key of ['fighter','thunder','frost','fortune','king','phoenix']) {
     assert.ok(openingGrowthLocked(s)); assert.ok(openingSkillsLocked(s));
     assert.equal(openingDefenseOnly(s),true);
     assert.deepEqual(SIMPLE_TOWERS,['trap','popcorn','slingshot']);
-    assert.equal(s.hatchAllEggs(),0);
+    // The panel is hidden during the opening beat, but queued eggs may still incubate in the background.\n    assert.ok(s.hatchAllEggs()>0);
     s.rookie.first.seconds=180;
     s.wave=2; assert.equal(openingDefenseOnly(s),false);
     assert.equal(rookieTowerLock(s,'tesla'),'');
@@ -184,5 +184,13 @@ for (const key of ['fighter','thunder','frost','fortune','king','phoenix']) {
     s.farm.level=2; assert.ok(s.placeTower(300,180,'tesla'));
     s.rookie.first.seconds=300;
     assert.ok(!openingSkillsLocked(s));
+}
+{
+    // The coach must never recommend an advanced guard while its card is hidden.
+    const s=new Sim(); s.rookie.first=firstRun(); s.rookie.guided=true;
+    s.wave=4; s.farm.level=2; s.gold=500;
+    assert.equal(openingSpot(s).type,'slingshot','前三分钟应推荐当前可见的防空护卫');
+    s.rookie.first.seconds=180;
+    assert.equal(openingSpot(s).type,'tesla','进阶护卫开放后才推荐雷云羊');
 }
 console.log('Rookie: v1 equipment migration, six one-time prizes, hybrid sets, delayed damage, targeting, ice timing, staged opening and six hen gestures passed');

@@ -1,11 +1,10 @@
-import { Graphics, Label, Node } from 'cc';
-import { ACTION_TIME, CONFIG } from './Config';
+import { Graphics, Label, Node, Vec3 } from 'cc';
+import { ACTION_TIME } from './Config';
 import { COOPS } from './Growth';
 import type { Sim } from './Sim';
-import { uiLabel, uiNode } from './UIKit';
+import { uiPart } from './PrefabUI';
 import { clamp, hexColor, rgba, roundRect, TAU } from './Utils';
 
-const {x:cx,y:cy}=CONFIG.COOP_POS;
 const ink='#4c2b1e';
 
 // One permanent layer for the six extra bays, one temporary layer for the carpenter.
@@ -15,12 +14,13 @@ export class CoopMotion {
     private title:Label;
     private lastLevel=-1;
     private lastSnow=-1;
+    private titleOrigin: Vec3;
+    private baseScale: Vec3;
     constructor(parent:Node,foreground:Node) {
-        this.bays=uiNode('NestBays',parent,240,100).addComponent(Graphics);
-        this.bays.node.setPosition(cx,cy-24);
-        this.action=uiNode('Carpenter',parent,340,290).addComponent(Graphics);
-        this.action.node.setPosition(cx,cy);
-        this.title=uiLabel(foreground,'',17,'#fff3b5',true);
+        this.bays = uiPart(parent, 'NestBays', Graphics);
+        this.action = uiPart(parent, 'Carpenter', Graphics);
+        this.title = uiPart(foreground, 'Construction', Label);
+        this.titleOrigin = this.title.node.position.clone();
         this.title.enableOutline=true;this.title.outlineWidth=2;this.title.outlineColor=hexColor(ink);
     }
     private nest(side:number,count:number,snow:number) {
@@ -53,7 +53,8 @@ export class CoopMotion {
         const settle=age>=reveal && age<reveal+.47 ? Math.sin((age-reveal)*TAU/.47)*(1-(age-reveal)/.47) : 0;
         // All three layers (art, windows and snow) pivot together at the doorstep.
         const press=.036*hit-.085*settle;
-        house.setScale(1+press*.55,1-press,1);
+        const base = this.baseScale ?? (this.baseScale = house.scale.clone());
+        house.setScale(base.x * (1+press*.55), base.y * (1-press), base.z);
         const g=this.action;
         g.clear();this.title.node.active=false;
         if (hit>0) {
@@ -80,7 +81,7 @@ export class CoopMotion {
             const fade=clamp((ACTION_TIME.complete-age)/.24,0,1);
             this.title.node.active=true;
             this.title.string=expanding?`鸡窝扩建  ${build.from} → ${build.to} 只`:`${COOPS[build.tier].name} · 落成`;
-            this.title.node.setPosition(cx,cy+141+10*p);
+            this.title.node.setPosition(this.titleOrigin.x, this.titleOrigin.y+10*p);
             this.title.color=rgba('#fff3b5',fade);
         }
     }

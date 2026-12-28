@@ -1,8 +1,9 @@
+import { PrefabUI } from './PrefabUI';
 import { rescueChick } from './FieldTactics';
 import { dailyNeedsAttention } from './Daily';
 import { EVOLUTIONS } from './WildPacks';
 import { covered } from './WildPacks';
-import { farmAccess, openingSkillsLocked, UNLOCK, lessonStage } from './Rookie';
+import { farmAccess, openingMutationLocked, openingSkillsLocked, UNLOCK, lessonStage } from './Rookie';
 import { NAV } from './Nav';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { PassView } from './PassView';
@@ -31,8 +32,15 @@ function btn(n: Node, key: string, value: string, x: number, y: number, w: numbe
     b.label.fontSize = 16; b.label.lineHeight = 21; return b;
 }
 function mask(parent: Node, id: string, opacity=.68) {
-    const n = uiNode(id,parent,1280,720); n.addComponent(BlockInputEvents);
-    const g = n.addComponent(Graphics); g.fillColor = rgba('#101e27',opacity); g.rect(-640,-360,1280,720);g.fill();
+    const n = PrefabUI.mount(parent, id === 'AdventureMenu' ? 'Adventure' : 'Node', 1280, 720); n.name = id;
+    // Modal layers must be opt-in. Prefab roots are authored active so they can
+    // be previewed in the editor, but an instantiated layer must stay hidden
+    // until its entry point explicitly opens it.
+    n.active = false;
+    if (!n.getComponent(BlockInputEvents)) n.addComponent(BlockInputEvents);
+    const scrim = n.getChildByName('Scrim');
+    const g = scrim?.getComponent(Graphics) || n.getComponent(Graphics) || ((scrim?.getComponent(Sprite) || n.getComponent(Sprite)) ? null : n.addComponent(Graphics));
+    if (g) { g.clear(); g.fillColor = rgba('#101e27',opacity); g.rect(-640,-360,1280,720);g.fill(); }
     n.active = false; return n;
 }
 // The artwork has different amounts of transparent padding below its feet.
@@ -40,7 +48,7 @@ const encounterArt = [
     {seal:'board_icon_hatch',    y:-33, effect:''},
     {seal:'board_icon_barn',     y:-29, effect:''},
     {seal:'board_route_workshop',y:-28, effect:''},
-    {seal:'board_icon_eggs',     y:-45, effect:'产蛋 ×4'},
+    {seal:'board_icon_eggs',     y:-45, effect:'产蛋 ×3'},
     {seal:'board_elite_iron',    y:-46, effect:'多 3 匹狼'},
     {seal:'board_route_season',  y:-40, effect:'65% 得装备'},
     {seal:'board_icon_nest',     y:-33, effect:''},
@@ -135,32 +143,42 @@ export class AdventureView {
     /** Drawer entrance, same guard as the yard button. */
     public openTab(tab: number) {
         if (this.open || this.blocked()) return;
-        this.menu.active = true; this.show(tab);
+        this.menu.active = true;
+        if (typeof (this.menu as any).setScale === 'function') reveal(this.menu, .985);
+        this.show(tab);
     }
     constructor(parent: Node, dialogs: Node, private s: Sim, private save: FarmSave, private art: GuardArt, private blocked: () => boolean) {
         this.entry = btn(parent,'AdventureEntry','',243,-310,238,58,() => {
             if (this.open || this.blocked()) return;
-            this.menu.active = true; this.show(0);
+            this.menu.active = true;
+            if (typeof (this.menu as any).setScale === 'function') reveal(this.menu, .985);
+            this.show(0);
         },'#794029');
         this.daily=btn(parent,'DailyEntry','村庄委托',-244,-310,228,58,()=>{
             if (this.open || this.blocked() || s.awaitingReward) return;
-            this.menu.active=true; this.show(farmAccess(s)>=UNLOCK.season && rankOf(s.pass.points)>s.pass.claimed?6:3);
+            this.menu.active=true;
+            if (typeof (this.menu as any).setScale === 'function') reveal(this.menu, .985);
+            this.show(farmAccess(s)>=UNLOCK.season && rankOf(s.pass.points)>s.pass.claimed?6:3);
         });
         const letter=art.sprite(this.daily.node,'Envelope',35);
         letter.node.setPosition(-83,0);art.show(letter,'yard/board_icon_orders');
         this.daily.label.node.setPosition(16,0);
         this.dailyBadge = uiNode('DailyBadge', this.daily.node, 22, 22);
         this.dailyBadge.setPosition(95, 20);
-        const badge = this.dailyBadge.addComponent(Graphics);
-        badge.fillColor = hexColor('#ef4444'); badge.circle(0, 0, 10); badge.fill();
-        badge.fillColor = hexColor('#fffdf5'); badge.circle(-3, 3, 2.5); badge.fill();
+        const badge = this.dailyBadge.getComponent(Graphics) || (this.dailyBadge.getComponent(Sprite) ? null : this.dailyBadge.addComponent(Graphics));
+        if (badge) {
+            badge.clear();
+            badge.fillColor = hexColor('#ef4444'); badge.circle(0, 0, 10); badge.fill();
+            badge.fillColor = hexColor('#fffdf5'); badge.circle(-3, 3, 2.5); badge.fill();
+        }
         this.belt = board(parent,art,'BattleSkills','battle_skills',-116,-307,622,98);
         this.belt.active=false;
         onReveal(this.belt,.97);
         const guide=uiButton(this.belt,'SkillGuide',108,66,'','#214a39',()=>this.openTab(0),()=>{});
         guide.node.setPosition(-234,-2);
         this.charge=label(guide.node,'',0,17,16,'#a9ffe2');
-        this.chargeBar=uiNode('BattleEnergy',guide.node).addComponent(Graphics);
+        const battleEnergyNode = uiNode('BattleEnergy', guide.node);
+        this.chargeBar = battleEnergyNode.getComponent(Graphics) || battleEnergyNode.addComponent(Graphics);
         this.beltHint=label(guide.node,'',0,-18,12,'#ffdc8c');
         SKILLS.forEach(([name],i)=>{
             const b=uiButton(this.belt,'QuickCast_'+i,86,86,'','#214a39',()=>{
@@ -170,24 +188,31 @@ export class AdventureView {
                 if (down) {g.fillColor=rgba('#fff5a9',.4);g.circle(0,10,29);g.fill();}
             });
             b.node.setPosition(-118+i*90,5);
-            const shade=uiNode('SkillShade',b.node).addComponent(Graphics);
+            const shadeNode = uiNode('SkillShade', b.node);
+            const shade = shadeNode.getComponent(Graphics) || shadeNode.addComponent(Graphics);
             shade.node.setPosition(0,10);
             const count=label(b.node,'',0,10,20,'#fff5d6');
-            const tag=uiNode('EnergyCost',b.node).addComponent(Graphics);
-            tag.fillColor=hexColor('#c89749');tag.roundRect(11,-19,29,20,9);tag.fill();
-            tag.fillColor=hexColor('#11352f');tag.roundRect(12,-18,27,18,8);tag.fill();
+            const tagNode = uiNode('EnergyCost', b.node);
+            const tag = tagNode.getComponent(Graphics) || (tagNode.getComponent(Sprite) ? null : tagNode.addComponent(Graphics));
+            if (tag) {
+                tag.clear();
+                tag.fillColor=hexColor('#c89749');tag.roundRect(11,-19,29,20,9);tag.fill();
+                tag.fillColor=hexColor('#11352f');tag.roundRect(12,-18,27,18,8);tag.fill();
+            }
             const cost=label(b.node,String(COST[i]),25,-9,13);
             this.badges.push({shade,count,cost,title:label(b.node,name,0,-30,14),state:-1});
         });
         this.combo=label(parent,'',-529,226,21,'#ffed93');
         this.entry.label.node.setPosition(0,6);
-        this.meter = uiNode('Energy',this.entry.node).addComponent(Graphics);
+        const entryMeterNode = uiNode('Energy', this.entry.node);
+        this.meter = entryMeterNode.getComponent(Graphics) || entryMeterNode.addComponent(Graphics);
         for (const air of [false,true]) {
             const node=uiNode(air?'EagleBar':'WeaselBar',parent,230,35);
-            paintSign(node.addComponent(Graphics),230,35,air?'#304364':'#6d3829',false);
+            if (!node.getComponent(Sprite)) paintSign(node.getComponent(Graphics) || node.addComponent(Graphics),230,35,air?'#304364':'#6d3829',false);
             const icon=art.sprite(node,'BossPortrait',34);icon.node.setPosition(-91,1);
             art.show(icon,air?'yard/eagle_boss':'yard/weasel_boss');
-            const hp=uiNode('BossLife',node).addComponent(Graphics);
+            const hpNode = uiNode('BossLife', node);
+            const hp = hpNode.getComponent(Graphics) || hpNode.addComponent(Graphics);
             this.bosses.push({node,hp,title:label(node,'',15,6,13),id:-1,age:0,drops:-1,receipt:0});
             node.active=false;
         }
@@ -208,12 +233,13 @@ export class AdventureView {
         art.show(this.lost,'yard/chick_common');
         this.rescue.node.active=false;
         const order=uiNode('FirstBounty',parent,360,41);order.setPosition(-112,224);
-        paintSign(order.addComponent(Graphics),360,41,'#73401f',false);
+        if (!order.getComponent(Sprite)) paintSign(order.getComponent(Graphics) || order.addComponent(Graphics),360,41,'#73401f',false);
         this.bounty=label(order,'',0,0,16,'#ffedaa');order.active=false;
         this.alarm=react.node; this.warning=react.label;
         this.banner = uiNode('RareReveal',parent,432,76); this.banner.setPosition(-100,191);
-        paintSign(this.banner.addComponent(Graphics),432,76,'#623f67',false);
-        this.crack=uiNode('HatchSpark',this.banner).addComponent(Graphics);
+        if (!this.banner.getComponent(Sprite)) paintSign(this.banner.getComponent(Graphics) || this.banner.addComponent(Graphics),432,76,'#623f67',false);
+        const crackNode = uiNode('HatchSpark', this.banner);
+        this.crack = crackNode.getComponent(Graphics) || crackNode.addComponent(Graphics);
         this.special = art.sprite(this.banner,'RareHen',74); this.special.node.setPosition(-166,0);
         this.caption = label(this.banner,'',34,0,16); this.banner.active = false;
         this.menu = mask(dialogs,'AdventureMenu');
@@ -262,23 +288,29 @@ export class AdventureView {
             });
             this.birds.push(label(this.pages[2],'',x+37,birdRow(i),15));
         }
-        for (const x of [-202,202]) {
-            const meter=uiNode('PityMeter',this.pages[2],350,13).addComponent(Graphics);
+        const pityMeters = this.pages[2].children.filter(c => c.name === 'PityMeter');
+        [-202, 202].forEach((x, idx) => {
+            const meterNode = pityMeters[idx] || uiNode('PityMeter', this.pages[2], 350, 13);
+            meterNode.getComponent(UITransform)?.setContentSize(350, 13);
+            const meter = meterNode.getComponent(Graphics) || meterNode.addComponent(Graphics);
             meter.node.setPosition(x,-122);
             this.progress.push({label:label(this.pages[2],'',x,-96,16),meter});
-        }
-        this.demo=uiNode('BirdDemo',this.pages[2]).addComponent(Graphics);
+        });
+        const demoNode = uiNode('BirdDemo', this.pages[2]);
+        this.demo = demoNode.getComponent(Graphics) || demoNode.addComponent(Graphics);
         const ordersPage=this.pages[3];
         const sheet=insert(ordersPage,art,'orders',-167,5,498,292);
         label(sheet,'今日委托',-166,119,20,'#763a1d');
         this.orderCount=label(sheet,'',126,119,15,'#755026');
+        const orderBars = sheet.children.filter(c => c.name === 'OrderProgress');
         for(let i=0;i<3;i++) {
             const y=57-i*79;
             medallion(sheet,-202,y,29,'#fad590');
             const icon=art.sprite(sheet,'OrderIcon_'+i,45);icon.node.setPosition(-202,y);
             const title=label(sheet,'',-108,y+13,17,'#59301c');
             const desc=label(sheet,'',-108,y-12,14,'#725032');
-            const bar=uiNode('OrderProgress',sheet).addComponent(Graphics);bar.node.setPosition(40,y-11);
+            const barNode = orderBars[i] || uiNode('OrderProgress', sheet);
+            const bar = barNode.getComponent(Graphics) || barNode.addComponent(Graphics);bar.node.setPosition(40,y-11);
             const reward=label(sheet,'',40,y+12,15,'#914416');
             const button=uiButton(sheet,'Claim_'+i,110,42,'','#236451',()=>{
                 if (!claim(s,i,this.displayDay)) { this.show(3);return; }
@@ -339,7 +371,8 @@ export class AdventureView {
         this.hint=label(event,'',167,-157,15,'#f3e8bb');
         this.aim = mask(dialogs,'AimCorn',.13);
         const area = uiNode('CornField',this.aim,1015,520); area.setPosition(-132.5,5);
-        this.aimRing = uiNode('CornRadius',this.aim).addComponent(Graphics);
+        const aimNode = uiNode('CornRadius', this.aim);
+        this.aimRing = aimNode.getComponent(Graphics) || aimNode.addComponent(Graphics);
         const point = (event: EventTouch) => {
             const p = event.getUILocation();
             return this.aim.getComponent(UITransform)!.convertToNodeSpaceAR(new Vec3(p.x,p.y,0));
@@ -379,6 +412,8 @@ export class AdventureView {
         this.note.string = [ '技能名旁为能量消耗 · 击败小怪 +2，首领 +16 · 共用 3 秒冷却 · 选招时暂停',
             `每 5 波双首领  ·  ${TROPHIES[0].name} ${a.fangs%3}/3 换史诗${TROPHIES[0].item.name}  ·  ${TROPHIES[1].name} ${a.quills%3}/3 换史诗${TROPHIES[1].item.name}  ·  集齐自动入袋`,
             '每次出壳都计数 · 普通变异不重置鸡王进度 · 重建保留进度 · 点鸡试演，成年生效' ][tab] || '';
+        this.note.fontSize = this.note.string.length > 58 ? 13 : 15;
+        this.note.lineHeight = this.note.fontSize + 6;
         if (tab===2) {
             this.info.string=`已发现 ${a.seen.length}/6   ·   累计出壳 ${s.farm.hatched} 只`;
             this.progress.forEach(({label,meter:g},i)=>{
@@ -460,7 +495,8 @@ export class AdventureView {
         });
         if (tab===2) this.birds.forEach((l,i)=>{
             const k=MUTATION_KEYS[i], seen=a.seen.includes(k);
-            l.string = `${MUTANTS[k][0]} · ${seen?'已发现':'未发现'}\n${MUTANTS[k][1]}\n下枚普通蛋 ${+(100*nextMutationRate(a,k)).toFixed(3)}%`;
+            const rate = openingMutationLocked(s) ? '10分钟后开放' : `下枚普通蛋 ${+(100*nextMutationRate(a,k)).toFixed(3)}%`;
+            l.string = `${MUTANTS[k][0]} · ${seen?'已发现':'未发现'}\n${MUTANTS[k][1]}\n${rate}`;
             l.color=hexColor(seen?'#ffda66':'#e0ebd9');
         });
     }
@@ -531,7 +567,7 @@ export class AdventureView {
         this.title.string=event.name;
         this.story.string=sale ? `${GRADES[sale.grade]} · ${sale.name}    ${sale.stat}\n${event.story}` : event.story;
         this.art.show(this.portrait,'yard/'+(sale?'gear_'+sale.icon:event.icon));
-        const egg=a.kingMisses===KING_LIMIT-1?'必出七彩鸡王':a.missed>=mutationLimit(a)-1?'必出变异':'20% 变异';
+        const egg=openingMutationLocked(s)?'10分钟后开放变异':a.kingMisses===KING_LIMIT-1?'必出七彩鸡王':a.missed>=mutationLimit(a)-1?'必出变异':'20% 变异';
         const art=encounterArt[a.event];
         this.portrait.node.setPosition(-202,art.y);
         this.portrait.color=hexColor(a.event===0?'#ffcf4b':'#ffffff');
@@ -601,6 +637,9 @@ export class AdventureView {
             this.combo.color=hexColor(s.combo>=10?'#ffb945':'#ffef92');
             this.combo.node.setPosition(-532,221+Math.max(0,s.comboTime-1.42)*19);
         }
+        // A stale authored root can briefly become active before its dynamic
+        // event content is filled. Never leave that blank board over the farm.
+        if (this.encounter.active && !this.title.string) this.encounter.active = false;
         if (!this.open && a.event>=0 && !this.blocked()) this.presentEvent();
         this.updateBelt(dt, placing);
         this.bosses.forEach((bar,i)=>{

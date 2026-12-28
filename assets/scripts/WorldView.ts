@@ -1,3 +1,4 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { ManorArt } from './ManorArt';
 import { FESTIVAL_DECOR } from './Manor';
 import type { Layout } from './Manor';
@@ -10,7 +11,6 @@ import { starHen } from './FarmLife';
 import { flankingStorm, rangedGuard, FRONT, hazeRange, inFront, scoutHint, STRIKE_TIME } from './FieldTactics';
 import { approach, briefing, tactic } from './Maneuvers';
 import { forecastPack, highFlight, packPlan } from './WildPacks';
-import { paintSign } from './FarmBoard';
 import { roadGap, BASE_HP, coverRange, protector, guardHP, placementGroup, RAID_RADIUS } from './Siege';
 import { drawCrystal, guardPose, moveGuard, moveIntruder } from './ActorMotion';
 import { CoopMotion } from './CoopMotion';
@@ -25,7 +25,7 @@ import { Sfx } from './Sfx';
  * 负责绘制高清手绘农场背景、鸡舍、围栏、鸡群、蛋、敌人、防御塔、子弹弹道与爆炸粒子
  */
 
-import { Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { Graphics, Label, Node, Sprite, instantiate } from 'cc';
 import { shadowPoint } from './Adventure';
 import { partners, shielded, teamFor, TEAM_LEVEL, TEAMS, WALL_WIDTH, teammate } from './Teamwork';
 import { BOND_RADIUS, bondFor, partner, ELITES } from './Seasons';
@@ -46,8 +46,6 @@ import {
     drawEagle,
     drawEgg,
     drawWeasel,
-    uiLabel,
-    uiNode,
 } from './UIKit';
 import { clamp, hexColor, rgba, roundRect, TAU } from './Utils';
 
@@ -116,74 +114,47 @@ export class WorldView {
     }
 
     // 浮动文字对象池，避免每帧 removeAllChildren / uiLabel 产生垃圾回收与瞬时重排
+    private floatTemplate: Node;
     private floatLabels: Label[] = [];
 
     constructor(parent: Node) {
-        this.root = uiNode('WorldView', parent, 1280, 720);
+        this.root = PrefabUI.mount(parent, 'World', 1280, 720);
+        this.root.name = 'WorldView';
 
-        // 分层：背景层、主体世界层、特效粒子层、文字层
-        const bgNode = uiNode('BgLayer', this.root, 1280, 720);
-        this.bgGfx = bgNode.addComponent(Graphics);
-        const weatherBack = uiNode('WeatherBack', this.root, 1280, 720);
-
-        for (const x of [-510,235]) {
-            const pic=this.art.sprite(this.root,'Scenery_'+x,174);
-            pic.node.getComponent(UITransform)!.setContentSize(174,116);
-            pic.node.setPosition(x,-178); pic.node.active=false; this.scenery.push(pic);
-        }
-        this.trailGfx=uiNode('Trails',this.root,1280,720).addComponent(Graphics);
-        this.garden=new Landscapes(this.root);
-        this.manorArt=new ManorArt(this.root);
-        this.twilight=this.art.sprite(this.root,'Moonshade',1280);
-        this.twilight.node.getComponent(UITransform)!.setContentSize(1280,720);
-        this.art.show(this.twilight,'yard/moonshade');
-        this.garden.installLights(this.root);
-        this.manorArt.installLights(this.root);
-        this.routeGfx = uiNode('Routes', this.root, 1280, 720).addComponent(Graphics);
-        this.air = new FarmAir(this.root);
-        this.depthGfx = uiNode('DepthShadows', this.root, 1280, 720).addComponent(Graphics);
-        this.houseGroup=uiNode('HousePivot',this.root,200,200);
-        this.houseGroup.setPosition(CONFIG.COOP_POS.x, CONFIG.COOP_POS.y-42);
-        this.house = this.art.sprite(this.houseGroup, 'CoopHouse', 200);
-        this.house.node.setPosition(0,60);
-        this.windows=this.art.sprite(this.houseGroup,'Windows',200);
-        this.windows.node.setPosition(0,60);
-        this.art.show(this.windows,'yard/lamplit');
-        this.eaves=uiNode('RoofSnow',this.houseGroup,200,200).addComponent(Graphics);
-        const workSite=uiNode('WorkSite',this.root,1280,720);
-        this.flockLayer = uiNode('Flock', this.root, 1280, 720);
-        this.flockGfx = uiNode('FlockInfo', this.root, 1280, 720).addComponent(Graphics);
-        this.baseGfx = uiNode('GuardBases', this.root, 1280, 720).addComponent(Graphics);
-        this.guardLayer = uiNode('Guards', this.root, 1280, 720);
-        this.intruderLayer = uiNode('Intruders', this.root, 1280, 720);
-        this.occlusionGfx = uiNode('ForegroundOcclusion', this.root, 1280, 720).addComponent(Graphics);
-        // Over actors, underneath health bars, targeting rings and boss telegraphs.
-        this.relicGfx=uiNode('RelicEffects',this.root,1280,720).addComponent(Graphics);
-        const mainNode = uiNode('MainLayer', this.root, 1280, 720);
-        this.mainGfx = mainNode.addComponent(Graphics);
-        // 近景雨雪在护卫和鸡群之前，飘字、操作面板和 HUD 之后绘制。
-        this.weatherView = new WeatherView(weatherBack, bgNode, this.root);
-
-        const fxNode = uiNode('FxLayer', this.root, 1280, 720);
-        this.fxGfx = fxNode.addComponent(Graphics);
-
-        this.textContainer = uiNode('TextLayer', this.root, 1280, 720);
-        this.building=new CoopMotion(workSite,this.textContainer);
-        this.insideLabel=uiLabel(this.root,'',13,'#fff3b9',true);
-        this.insideLabel.node.setPosition(DOOR.x,DOOR.y+31);
-        this.insideLabel.node.active=false;
-        this.ghost = this.art.sprite(this.root,'PlacementGhost',76);
-        this.suggested=uiLabel(this.root,'',15,'#fff1b6',true);
-        this.suggested.node.active=false;
-        this.previewText = uiLabel(this.root,'',14,'#fff4cf',true);
-        this.previewText.lineHeight=19;
-        this.ghost.node.active = this.previewText.node.active = false;
-        const scout=uiNode('PackReport',this.root,498,60);
-        scout.setPosition(-119,-222);
-        paintSign(scout.addComponent(Graphics),498,60,'#75422c',false);
-        this.packText=uiLabel(scout,'',15,'#fff0cb',true);
-        this.packText.lineHeight=21;
-        scout.active=false;
+        const root = this.root;
+        const graphics = (path: string) => uiPart(root, path, Graphics);
+        this.bgGfx = graphics('BgLayer');
+        this.scenery = ['Scenery_-510', 'Scenery_235'].map(name => uiPart(root, name, Sprite));
+        this.trailGfx = graphics('Trails');
+        this.garden = new Landscapes(root);
+        this.manorArt = new ManorArt(root);
+        this.twilight = uiPart(root, 'Moonshade', Sprite);
+        this.routeGfx = graphics('Routes');
+        this.air = new FarmAir(root);
+        this.depthGfx = graphics('DepthShadows');
+        this.houseGroup = uiChild(root, 'HousePivot');
+        this.house = uiPart(this.houseGroup, 'CoopHouse', Sprite);
+        this.windows = uiPart(this.houseGroup, 'Windows', Sprite);
+        this.eaves = graphics('HousePivot/RoofSnow');
+        this.flockLayer = uiChild(root, 'Flock');
+        this.flockGfx = graphics('FlockInfo');
+        this.baseGfx = graphics('GuardBases');
+        this.guardLayer = uiChild(root, 'Guards');
+        this.intruderLayer = uiChild(root, 'Intruders');
+        this.occlusionGfx = graphics('ForegroundOcclusion');
+        this.relicGfx = graphics('RelicEffects');
+        this.mainGfx = graphics('MainLayer');
+        this.weatherView = new WeatherView(uiChild(root, 'WeatherBack'), this.bgGfx.node, root);
+        this.fxGfx = graphics('FxLayer');
+        this.textContainer = uiChild(root, 'TextLayer');
+        this.floatTemplate = uiChild(this.textContainer, 'FloatText');
+        this.floatTemplate.active = false;
+        this.building = new CoopMotion(uiChild(root, 'WorkSite'), this.textContainer);
+        this.insideLabel = uiPart(root, 'Inside', Label);
+        this.ghost = uiPart(root, 'PlacementGhost', Sprite);
+        this.suggested = uiPart(root, 'Suggested', Label);
+        this.previewText = uiPart(root, 'PlacementText', Label);
+        this.packText = uiPart(root, 'PackReport/Message', Label);
     }
 
     /** Loading/error plate only. The weather and chapter illustrations supply the landscape. */
@@ -299,6 +270,70 @@ export class WorldView {
 
     private bookGrainVisible(sim: Sim): boolean {
         return sim.book.grain > 0;
+    }
+
+    /** A compact silhouette badge keeps mutations readable inside a crowded flock. */
+    private drawMutationBadge(g: Graphics, c: {id:number; mutation?:string}, x:number, y:number, size:number): void {
+        const key=c.mutation;
+        if (!key) return;
+        const colors:Record<string,string>={
+            fortune:'#ffd45a', thunder:'#9fe9ff', frost:'#b8f7ff',
+            fighter:'#ff8a62', phoenix:'#ff7848', king:'#e6a6ff',
+        };
+        const color=colors[key] || '#ffe08a';
+        const pulse=.72+.28*Math.sin(this.clock*4+c.id);
+        const scale=size/49, haloY=y+4;
+        g.strokeColor=rgba(color,.18+.12*pulse);g.lineWidth=2;
+        g.ellipse(x,haloY,19*scale,14*scale);g.stroke();
+        const bx=x, by=y+31*scale, r=5.5*scale;
+        g.strokeColor=rgba('#fff5cf',.9);g.fillColor=rgba(color,.9);g.lineWidth=1.5;
+        if (key==='fortune') {
+            g.circle(bx,by,r);g.fill();g.stroke();
+            g.moveTo(bx-r*.45,by);g.lineTo(bx+r*.45,by);g.stroke();
+            g.moveTo(bx,by-r*.45);g.lineTo(bx,by+r*.45);g.stroke();
+        } else if (key==='thunder') {
+            g.moveTo(bx-2*scale,by-r);g.lineTo(bx+2*scale,by-1*scale);
+            g.lineTo(bx-1*scale,by-1*scale);g.lineTo(bx+2*scale,by+r);g.stroke();
+        } else if (key==='frost') {
+            g.moveTo(bx,by-r);g.lineTo(bx+r,by);g.lineTo(bx,by+r);g.lineTo(bx-r,by);g.close();g.fill();g.stroke();
+        } else if (key==='fighter') {
+            g.moveTo(bx-r,by-r*.45);g.lineTo(bx,by+r*.45);g.lineTo(bx+r,by-r*.45);g.stroke();
+        } else if (key==='phoenix') {
+            g.moveTo(bx,by+r);g.lineTo(bx-r*.7,by);g.lineTo(bx-r*.1,by+r*.18);
+            g.lineTo(bx,by-r);g.lineTo(bx+r*.45,by+r*.12);g.close();g.fill();g.stroke();
+        } else {
+            g.moveTo(bx-r,by-r*.35);g.lineTo(bx-r*.45,by+r*.35);g.lineTo(bx,by-r*.05);
+            g.lineTo(bx+r*.45,by+r*.35);g.lineTo(bx+r,by-r*.35);g.lineTo(bx,by+r*.55);g.close();g.fill();g.stroke();
+        }
+    }
+
+    /** High-contrast rings keep hostile silhouettes readable over grass, roads and night tint. */
+    private drawEnemyContour(g: Graphics, e: Sim['enemies'][number], renderY: number, size: number, isBoss: boolean, night: number): void {
+        if (e.dig) return;
+        const pulse=.5+.5*Math.sin(this.clock*5+e.id*.17);
+        const color=isBoss?'#ffd15a':e.isAir?'#8de7ff':e.enraged?'#ff765d':e.affix?'#ffc86b':'#ffe0a1';
+        const cx=e.x, cy=e.isAir?renderY+size*.18:renderY+size*.34;
+        const rx=e.isAir?size*.42:size*.44, ry=e.isAir?size*.22:size*.16;
+        // A dark keyline is deliberate: it survives the light grass and pale snow palettes.
+        g.strokeColor=rgba('#211923',.82);g.lineWidth=isBoss?7:5;g.ellipse(cx,cy,rx+2,ry+2);g.stroke();
+        g.strokeColor=rgba(color,(night>.35?.98:.72)+pulse*.1);g.lineWidth=isBoss?2.8:2;g.ellipse(cx,cy,rx,ry);g.stroke();
+        if (isBoss || e.affix || e.enraged || e.assault) {
+            g.strokeColor=rgba(color,.22+.25*pulse);g.lineWidth=2;
+            g.ellipse(cx,cy,rx+7+pulse*4,ry+4+pulse*2);g.stroke();
+        }
+    }
+
+    /** Three sparse chevrons tell the eye where an area warning will land without adding text. */
+    private drawWarningChevrons(g: Graphics, x: number, y: number, r: number, color: string, phase=0): void {
+        const pulse=.5+.5*Math.sin(this.clock*6+phase);
+        for (let i=0;i<3;i++) {
+            const a=this.clock*.22+phase+i*TAU/3, px=x+Math.cos(a)*(r*.78), py=y+Math.sin(a)*(r*.78);
+            const ux=Math.cos(a), uy=Math.sin(a), vx=-uy, vy=ux, w=9+pulse*2, h=13;
+            g.strokeColor=rgba('#201822',.94);g.lineWidth=6;
+            g.moveTo(px-ux*h-vx*w,py-uy*h-vy*w);g.lineTo(px+ux*3,py+uy*3);g.lineTo(px-ux*h+vx*w,py-uy*h+vy*w);g.stroke();
+            g.strokeColor=rgba(color,.95);g.lineWidth=2.5;
+            g.moveTo(px-ux*h-vx*w,py-uy*h-vy*w);g.lineTo(px+ux*3,py+uy*3);g.lineTo(px-ux*h+vx*w,py-uy*h+vy*w);g.stroke();
+        }
     }
 
     private animal(id: number, layer: Node, frame: string, x: number, y: number, size: number, left: boolean): boolean {
@@ -530,10 +565,16 @@ export class WorldView {
         if (alerting || (hint && (field.plan==='rear' || field.plan==='cluster'))) {
             const {x,y}=front || field, r=front?FRONT[front.key].range:RAID_RADIUS;
             const tint=front?FRONT[front.key].color:'#ff4428';
+            const pulse=.5+.5*Math.sin(this.clock*6);
             g.fillColor=rgba('#b72619',.2+.06*Math.sin(this.clock*7));g.circle(x,y,r);g.fill();
-            g.strokeColor=rgba('#7f2417',.88);g.lineWidth=6;g.circle(x,y,r);g.stroke();
-            g.strokeColor=hexColor(tint);g.lineWidth=3;g.circle(x,y,r);g.stroke();
-            if (front) {g.strokeColor=hexColor('#fff2b8');g.lineWidth=4;g.arc(x,y,r-5,0,TAU*front.left/STRIKE_TIME,false);g.stroke();}
+            g.strokeColor=rgba('#211822',.96);g.lineWidth=11;g.circle(x,y,r+3);g.stroke();
+            g.strokeColor=rgba(tint,.95);g.lineWidth=4;g.circle(x,y,r);g.stroke();
+            g.strokeColor=rgba('#fff4c4',.28+.38*pulse);g.lineWidth=2;g.circle(x,y,r+8+pulse*4);g.stroke();
+            if (front) {
+                g.strokeColor=rgba('#392229',.96);g.lineWidth=8;g.arc(x,y,r-5,0,TAU*front.left/STRIKE_TIME,false);g.stroke();
+                g.strokeColor=hexColor('#fff2b8');g.lineWidth=4;g.arc(x,y,r-5,0,TAU*front.left/STRIKE_TIME,false);g.stroke();
+            }
+            this.drawWarningChevrons(g,x,y,r,tint);
         } else if (hint && (field.plan==='left' || field.plan==='right')) {
             g.strokeColor=rgba('#ea4019',.5);g.lineWidth=18;
             this.strokePaths(g,[sim.region.routes[field.plan==='left'?0:1]]);
@@ -554,7 +595,12 @@ export class WorldView {
                     const u = dx / len, v = dy / len;
                     for (let d = 23; d < len; d += 58) {
                         const x = a.x + d * u, y = a.y + d * v;
-                        g.strokeColor = rgba('#fff2ad', .86); g.lineWidth = 5;
+                        // Dark under-strokes keep the route chevrons legible on pale roads and snow.
+                        g.strokeColor = rgba('#241b22', .92); g.lineWidth = 9;
+                        g.moveTo(x - u * 6 - v * 10, y - v * 6 + u * 10);
+                        g.lineTo(x + u * 5, y + v * 5);
+                        g.lineTo(x - u * 6 + v * 10, y - v * 6 - u * 10); g.stroke();
+                        g.strokeColor = rgba('#fff2ad', .9); g.lineWidth = 4;
                         g.moveTo(x - u * 6 - v * 10, y - v * 6 + u * 10);
                         g.lineTo(x + u * 5, y + v * 5);
                         g.lineTo(x - u * 6 + v * 10, y - v * 6 - u * 10); g.stroke();
@@ -602,7 +648,8 @@ export class WorldView {
                 node = this.art.create(this.guardLayer, type, 80, level);
                 this.guardians.set(id, node);
             }
-            const sprite=node.getComponent(Sprite)!;
+            const sprite=node.getComponent(Sprite);
+            if (!sprite) throw new Error(`[WorldView] 护卫节点 ${node.name} 缺少 Sprite 组件`);
             const slotSize=this.layout.size(index);
             const size=slotSize*(selected===tower?1.1:1);
             const folded=slotSize<=72 && selected!==tower && (type==='slingshot' || type==='frost');
@@ -800,6 +847,7 @@ export class WorldView {
                 drawChickenTrait(g,x,y+(adult?6:4)+bob+hop,adult?1:.7,adult,left,c.trait ?? -1);
             }
 
+            this.drawMutationBadge(g,c,x,y+(adult?6:4)+bob+hop,adult?49:37);
             if (starHen(c)) {
                 const sy=y+34+bob+hop+Math.sin(this.clock*4)*2;
                 for(const k of [1.3,1]){
@@ -907,6 +955,8 @@ export class WorldView {
             }
             const size = isBoss ? (king?98:112)+entrance*24 : e.kind==='lion'?86 : e.kind==='tiger'?80 :
                 e.affix?76 : e.kind==='wolf'?70 : e.isAir?72:62;
+            // Draw before the sprite so the contour reads as a silhouette keyline, not a second HUD.
+            this.drawEnemyContour(base,e,renderY,size,isBoss,night);
             if (!e.isAir && !e.dig) {
                 base.fillColor=rgba('#43261e',.12);base.ellipse(e.x+4,e.y-size*.32,size*.32,size*.073);base.fill();
             }
@@ -1056,8 +1106,13 @@ export class WorldView {
                             continue;
                         }
                         const raid=e.role==='siege' || !!e.assault || e.role==='roar';
-                        g.strokeColor=rgba(raid?'#ff402b':'#ff9b53',.95);g.lineWidth=3;
-                        g.ellipse(t.x,t.y-8,31+4*Math.sin(this.clock*6),12);g.stroke();
+                        const marker=raid?'#ff402b':'#ffad55', pulse=.5+.5*Math.sin(this.clock*6+t.id);
+                        g.strokeColor=rgba('#211822',.96);g.lineWidth=8;
+                        g.ellipse(t.x,t.y-8,34+4*pulse,15+2*pulse);g.stroke();
+                        g.strokeColor=rgba(marker,.96);g.lineWidth=3;
+                        g.ellipse(t.x,t.y-8,31+4*pulse,12+2*pulse);g.stroke();
+                        g.strokeColor=rgba('#fff3bf',.35+.35*pulse);g.lineWidth=2;
+                        g.ellipse(t.x,t.y-8,37+5*pulse,17+3*pulse);g.stroke();
                         const height=this.layout.size(sim.towers.indexOf(t))*(this.selectedTowerId===t.id ? 1.1 : 1);
                         const tip=t.y+height*.86+9+3*Math.sin(this.clock*7);
                         g.fillColor=hexColor(raid?'#ff402b':'#ffad55');
@@ -1327,7 +1382,9 @@ export class WorldView {
     private renderFloatTexts(sim: Sim): void {
         const texts = sim.floatingTexts.slice(-16);
         while (this.floatLabels.length < texts.length) {
-            const lbl = uiLabel(this.textContainer, '', 16, '#ffffff', true);
+            const copy = instantiate(this.floatTemplate);
+            this.textContainer.addChild(copy);
+            const lbl = uiPart(copy, '', Label);
             lbl.enableOutline=true;
             lbl.outlineColor=hexColor('#412329');
             lbl.outlineWidth=2;

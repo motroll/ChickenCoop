@@ -46,6 +46,11 @@ func (p Progress) valid() bool {
 			return false
 		}
 	}
+	// These counters are monotonic, but they also have basic causal bounds. Rejecting
+	// impossible snapshots keeps a forged preview from becoming public progress.
+	if p.Bosses > p.BestWave {
+		return false
+	}
 	seen := map[string]bool{}
 	for _, breed := range p.Discovered {
 		switch breed {

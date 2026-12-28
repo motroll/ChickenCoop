@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/audit-ui-layout.cjs'); s=p.read_text(encoding='utf-8'); needle="expect(fs.readFileSync('assets/scripts/UIKit.ts', 'utf8'), /PrefabUI\\.mount\\(parent, 'Node'/, 'UIKit 基础节点使用 Node.prefab');"; repl=needle+"\nexpect(fs.readFileSync('assets/scripts/FarmBoard.ts', 'utf8'), /PrefabUI\\.mount\\(n, 'Board'/, 'FarmBoard 面板基座使用 Board.prefab');"; s=s.replace(needle,repl); p.write_text(s,encoding='utf-8')

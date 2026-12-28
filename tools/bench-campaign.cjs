@@ -36,7 +36,8 @@ function prepare(s,mode,ledger){
         // Same opening pair for all runs. The specialist buys only rabbits from wave 3.
         const plan=slots.slice(0,Math.min(slots.length,wave<3?wave:wave+1));
         for(const [x,y,base] of plan){
-            const type=mode==='laser' && x!==157 && x!==-185?'laser':base;
+            // Laser doctrine: laser supplies the ground-breaking core, while the fixed slingshot/tesla slots keep the air-cover decision explicit.
+            const type=mode==='laser' && !['slingshot','tesla'].includes(base) && x!==157?'laser':base;
             if(s.farm.level<(CONFIG.TOWERS[type].unlock||1) || s.placementError(x,y))continue;
             if(!s.placeTower(x,y,type))break;
         }
@@ -49,7 +50,7 @@ function prepare(s,mode,ledger){
     assert.ok(s.gold>=0);s.startNextWave();
 }
 function play(s,mode,seed,lamp=false){
-    const ledger={guards:0,farm:0,repairs:0,eggs:0,fed:0};
+    const ledger={guards:0,farm:0,repairs:0,eggs:0,fed:0,upkeep:0};
     const initial=s.farm.level,hatched=s.farm.hatched,checkpoints=[],loss=[];let prepared=0,damage=0;
     for(let tick=0;tick<45000 && s.wave<=30 && s.coopHp>0;tick++){
         if(s.chestReady)assert.ok(s.openChests());
@@ -65,7 +66,9 @@ function play(s,mode,seed,lamp=false){
         if(lamp && s.field.front && s.field.front.left<=1 && s.book.lamp<0)assert.ok(lightLamp(s));
         if(s.wave>=4 && s.enemies.some(e=>e.windup))cast(s,0);
         if(s.threatened || s.enemies.some(e=>e.prepared && e.kind.endsWith('_boss')))s.rally();
-        const hp=s.coopHp;s.update(.1);const change=Math.max(0,hp-s.coopHp);damage+=change;
+        const hp=s.coopHp, waveBefore=s.wave, upkeep=s.flockUpkeep; s.update(.1);
+        if(s.wave!==waveBefore) ledger.upkeep+=upkeep;
+        const change=Math.max(0,hp-s.coopHp);damage+=change;
         if(change)loss[prepared]=(loss[prepared]||0)+change;
     }
     assert.ok(s.coopHp<=0 || (s.wave===31 && s.journey.settlement),`stalled ${mode} seed ${seed} wave ${s.wave}`);
@@ -93,7 +96,7 @@ if (require.main===module) {
             rows.forEach((row,i)=>{
                 const avg=k=>Math.round(row.reduce((n,r)=>n+r[k],0)/samples*10)/10;
                 console.log(JSON.stringify({strategy,lamp,run:i+1,samples,perfect:row.filter(r=>r.held===30 && !r.damage).length,cleared:row.filter(r=>r.held===30).length,
-                    held:row.map(r=>r.held),means:Object.fromEntries(['initial','held','hp','damage','level','towers','gold','guards','farm','repairs','eggs','fed','hatches'].map(k=>[k,avg(k)])),towerLevels:row.map(r=>r.towerLevels),maxTowerLevel:row.map(r=>r.maxTowerLevel),damagingWaves:Array.from({length:30},(_,j)=>[j+1,row.filter(r=>r.loss[j+1]).length]).filter(v=>v[1]),firstCheckpoints:row[0].checkpoints}));
+                    held:row.map(r=>r.held),means:Object.fromEntries(['initial','held','hp','damage','level','towers','gold','guards','farm','repairs','eggs','fed','upkeep','hatches'].map(k=>[k,avg(k)])),towerLevels:row.map(r=>r.towerLevels),maxTowerLevel:row.map(r=>r.maxTowerLevel),damagingWaves:Array.from({length:30},(_,j)=>[j+1,row.filter(r=>r.loss[j+1]).length]).filter(v=>v[1]),firstCheckpoints:row[0].checkpoints}));
             });
         }
     } finally {Math.random=random;}

@@ -33,7 +33,8 @@ $gameJsPath = Join-Path $outputPath "game.js"
 $gameJs = Get-Content -LiteralPath $gameJsPath -Raw
 $loader = @"
 function __loadReleaseSubpackages(done) {
-    var names = ['src', 'assets/main', 'assets/internal', 'assets/resources'];
+    // wx.loadSubpackage() expects the manifest `name`, not the directory `root`.
+    var names = ['runtime', 'main-assets', 'internal-assets', 'game-assets'];
     var index = 0;
     function next() {
         if (index >= names.length) { done(); return; }

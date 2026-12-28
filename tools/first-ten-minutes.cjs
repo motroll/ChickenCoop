@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { Sim, FarmSave, load, assert } = require('./test-workshop.cjs');
 const { prepare } = require('./bench-campaign.cjs');
 const { VillageClient } = load('./VillageClient');
-const { FIRST_SOCIAL_WAVE, firstRun } = load('./Rookie');
+const { FIRST_SOCIAL_WAVE, FIRST_MUTATION_SECONDS, FIRST_SOCIAL_SECONDS, firstRun } = load('./Rookie');
 const { drawerEntriesFor } = load('./Nav');
 const { tickAlbum } = load('./Album');
 const { OPEN_DAY } = load('./HarvestPass');
@@ -78,7 +78,7 @@ async function run() {
             prepared = s.wave;
             prepare(s, 'mixed', ledger);
         }
-        if (!socialDone && elapsed >= 270 && s.wave >= FIRST_SOCIAL_WAVE) {
+        if (!socialDone && elapsed >= FIRST_SOCIAL_SECONDS && s.wave >= FIRST_SOCIAL_WAVE) {
             socialDone = true;
             const old = Math.random;
             Math.random = () => 0;
@@ -122,7 +122,11 @@ async function run() {
     }
     assert.ok([...perMinute.values()].every(n=>n<=1),'同一分钟不得出现两个新系统');
     const dailySystem=systems.get('签到');
-    assert.ok(!dailySystem || s.farm.bestWave>=5,'签到首次出现必须在第5波或之后');
+    assert.ok(!dailySystem || (s.farm.bestWave>=5 && dailySystem.seconds>=144),'签到首次出现必须在第5波且2.4分钟之后');
+    const firstSteal=timeline.get('第一次偷鸡成功');
+    const firstMutation=timeline.get('第一次出现变异鸡');
+    assert.ok(firstSteal && firstSteal.seconds>=FIRST_SOCIAL_SECONDS,'首次偷鸡必须在10分钟后且30波内发生');
+    assert.ok(firstMutation && firstMutation.seconds>=FIRST_MUTATION_SECONDS,'首次变异必须在10分钟后且30波内发生');
     console.log(`新系统数量：${systems.size} · 0–2分钟：${early.length} · 每分钟上限：${Math.max(...perMinute.values())}`);
     console.log(`\n30 波运行结果：${s.wave > 30 || s.journey.settlement ? '完成' : `停在第 ${s.wave} 波`}`);
     for (const name of timeline.keys()) resultLine(name, timeline.get(name));

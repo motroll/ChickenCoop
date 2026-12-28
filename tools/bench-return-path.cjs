@@ -38,7 +38,10 @@ async function run() {
             assert.match(login, /已放入卡册|已经领过/);
             const festivalSurface = village.festivalProgress();
             const focus = D.focusTask(s.daily, day + 1, festivalSurface);
-            if (day === 1) assert.match(focus, /守住 5 波/);
+            if (day === 1) {
+                const contract = D.dailyContracts(s.daily)[s.daily.got];
+                assert.ok(contract && focus.includes(contract.name), '次日引导必须与实际契约顺序一致');
+            }
             if (day <= 1 || day === 4) {
                 for (let i = 0; i < 5; i++) D.noteWave(s);
                 if (s.daily.waves >= 5) D.claimDaily(s, s.daily.day, 0, () => save.flush());

@@ -1,11 +1,11 @@
-import { farmIcon } from './FarmIcons';
+import { PrefabUI, uiChild, uiClick, uiPart } from './PrefabUI';
 import { CoinView } from './CoinView';
 import { captain, ORDERS } from './FarmLife';
 /**
  * 鸡舍塔防游戏 - 顶部 HUD 状态栏
  */
 
-import { Graphics, Label, Node, Sprite, UITransform, UIOpacity } from 'cc';
+import { Label, Node, Sprite, UIOpacity, Vec3 } from 'cc';
 import { EVOLUTIONS, laneName } from './WildPacks';
 import { waitingForFirstMove } from './Rookie';
 import { doubleRaid, hasRaid, raidDamage } from './Siege';
@@ -13,21 +13,22 @@ import { TRIALS, TACTICS, canChoose, huntStatus, flagStrength, flagUp, hasVeil, 
 import { ELITES, SEASONS } from './Seasons';
 import { Sfx } from './Sfx';
 import { Sim } from './Sim';
-import { UIButton, gameButton, gameLabel, uiNode, UI, ACTION, shortText } from './UIKit';
+import { UI, shortText } from './UIKit';
 import { hexColor } from './Utils';
-import { board, paintSign } from './FarmBoard';
 import { skinKey } from './HarvestPass';
 import { GuardArt } from './GuardArt';
 
-const {font:F,color:C}=UI;
+const {color:C}=UI;
 export class Hud {
     /** 全屏面板（工坊/图鉴/冒险）盖上来时压暗顶栏：数字还看得见，但不再跟面板抢注意力。 */
     public dim(on: boolean) {
-        const op = this.root.getComponent(UIOpacity) || this.root.addComponent(UIOpacity);
-        op.opacity = on ? 70 : 255;
+        this.opacity.opacity = on ? 70 : 255;
     }
     public root: Node;
-    private hpBar: Graphics;
+    private opacity: UIOpacity;
+    private hpBar: Sprite;
+    private hpScale: Vec3;
+    private goldScale: Vec3;
     private hpMax = -1;
 
     private goldLabel: Label;
@@ -41,16 +42,14 @@ export class Hud {
     private weatherLabel: Label;
     private nextWaveBtnNode: Node;
     private restartBtnNode: Node;
-    private rallyBtn: UIButton;
-    private rallyColor = '';
+    private rallyBtn: Node;
+    private rallyTitle: Label;
+    private rallyActive: Node;
+    private rallySpent: Node;
     private rallyHint: Label;
     private speedBtnLabel: Label;
     private house: Sprite;
     private resumeBtn: Node;
-
-    private onNextWaveClick?: () => void;
-    private onRestartClick?: () => void;
-    private onSpeedClick?: () => void;
 
     constructor(
         parent: Node,
@@ -63,72 +62,42 @@ export class Hud {
             onSpeed?: () => void;
         }
     ) {
-        this.root = uiNode('Hud', parent, 1280, 80);
-        this.root.setPosition(0, 312);
-        board(this.root, art, 'HudBg', 'battle_stores', -436, 0, 398, 80);
-        board(this.root, art, 'WaveSign', 'battle_wave', -106, 3, 256, 90);
-        this.house = art.sprite(this.root, 'CoopPortrait', 60);
-        this.house.node.setPosition(-437, 1);
-        this.onNextWaveClick = callbacks?.onNextWave;
-        this.onRestartClick = callbacks?.onRestart;
-        this.onSpeedClick = callbacks?.onSpeed;
+        this.root = PrefabUI.mount(parent, 'Hud');
+        this.opacity = uiPart(this.root, '', UIOpacity);
+        const top = uiChild(this.root, 'TopBar');
+        const bg = uiChild(top, 'HudBg');
+        this.house = uiPart(bg, 'CoopPortrait', Sprite);
+        this.goldContainerNode = uiChild(bg, 'GoldBox');
+        this.goldScale = this.goldContainerNode.scale.clone();
+        this.goldLabel = uiPart(this.goldContainerNode, 'Value', Label);
+        this.hpContainerNode = uiChild(bg, 'HpBox');
+        this.hpScale = this.hpContainerNode.scale.clone();
+        this.hpLabel = uiPart(this.hpContainerNode, 'Value', Label);
+        this.hpBar = uiPart(this.hpContainerNode, 'Durability/Track/Fill', Sprite);
+        this.waveLabel = uiPart(top, 'WaveSign/Wave', Label);
+        this.weatherLabel = uiPart(top, 'WaveSign/Weather', Label);
 
-        this.goldContainerNode = uiNode('GoldBox', this.root, 80, 48);
-        this.goldContainerNode.setPosition(-527, 0);
-        farmIcon(this.goldContainerNode, 'coin', -28, 0);
-        this.goldLabel = gameLabel(this.goldContainerNode, '', F.section, C.gold);
-        this.goldLabel.node.setPosition(18, 0);
-        this.hpContainerNode = uiNode('HpBox', this.root, 144, 48);
-        this.hpContainerNode.setPosition(-328, 8);
-        farmIcon(this.hpContainerNode, 'coop', -52, 0);
-        this.hpLabel = gameLabel(this.hpContainerNode, '', F.body);
-        this.hpLabel.node.setPosition(18, 0);
-        this.hpBar = uiNode('Durability', this.root, 144, 15).addComponent(Graphics);
-        this.hpBar.node.setPosition(-328, -16);
-
-        const wave = uiNode('WaveBox', this.root, 224, 56);
-        wave.setPosition(-104, 0);
-        this.waveLabel = gameLabel(wave, '', F.body, C.gold);
-        this.waveLabel.node.setPosition(0, 12);
-        this.waveLabel.overflow = Label.Overflow.SHRINK;
-        this.waveLabel.node.getComponent(UITransform)!.setContentSize(220, F.body * 1.4);
-        this.weatherLabel = gameLabel(wave, '', F.note, C.sub, false);
-        this.weatherLabel.node.setPosition(0, -16);
-        this.weatherLabel.overflow = Label.Overflow.SHRINK;
-        this.weatherLabel.node.getComponent(UITransform)!.setContentSize(236, F.note * 1.4);
-        const advance = gameButton(this.root, 'NextWaveBtn', 152, '迎敌', 'primary',
-            () => this.onNextWaveClick?.(), paintSign, true);
-        this.nextWaveBtnNode = advance.node;
-        advance.label.node.setPosition(0, 12);
-        gameLabel(advance.node, '提前 +10G', F.note, C.sub).node.setPosition(0, -12);
-        this.rallyBtn = gameButton(this.root, 'RallyBtn', 152, '鼓舞', 'primary', callbacks?.onRally, paintSign, true);
-        this.rallyBtn.label.node.setPosition(16, 12);
-        farmIcon(this.rallyBtn.node,'rally',-48,12);
-        this.rallyHint = gameLabel(this.rallyBtn.node, '', F.note, C.sub);
-        this.rallyHint.node.setPosition(0, -12);
-        this.rallyHint.overflow = Label.Overflow.SHRINK;
-        this.rallyHint.node.getComponent(UITransform)!.setContentSize(140, F.note * 1.4);
-        this.restartBtnNode = gameButton(this.root, 'RestartBtn', 152, '重建鸡舍', 'primary',
-            () => this.onRestartClick?.(), paintSign, true).node;
-        this.resumeBtn = gameButton(this.root, 'ResumeGuard', 152, '继续守卫', 'secondary', callbacks?.onResume, paintSign, true).node;
-        for (const node of [this.nextWaveBtnNode, this.rallyBtn.node, this.restartBtnNode, this.resumeBtn]) node.setPosition(104, 0);
-        this.resumeBtn.active = this.rallyBtn.node.active = this.restartBtnNode.active = this.nextWaveBtnNode.active = false;
-
-        const speed = gameButton(this.root, 'SpeedBtn', 112, '1×', 'info', () => this.onSpeedClick?.(), paintSign, true);
-        speed.node.setPosition(248, 0);
-        this.speedBtnLabel = speed.label;
-        speed.label.node.setPosition(12, 0);
-        const arrow = art.sprite(speed.node, 'Fast', 24);
-        arrow.node.setPosition(-34, 0); art.show(arrow, 'yard/board_icon_speed');
-        const sound = gameButton(this.root, 'SfxBtn', 64, '', 'secondary', () => showSound(Sfx.toggleMute()), paintSign, true);
-        sound.node.setPosition(344, 0);
-        const icon = art.sprite(sound.node, 'Speaker', 34);
+        const actions = uiChild(top, 'BattleAction');
+        this.nextWaveBtnNode = uiClick(actions, 'NextWaveBtn', () => callbacks?.onNextWave?.());
+        this.rallyBtn = uiClick(actions, 'RallyBtn', () => callbacks?.onRally?.());
+        this.rallyTitle = uiPart(this.rallyBtn, 'Label', Label);
+        this.rallyHint = uiPart(this.rallyBtn, 'Hint', Label);
+        this.rallyActive = uiChild(this.rallyBtn, 'Active');
+        this.rallySpent = uiChild(this.rallyBtn, 'Spent');
+        this.restartBtnNode = uiClick(actions, 'RestartBtn', () => callbacks?.onRestart?.());
+        this.resumeBtn = uiClick(actions, 'ResumeGuard', () => callbacks?.onResume?.());
+        this.resumeBtn.active = this.rallyBtn.active = this.restartBtnNode.active = this.nextWaveBtnNode.active = false;
+        uiClick(top, 'SpeedBtn', () => callbacks?.onSpeed?.());
+        this.speedBtnLabel = uiPart(top, 'SpeedBtn/Label', Label);
+        const speaker = uiChild(top, 'SfxBtn/Speaker');
+        const muted = uiChild(top, 'SfxBtn/Muted');
         const showSound = (enabled: boolean) => {
-            sound.updateBg(enabled ? ACTION.secondary : ACTION.info);
-            art.show(icon, enabled ? 'yard/board_icon_sound' : 'yard/board_icon_mute');
+            speaker.active = enabled;
+            muted.active = !enabled;
         };
+        uiClick(top, 'SfxBtn', () => showSound(Sfx.toggleMute()));
         showSound(Sfx.enabled);
-        this.coins=new CoinView(this.root,art);
+        this.coins = new CoinView(this.root);
     }
 
     public update(sim: Sim, placing = false, dt=1/60): void {
@@ -140,24 +109,14 @@ export class Hud {
         if (farmBuild && sim.waveState === 'prepare') this.weatherLabel.string = farmBuild+' · '+weather;
         if (sim.waveState==='prepare' && sim.sunrise.life>0) this.weatherLabel.string=sim.sunrise.text;
         const combat = sim.waveState === 'spawning' || sim.waveState === 'fighting';
-        this.rallyBtn.node.active = combat && sim.wave >= 3;
+        this.rallyBtn.active = combat && sim.wave >= 3;
         const danger = combat && sim.threatened;
         const low = sim.coopHp <= sim.coopMaxHp * .3;
         this.hpLabel.color = hexColor(danger || low ? C.danger : C.text);
         if (this.lastHp !== Math.round(sim.coopHp) || this.hpMax !== sim.coopMaxHp) {
             this.hpMax = sim.coopMaxHp;
-            const bar = this.hpBar;
-            const amount = Math.max(0, Math.min(140, Math.round(140 * sim.coopHp / this.hpMax)));
-            bar.clear(); bar.fillColor = hexColor(C.rim); bar.roundRect(-72, -7, 144, 14, 6); bar.fill();
-            bar.fillColor = hexColor(C.ink); bar.roundRect(-71, -6, 142, 12, 5); bar.fill();
-            if (amount) {
-                bar.fillColor = hexColor(low ? C.danger : C.success);
-                bar.roundRect(-70, -5, amount, 10, Math.min(4, amount/2)); bar.fill();
-                bar.fillColor = hexColor(low ? '#ffad69' : '#c9f77a');
-                bar.roundRect(-70, 1, amount, 3, Math.min(1, amount/2)); bar.fill();
-            }
-            bar.fillColor = hexColor('#343321');
-            for (let i = -42; i <= 42; i += 28) { bar.rect(i, -5, 1, 10); bar.fill(); }
+            this.hpBar.fillRange = Math.min(1, Math.max(0, sim.coopHp / Math.max(1, this.hpMax)));
+            this.hpBar.color = hexColor(low ? C.danger : C.success);
         }
         const now = Date.now();
         this.coins.update(sim.coins,sim.gold,dt);
@@ -168,8 +127,8 @@ export class Hud {
         const hpPulse = Math.max(0, (this.hpPulseUntil - now) / 220);
         const goldScale = 1 + Math.sin(goldPulse * Math.PI) * 0.12;
         const hpScale = 1 + Math.sin(hpPulse * Math.PI) * 0.04;
-        this.goldContainerNode.setScale(goldScale, goldScale, 1);
-        this.hpContainerNode.setScale(hpScale, hpScale, 1);
+        this.goldContainerNode.setScale(this.goldScale.x * goldScale, this.goldScale.y * goldScale, this.goldScale.z);
+        this.hpContainerNode.setScale(this.hpScale.x * hpScale, this.hpScale.y * hpScale, this.hpScale.z);
 
         const shown=sim.coins.shown;
         this.goldLabel.string = shown>=100000 ? Math.floor(shown/10000)+'万' : String(shown);
@@ -179,7 +138,7 @@ export class Hud {
             this.waveLabel.string = `第 ${sim.wave} 波 · 整备中`;
             this.waveLabel.color = hexColor(C.gold);
             this.weatherLabel.string = '补好防线后点「继续守卫」';
-            this.rallyBtn.node.active = this.restartBtnNode.active = this.nextWaveBtnNode.active = false;
+            this.rallyBtn.active = this.restartBtnNode.active = this.nextWaveBtnNode.active = false;
         } else if (sim.waveState === 'prepare') {
             const left = Math.max(0, Math.ceil(sim.waveTimer));
             const theme=sim.watch.evolution?EVOLUTIONS[sim.watch.evolution].name:sim.journey.scout?ELITES[sim.journey.scout].name+'精英':sim.waveTheme;
@@ -214,12 +173,9 @@ export class Hud {
                 this.weatherLabel.string=farmBuild+' · '+weather;
             }
             const buff = sim.rallySeconds;
-            const color = buff > 0 ? ACTION.secondary : !sim.canRally ? ACTION.info : ACTION.primary;
-            if (color !== this.rallyColor) {
-                this.rallyBtn.updateBg(color);
-                this.rallyColor = color;
-            }
-            this.rallyBtn.updateText(buff > 0 ? '鼓舞 ' + Math.ceil(buff) + 's' : buff === 0 ? '鼓舞已用' : '鼓舞');
+            this.rallyActive.active = buff > 0;
+            this.rallySpent.active = buff <= 0 && !sim.canRally;
+            this.rallyTitle.string = buff > 0 ? '鼓舞 ' + Math.ceil(buff) + 's' : buff === 0 ? '鼓舞已用' : '鼓舞';
             const leader=captain(sim);
             this.rallyHint.string = buff > 0 ? '全员伤害 +50%' : buff === 0 ? '下波恢复'
                 : leader && !sim.book.ordered ? leader.dazed ? '队长眩晕中' : '+50% · '+ORDERS[leader.type][1] : '伤害 +50% · 5秒';

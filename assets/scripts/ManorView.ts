@@ -1,3 +1,4 @@
+import { PrefabUI, uiChild, uiPart } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, UITransform, Vec3 } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import type { FarmSave } from './FarmSave';
@@ -43,9 +44,10 @@ export class ManorView {
     private samples:{g:Graphics;name:Label;price:Label}[]=[];
     get open() {return this.root.active;}
     constructor(parent:Node,private s:Sim,private world:WorldView,private save:FarmSave) {
-        const root=this.root=uiNode('ManorEditor',parent,1280,720);root.active=false;
+        const root=this.root=PrefabUI.mount(parent,'Estate',1280,720); root.name='ManorEditor';root.active=false;
         root.addComponent(BlockInputEvents);
-        const frame=root.addComponent(Graphics);
+        const frame=uiPart(root, '', Graphics);
+        frame.clear();
         for(const [x,y,w,h] of [[-640,266,1280,94],[-640,-360,1280,166],[380,-194,260,460]]) {
             frame.fillColor=hexColor('#173e36');frame.rect(x,y,w,h);frame.fill();
         }
@@ -69,7 +71,7 @@ export class ManorView {
             b.node.setPosition(x,y);b.label.fontSize=16;b.label.lineHeight=21;return b;
         };
         board(root,world.art,'ManorShop','stall',510,-42,252,612);
-        this.marks=uiNode('PlotRings',root).addComponent(Graphics);
+        this.marks=uiPart(uiChild(root, 'PlotRings'), '', Graphics);
         // One hit surface includes the shelf and the whole yard: a drag can cross their boundary.
         const field=uiNode('ManorField',root,1280,720);
         field.on(Node.EventType.TOUCH_START,(e:EventTouch)=>this.begin(e));
@@ -95,7 +97,7 @@ export class ManorView {
             tab.node.setPosition(438+i*72,151);tab.label.fontSize=16;this.tabs.push(tab);
         });
         cards.forEach(([x,y],i)=>{
-            const g=uiNode('Sample'+i,root).addComponent(Graphics);
+            const g=uiPart(uiChild(root, 'Sample'+i), '', Graphics);
             this.samples.push({g,name:label('',x,y-27,15),price:label('',x,y-48,13,'#ffe487')});
         });
         this.bill=label('',510,-233,15,brown);this.bill.lineHeight=21;
@@ -117,7 +119,7 @@ export class ManorView {
             this.push();this.draft.decor.fill(0);this.brush=0;this.refresh('已清空试摆，解锁的部件会保留');
         },brown);
         btn('Cancel','取消并返回',236,-291,176,()=>this.close(),'#803d2b');
-        this.ghost=uiNode('DragSample',root).addComponent(Graphics);
+        this.ghost=uiPart(uiChild(root, 'DragSample'), '', Graphics);
     }
     update(){if(this.drill?.open)this.drill.update();}
     private tryLayout(){

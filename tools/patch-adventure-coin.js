@@ -1,0 +1,3 @@
+const fs=require('fs');
+let p='assets/scripts/AdventureView.ts'; let s=fs.readFileSync(p,'utf8'); if(!s.includes("import { PrefabUI }")) s="import { PrefabUI } from './PrefabUI';\n"+s; s=s.replace("const n = uiNode(id,parent,1280,720); n.addComponent(BlockInputEvents);", "const n = PrefabUI.mount(parent, id === 'AdventureMenu' ? 'Adventure' : 'Panels', 1280, 720); n.name = id; n.addComponent(BlockInputEvents);"); fs.writeFileSync(p,s);
+p='assets/scripts/CoinView.ts'; s=fs.readFileSync(p,'utf8'); if(!s.includes("import { PrefabUI }")) s="import { PrefabUI } from './PrefabUI';\n"+s; s=s.replace("this.layer=uiNode('CoinFlight',parent);", "this.layer=PrefabUI.mount(parent,'Coin',1280,80); this.layer.name='CoinFlight';"); fs.writeFileSync(p,s);
