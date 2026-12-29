@@ -44,7 +44,7 @@ export class LifeView {
     private ids=[0,0,0];
     private exit:()=>void;
     constructor(parent:Node,private s:Sim,private save:FarmSave,private art:GuardArt) {
-        const root=PrefabUI.mount(parent,'Life',1280,720);root.active=false;const n=this.node=root;board(root,art,'LifeBook','oak',0,0,936,640);
+        const root=PrefabUI.mount(parent,'Life',1280,720);root.active=false;const n=this.node=root;const book=board(root,art,'LifeBook','oak',0,0,936,640);
         const text=(p:Node,x:number,y:number,v:string,size=16,color='#ffedc6')=>{
             const l=uiLabel(p,v,size,color,true);l.node.setPosition(x,y);l.lineHeight=size+9;return l;
         };
@@ -52,8 +52,8 @@ export class LifeView {
             const b=uiButton(p,k,w,h,v,color,go,paintSign);b.node.setPosition(x,y);b.label.fontSize=16;return b;
         };
         for (const [i,title] of ['鸡群伙伴','农场繁荣','护卫队长'].entries()) {
-            this.tabs.push(button(n,'LifeTab_'+i,-318+i*161,253,152,title,()=>this.show(i)));
-            const p=uiNode('LifePage_'+i,n);this.pages.push(p);
+            this.tabs.push(button(book,'LifeTab_'+i,-318+i*161,253,152,title,()=>this.show(i)));
+            const p=uiNode('LifePage_'+i,book);this.pages.push(p);
             if (i!==1) {
                 const sprite=art.sprite(p,'LifePortrait_'+i,135);sprite.node.setPosition(-248,99);this.portraits[i]=sprite;
                 for(const d of [-1,1])this.steps[i].push(button(p,`LifeStep_${i}_${d}`,-248+d*109,99,51,d<0?'‹':'›',()=>this.step(d),blue,55));

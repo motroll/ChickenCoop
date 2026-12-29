@@ -18,7 +18,7 @@ import { board, paintSign } from './FarmBoard';
 import { GuardArt } from './GuardArt';
 import { CHEST_GOLD, CHEST_XP, Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { onReveal, UIButton } from './UIKit';
+import { markRing, onReveal, UIButton } from './UIKit';
 import { meter } from './MarketArt';
 import { hexColor, rgba, roundRect } from './Utils';
 
@@ -65,6 +65,7 @@ function fixedButton(root: Node, path: string, onClick: () => void): UIButton {
         updateText: (text: string) => { label.string = text; },
         // Sprite 按钮的颜色由 prefab 决定，避免运行时把编辑器里的皮肤染成另一套颜色。
         updateBg: (_color: string) => { if (skin && authoredColor) skin.color = authoredColor; },
+        mark: markRing(node),
     };
 }
 function paintSeal(parent: Node, x: number, y: number, r: number, color: string): Graphics {

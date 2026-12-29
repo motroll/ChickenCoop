@@ -145,6 +145,11 @@ export interface UIButton {
     bg: Graphics | null;
     updateText: (text: string) => void;
     updateBg: (color: string) => void;
+    /**
+     * 选中 / 悬停状态。预制体按钮的底色由编辑器里的 Sprite 决定，运行时不能改它的
+     * 颜色，所以状态用一圈描边加淡金色底衬画出来，任何贴图都能叠加。
+     */
+    mark: (on: boolean) => void;
 }
 
 /** 彻底安全销毁节点及其子节点，注销所有事件监听，防止 PointerEventDispatcher 出现 cameraPriority of null 异常 */
@@ -229,6 +234,36 @@ export function buttonTone(color: string): string {
     return '#526466';
 }
 
+/**
+ * 选中 / 悬停状态。视觉全部放在 ButtonState.prefab 里（金色底板，颜色、圆角、透明度
+ * 都在编辑器里调），代码只负责挂上去和开关 active，不画任何东西。
+ * 状态层插在子节点最下面：贴着按钮皮肤，图标、价签和文字仍然在它上面。
+ */
+export function markRing(n: Node): (on: boolean) => void {
+    let state: Node | null = null;
+    let marked = false;
+    return (on: boolean) => {
+        if (marked === on) return;
+        if (!n.isValid) return;
+        if (on) {
+            if (!state || !state.isValid) state = n.getChildByName('ButtonState');
+            if (!state || !state.isValid) {
+                // 资源还没导入完时先不置位，等下一次刷新重试，避免留下一个看不见的空节点。
+                if (!PrefabUI.isReady()) return;
+                const size = n.getComponent(UITransform)?.contentSize;
+                const made = PrefabUI.mount(n, 'ButtonState', size?.width ?? 100, size?.height ?? 100);
+                if (!made.getComponent(Sprite)) { made.destroy(); return; }
+                made.setSiblingIndex(0);
+                state = made;
+            }
+            state.active = true;
+        } else if (state?.isValid) {
+            state.active = false;
+        }
+        marked = on;
+    };
+}
+
 export function uiButton(
     parent: Node,
     name: string,
@@ -253,6 +288,7 @@ export function uiButton(
         : null;
     const bg = n.getComponent(Graphics) || (authoredSkin ? null : n.addComponent(Graphics));
     let currentColor = buttonTone(bgColor), pressed=false;
+    let wantColor = bgColor;
 
     const drawBtn = (isPressed = false) => {
         // Prefab-backed buttons keep their editable Sprite skin. Graphics is only
@@ -319,10 +355,12 @@ export function uiButton(
             lbl.string = t;
         },
         updateBg: (c: string) => {
-            if (currentColor===c) return;
+            if (wantColor===c) return;
+            wantColor = c;
             currentColor = buttonTone(c);
             drawBtn(pressed);
         },
+        mark: markRing(n),
     };
 }
 /* ========================================================================= */

@@ -295,7 +295,10 @@ export class VillageMap {
         else this.marker.string=mode==='friend'?'暂无好友':mode==='track'?'暂无脚印':mode==='steal'?'暂无合适目标':'暂无其他庄园';
     }
     private newPin():Pin {
-        const root=uiNode('VillagePlot',this.terrain,216,202);
+        // 每个庄园标记必须有独立的根节点。uiNode 会复用同名的编辑器节点，
+        // 如果这里一直叫 VillagePlot，第二个标记会拿到第一个标记的根，
+        // 然后把名称/状态 Label 继续叠加到同一位置，表现为庄园名字重影。
+        const root=uiNode(`VillagePlot_${this.pins.length}`,this.terrain,216,202);
         const house=this.art.sprite(root,'MapCoop',139);house.node.setPosition(0,22);
         const hen=this.art.sprite(root,'MapHen',38);hen.node.setPosition(-65,-8);this.art.show(hen,'yard/hen_common');
         const signNode=uiNode('Address',root);

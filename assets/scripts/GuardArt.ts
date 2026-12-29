@@ -1,10 +1,21 @@
-import { Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D } from 'cc';
+import { Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D, UITransform } from 'cc';
 import { CONFIG } from './Config';
 import { TowerType } from './Types';
-import { uiLabel, uiNode } from './UIKit';
+import { uiLabel } from './UIKit';
 
 export function guardFrame(type: string, level: number, alternate=false): string {
     return 'guards/' + type + (alternate && level>=3 ? '_b' : '') + (level >= 5 ? '_5' : level >= 3 ? '_3' : '');
+}
+
+/** 同名的动态精灵必须各自一个节点；按名字复用会让同类型护卫互相抢 sprite。 */
+function spawnSlot(parent: Node, name: string, size: number): Node {
+    const n = new Node(name);
+    n.layer = parent.layer;
+    const tf = n.addComponent(UITransform);
+    tf.setContentSize(size, size);
+    tf.setAnchorPoint(.5, .5);
+    parent.addChild(n);
+    return n;
 }
 
 /** One shared frame per resource. While a pose loads, keep displaying the previous one. */
@@ -15,6 +26,7 @@ export class GuardArt {
     // One horizontal strip per visible species/rank, shared even in a crowded formation.
     private strips = new Map<string, SpriteFrame[]>();
     private spriteCursors = new WeakMap<Node, Map<string, number>>();
+    private retried = new Map<string, number>();
     private disposed = false;
 
     showGuard(sprite: Sprite, key: string, pose: number): void {
@@ -64,7 +76,10 @@ export class GuardArt {
         const cursor = cursors.get(name) || 0;
         cursors.set(name, cursor + 1);
         const authored = siblings[cursor];
-        const node = authored || uiNode(name, parent, size, size);
+        // 没有预制体骨架时必须新建节点，不能走 uiNode：它按名字复用已有子节点，
+        // 会让同类型的第二座护卫直接拿到第一座的 sprite —— 于是同一类护卫只有一座
+        // 有模型，其余的只剩底座（底座是 Graphics 每帧画的，所以看起来"模型丢了"）。
+        const node = authored || spawnSlot(parent, name, size);
         const sprite = node.getComponent(Sprite) || node.addComponent(Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         return sprite;
@@ -85,6 +100,9 @@ export class GuardArt {
             const targets = this.waiting.get(key)!;
             this.waiting.delete(key);
             if (err || !texture) {
+                // 这里的失败以前是彻底静默的：底座还画着，模型就永远空白。
+                // 编辑器重导入贴图或脚本热重载时偶发一次失败很常见，必须留下痕迹。
+                console.warn(`[GuardArt] 贴图加载失败：${key}`);
                 for (const target of targets) {
                     if (fallback && target.isValid) uiLabel(target.node, fallback, 13, '#593729', true);
                 }
@@ -96,6 +114,20 @@ export class GuardArt {
             for (const target of targets) if (target.isValid) target.spriteFrame = loaded;
         });
         return !!sprite.spriteFrame;
+    }
+
+    /**
+     * 一旦某张贴图请求失败，requested 里已经记下这个 key，后面同 key 的调用会直接返回，
+     * 于是这个护卫模型永生空白——只有底座还在。渲染循环每帧调这里做兜底：
+     * 没有 spriteFrame 就隔两秒重新请求一次，让偶发失败自己恢复。
+     */
+    rescue(sprite: Sprite, key: string): void {
+        if (this.disposed || sprite.spriteFrame) return;
+        const now = Date.now();
+        if ((this.retried.get(key) ?? 0) > now) return;
+        this.retried.set(key, now + 2000);
+        this.requested.delete(sprite);
+        this.show(sprite, key);
     }
 
     dispose(): void {

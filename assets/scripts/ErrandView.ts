@@ -6,7 +6,7 @@ import { FarmSave } from './FarmSave';
 import { GuardArt } from './GuardArt';
 import { Sim } from './Sim';
 import { NAV } from './Nav';
-import { reveal, UIButton, uiButton } from './UIKit';
+import { reveal, markRing, UIButton, uiButton } from './UIKit';
 import { hexColor, rgba } from './Utils';
 
 function authoredLabel(parent: Node, path: string, size: number, color: string, bold = false): Label {
@@ -41,6 +41,7 @@ function authoredButton(parent: Node, path: string, width: number, height: numbe
             if (bg) { bg.clear(); paintSign(bg, width, height, color, false); }
             else if (skin && authoredColor) skin.color = authoredColor;
         },
+        mark: markRing(node),
     };
 }
 

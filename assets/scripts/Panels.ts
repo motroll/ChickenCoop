@@ -51,6 +51,9 @@ const GOODS = {
 
 
 const PAPER='#f8e8c3', SELECTED='#ffcf77';
+// Top row of the farm drawer and the pitch between rows; both match the
+// authored Menu_* slots in Panels.prefab so the panel stays editable there.
+const DRAWER_TOP = 184;
 
 function sign(n: Node, id: string, w: number, h: number, title: string, color: string, click: () => void) {
     return uiButton(n, id, w, h, title, color, click, paintSign);
@@ -106,8 +109,10 @@ export class Panels {
         const next=key && this.tags.get(key);
         if (next===this.activeTag) return;
         this.activeTag?.updateBg(PAPER);
+        this.activeTag?.mark(false);
         this.activeTag=next;
         next?.updateBg(SELECTED);
+        next?.mark(true);
     }
     private tipTitle: Label;
     private tipBody: Label;
@@ -165,7 +170,7 @@ export class Panels {
     private freshTags = new Map<MenuKey, Node>();
     private freshOpen = new Set<MenuKey>();
     private menuWasOpen = new Map<MenuKey, boolean>();
-    private drawerRows = new Map<MenuKey, Node>();
+    private drawerRows = new Map<MenuKey, Node>();    /** 固定布局由 Panels.prefab 管理，运行时只负责显隐和文案。 */
     private drawerOrder: MenuKey[] = [];
     private drawerSpecs: [MenuKey,string][] = [];
     private drawerView?: Node;
@@ -579,7 +584,13 @@ export class Panels {
     private refreshRows(): void {
         const stage=lessonStage(this.sim);
         this.guardPages.forEach(b=>b.node.active=stage>=4);
-        this.guardPages.forEach((b, i) => b.updateBg(i === this.guardPage ? '#19775a' : '#763d28'));
+        this.guardPages.forEach((b, i) => {
+            const active = i === this.guardPage;
+            b.updateBg(active ? '#19775a' : '#763d28');
+            // 预制体按钮的底色不能在运行时改，页签选中态靠描边和金色文字表达。
+            b.label.color = hexColor(active ? UI.color.gold : UI.color.text);
+            b.mark(active);
+        });
         if (stage<4) this.guardPage=0;
         this.prevLevel = this.sim.farm.level;
         if (this.prevCount !== this.sim.towers.length && this.savedTip?.title === `护卫 ${this.prevCount}/${CONFIG.GUARD_LIMIT}`) {
@@ -914,6 +925,7 @@ export class Panels {
             // disabled in the farm drawer.
             b.updateBg(tab === key ? ACTION.primary : ACTION.info);
             b.label.color = hexColor(tab === key ? UI.color.gold : UI.color.text);
+            b.mark(tab === key);
         });
         this.views.forEach((v, key) => {
             const active = tab === key;
@@ -992,7 +1004,11 @@ export class Panels {
         const drawerSize = drawerBg.getComponent(UITransform)?.contentSize;
         const drawerWidth = drawerSize?.width ?? 238;
         const drawerHeight = drawerSize?.height ?? 414;
-        drawerBg.setPosition(0, -4);
+        // The old runtime underlay covered the empty part of the farm page and
+        // made the editor layout look different from the game.  The frame is
+        // authored by PanelFrame; DrawerHierarchy is only kept as a layout
+        // anchor for old scenes and must not paint another panel.
+        drawerBg.active = false;
         const drawerGraphic = drawerBg.getComponent(Graphics) || (drawerBg.getComponent(Sprite) ? null : drawerBg.addComponent(Graphics));
         if (drawerGraphic) {
             drawerGraphic.clear();
@@ -1000,6 +1016,7 @@ export class Panels {
             drawerGraphic.strokeColor = rgba(UI.color.rim, .28); drawerGraphic.lineWidth = 1.2; roundRect(drawerGraphic, -drawerWidth / 2 + 1, -drawerHeight / 2 + 1, drawerWidth - 2, drawerHeight - 2, 13); drawerGraphic.stroke();
         }
         const drawerLineNode = uiNode('DrawerFooterLine', view);
+        drawerLineNode.active = false;
         const drawerLine = drawerLineNode.getComponent(Graphics) || (drawerLineNode.getComponent(Sprite) ? null : drawerLineNode.addComponent(Graphics));
         if (drawerLine) {
             drawerLine.clear();
@@ -1008,8 +1025,11 @@ export class Panels {
         }
         const drawerTitle = view.getChildByName('Text_-1020_-2290_12')?.getComponent(Label);
         if (drawerTitle) {
-            drawerTitle.string = '庄园功能';
-            drawerTitle.node.setPosition(-102, 204);
+            // "庄园与存档" is the caption of the paper footer band that holds
+            // 布置 / 清档.  It is authored in Panels.prefab (text, size and
+            // position are editable there), so keep it visible instead of
+            // leaving the cream band blank.
+            drawerTitle.node.active = true;
         }
         this.drawerSpecs=stops;
         this.drawerOrder = stops.map(([key])=>key);
@@ -1057,13 +1077,15 @@ export class Panels {
         });
 
         // 清档：抽屉最下面一行，两段确认。不做成常驻大按钮，避免战斗中误点。
+        const authoredManor = !!view.getChildByName('Menu_manor');
         const manor=gameButton(view,'Menu_manor',112,'布置','secondary',()=>{
             if (this.modalOpen || this.placing) return;
             const reason=manorAccess(this.sim);
             if(reason) this.show('布置庄园',reason,true);
             else this.openManor?.();
         },paintSign);
-        manor.node.setPosition(-56,-198);
+        if (!authoredManor) manor.node.setPosition(-56,-198);
+        const authoredWipe = !!view.getChildByName('Menu_wipe');
         const wipe=gameButton(view,'Menu_wipe',104,'清档','info',()=>{
             if (this.modalOpen || this.placing) return;
             if (Date.now() < this.wipeArmed) {
@@ -1077,7 +1099,7 @@ export class Panels {
                 wipe.label.color=hexColor(UI.color.text);
             }
         },paintSign);
-        wipe.node.setPosition(64,-198);
+        if (!authoredWipe) wipe.node.setPosition(64,-198);
         wipe.label.color=hexColor(UI.color.sub);
         this.wipeButton=wipe;
         this.farmDropdown.node.setSiblingIndex(view.children.length - 1);
@@ -1085,14 +1107,17 @@ export class Panels {
 
     private createDrawerRow(view:Node,key:MenuKey,name:string,i:number): void {
         if (this.drawerRows.has(key)) return;
+        const authored = !!view.getChildByName(`Menu_${key}`);
         const b=gameButton(view,`Menu_${key}`,232,name,'secondary',()=>{
             if (this.modalOpen || this.placing) return;
             const gate=this.menuGate.get(key)!();
             if (gate.open) { this.clearFresh(key); this.openMenu?.(key); }
             else this.show(`${name} · 未开放`,gate.state,true);
         },paintSign);
-        b.node.setPosition(0,192-i*UI.height.compact);
-        b.label.node.setPosition(-16,0);
+        if (!authored) {
+            b.node.setPosition(0,192-i*UI.height.compact);
+            b.label.node.setPosition(-16,0);
+        }
         const icon=this.art.sprite(b.node,'Destination',40);
         icon.node.setPosition(-88,0);
         this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
@@ -1193,7 +1218,14 @@ export class Panels {
             const visible=(g.open || key===next) && shownKeys.includes(key);
             const row=this.drawerRows.get(key)!;
             row.active=visible;
-            if (visible) row.setPosition(0, 158-slot++*42);
+            if (visible) {
+                // Compact stack from the top of the drawer.  The prefab used to
+                // spread nine rows over the whole panel, so unlocking only three
+                // left holes between them.  Rows now pack with a fixed pitch and
+                // the empty space stays at the bottom, under the footer caption.
+                row.setPosition(0, DRAWER_TOP - slot*UI.height.compact);
+                slot++;
+            }
             const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!;
             // 由锁变开的那一刻打一次 NEW，玩家点过就不再多嘴。
             const was=this.menuWasOpen.get(key);
@@ -1214,7 +1246,7 @@ export class Panels {
         });
         if (this.farmDropdown) {
             this.farmDropdown.node.active = hasOverflow;
-            this.farmDropdown.node.setPosition(0, 158-slot*42-4);
+            this.farmDropdown.node.setPosition(0, DRAWER_TOP - slot*UI.height.compact);
             this.farmDropdown.updateText(this.farmDropdownOpen ? '收起功能' : `更多功能 · ${visibleKeys.length-primaryLimit}`);
             this.farmDropdown.updateBg(this.farmDropdownOpen ? ACTION.primary : ACTION.info);
             this.farmDropdown.label.color = hexColor(UI.color.text);

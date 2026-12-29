@@ -658,7 +658,10 @@ export class WorldView {
             const size=slotSize*(selected===tower?1.1:1);
             const folded=slotSize<=72 && selected!==tower && (type==='slingshot' || type==='frost');
             const pose=guardPose(tower,sim.sceneTime);
-            this.art.showGuard(sprite,guardFrame(type,level,tower.alternate),folded ? Math.min(2,pose) : pose);
+            const artKey=guardFrame(type,level,tower.alternate);
+            this.art.showGuard(sprite,artKey,folded ? Math.min(2,pose) : pose);
+            // 贴图请求偶发失败时不能让模型永久空白，交给 GuardArt 自己重试。
+            if (!sprite.spriteFrame) this.art.rescue(sprite,artKey);
             sprite.color=sim.sceneTime-(sim.guardHits.get(tower) ?? -Infinity)<.16 ? hexColor('#ff987e') : actorTint;
             if (tower===this.movingGuard) sprite.color=rgba('#ffffff',.46);
             const cy=y+size*.4-10, r=Math.min(32,size*.36);
