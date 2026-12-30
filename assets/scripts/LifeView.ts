@@ -1,4 +1,4 @@
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, PrefabUI, placeRuntime, runtimeGraphics } from './PrefabUI';
 import { Graphics, Label, Node, Sprite } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -46,28 +46,32 @@ export class LifeView {
     constructor(parent:Node,private s:Sim,private save:FarmSave,private art:GuardArt) {
         const root=PrefabUI.mount(parent,'Life',1280,720);root.active=false;const n=this.node=root;const book=board(root,art,'LifeBook','oak',0,0,936,640);
         const text=(p:Node,x:number,y:number,v:string,size=16,color='#ffedc6')=>{
-            const l=uiLabel(p,v,size,color,true);l.node.setPosition(x,y);l.lineHeight=size+9;return l;
+            const l=uiLabel(p,v,size,color,true);
+            if (!isPrefabNode(l.node)) { placeRuntime(l.node,x,y); l.lineHeight=size+9; }
+            return l;
         };
         const button=(p:Node,k:string,x:number,y:number,w:number,v:string,go:()=>void,color=green,h=44)=>{
-            const b=uiButton(p,k,w,h,v,color,go,paintSign);b.node.setPosition(x,y);b.label.fontSize=16;return b;
+            const b=uiButton(p,k,w,h,v,color,go,paintSign);placeRuntime(b.node,x,y);
+            if (!isPrefabNode(b.label.node)) if (!isPrefabNode(b.label.node)) b.label.fontSize = 16;
+            return b;
         };
         for (const [i,title] of ['鸡群伙伴','农场繁荣','护卫队长'].entries()) {
             this.tabs.push(button(book,'LifeTab_'+i,-318+i*161,253,152,title,()=>this.show(i)));
             const p=uiNode('LifePage_'+i,book);this.pages.push(p);
             if (i!==1) {
-                const sprite=art.sprite(p,'LifePortrait_'+i,135);sprite.node.setPosition(-248,99);this.portraits[i]=sprite;
+                const sprite=art.sprite(p,'LifePortrait_'+i,135);placeRuntime(sprite.node,-248,99);this.portraits[i]=sprite;
                 for(const d of [-1,1])this.steps[i].push(button(p,`LifeStep_${i}_${d}`,-248+d*109,99,51,d<0?'‹':'›',()=>this.step(d),blue,55));
                 for(const d of [-5,5])this.steps[i].push(button(p,`LifeJump_${i}_${d}`,-248+(d<0?-1:1)*62,0,115,d<0?'前 5 位':'后 5 位',()=>this.step(d),blue,37));
             }
             const cx=i===1?0:115;
             this.names[i]=text(p,cx,174,'',20,'#ffda84');
             this.lines[i]=text(p,cx,i===1?95:79,'',16,'#dcf5de');
-            const meter=uiNode('Progress_'+i,p,416,12);meter.setPosition(cx,140);
-            this.meters[i]=meter.getComponent(Graphics) || meter.addComponent(Graphics);
+            const meter=uiNode('Progress_'+i,p,416,12);placeRuntime(meter,cx,140);
+            this.meters[i]=runtimeGraphics(meter);
         }
         const [birds,town,guards]=this.pages;
         const heartsNode = uiNode('HenHearts', birds, 300, 210);
-        this.hearts = heartsNode.getComponent(Graphics) || heartsNode.addComponent(Graphics);
+        this.hearts = runtimeGraphics(heartsNode);
         this.promise=text(birds,119,-2,'',15,'#ffe099');
         this.story=text(birds,0,-51,'',16,'#ffe49b');
         CARE.forEach((label,k)=>this.careBtns.push(button(birds,'Care_'+k,(k-1)*215,-104,200,label,()=>{
@@ -91,8 +95,8 @@ export class LifeView {
         });
         LANDMARKS.forEach((l,i)=>{
             const x=(i-2)*162;
-            const mark=uiNode('Landmark_'+i,town,144,100);mark.setPosition(x,3);
-            if (!mark.getComponent(Sprite)) paintLandmark(mark.getComponent(Graphics) || mark.addComponent(Graphics),i,0,0,1,0,0,false);
+            const mark=uiNode('Landmark_'+i,town,144,100);placeRuntime(mark,x,3);
+            if (!mark.getComponent(Sprite)) paintLandmark(runtimeGraphics(mark),i,0,0,1,0,0,false);
             this.places.push(text(town,x,-93,'',15));
         });
         text(town,0,-231,'农场升级 +2   ·   鸡窝或孵化器 +2   ·   育雏房或牧场 +4   ·   亲密和战功各最多 +10',15,'#68351d');
@@ -140,7 +144,7 @@ export class LifeView {
         const s=this.s,f=s.farm;
         if (levels[i]>f.level) return;
         this.response=0;this.hearts.clear();this.portraits[0].node.angle=0;
-        this.portraits[0].node.setPosition(-248,99);
+        placeRuntime(this.portraits[0].node,-248,99);
         this.page=i;
         this.tabs.forEach((t,j)=>{t.node.active=f.level>=levels[j];t.updateBg(j===i?amber:green);this.pages[j].active=i===j;});
         let ratio=0;

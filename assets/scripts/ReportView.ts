@@ -1,10 +1,9 @@
-import { PrefabUI } from './PrefabUI';
+import { PrefabUI, uiChild, uiPart, placeRuntime, sizeRuntime } from './PrefabUI';
 import { Graphics, Label, Node, Sprite, UITransform } from 'cc';
 import { advice, moment, ranking, runInsight, WatchStats } from './BattleReport';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
 import { UIButton, gameButton, gameLabel, uiNode, UI, TypeSize, shortText, panelStyle } from './UIKit';
-import { uiChild, uiPart } from './PrefabUI';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // Reuse the same sheet for the chest receipt and voluntarily revisiting a watch.
@@ -50,7 +49,7 @@ export class ReportView {
     constructor(parent:Node,private art:GuardArt,close:()=>void,toggle:()=>void) {
         const root=PrefabUI.mount(parent,'Report',1280,720); const n=board(root,art,'BossChest','oak',0,0,1120,672); this.node=root;
         const text=(x:number,y:number,size:TypeSize,color:string,str='')=>{
-            const l=gameLabel(n,str,size,color,true);l.node.setPosition(x,y);return l;
+            const l=gameLabel(n,str,size,color,true);placeRuntime(l.node,x,y);return l;
         };
         this.title=text(0,272,F.title,C.text);
         const frame=uiPart(n,'ReportInk',Graphics);
@@ -61,7 +60,7 @@ export class ReportView {
         text(-248,128,F.section,C.gold,'护卫输出前三');
         text(248,128,F.section,C.gold,'鸡舍受损来源');
         for (let i=0;i<3;i++) {
-            const y=72-i*56, icon=art.sprite(n,'ReportGuard'+i,48);icon.node.setPosition(-448,y);
+            const y=72-i*56, icon=art.sprite(n,'ReportGuard'+i,48);placeRuntime(icon.node,-448,y);
             text(72,y,F.body,C.sub,['左路','右路','空中'][i]);
             this.rows.push({icon,name:text(-360,y,F.note,C.text),amount:text(-80,y,F.note,C.text),loss:text(400,y,F.body,C.text)});
         }
@@ -85,7 +84,7 @@ export class ReportView {
         paper.fillColor=hexColor(C.rim);paper.rect(-196,-2,392,3);paper.fill();
         paper.fillColor=hexColor(C.rim);paper.rect(-196,-140,392,3);paper.fill();
         const ct=(x:number,y:number,size:TypeSize,color:string,str='')=>{
-            const l=gameLabel(card,str,size,color,true);l.node.setPosition(x,y);return l;
+            const l=gameLabel(card,str,size,color,true);placeRuntime(l.node,x,y);return l;
         };
         ct(0,266,F.note,C.text,'我的鸡窝  ·  守夜战报');
         this.cardWave=ct(0,224,F.display,C.text,'');
@@ -94,22 +93,22 @@ export class ReportView {
         this.cardBars=uiPart(card,'CardBars',Graphics);
         for (let i=0;i<3;i++) {
             const y=112-i*41;
-            const icon=art.sprite(card,'CardGuard'+i,32);icon.node.setPosition(-168,y);
+            const icon=art.sprite(card,'CardGuard'+i,32);placeRuntime(icon.node,-168,y);
             this.cardIcons.push(icon);
             this.cardNames.push(ct(-112,y,F.note,C.ink,''));
             this.cardAmounts.push(ct(144,y,F.note,C.ink,''));
         }
         this.cardStory=gameLabel(card,'',F.note,C.ink,true);
-        this.cardStory.node.setPosition(0,-40);
+        placeRuntime(this.cardStory.node,0,-40);
         this.cardStory.overflow=Label.Overflow.RESIZE_HEIGHT;
-        this.cardStory.node.getComponent(UITransform)!.setContentSize(344,56);
+        sizeRuntime(this.cardStory.node,344,56);
         this.cardStats=ct(0,-88,F.note,C.ink,'');
         this.cardLoss=ct(0,-114,F.note,C.ink,'');
         this.cardFoot=ct(0,-170,F.note,C.ink,'');
-        gameButton(card,'CardCopy',160,'复制战绩','primary',()=>this.copyText(),paintSign)
-            .node.setPosition(-84,-225);
-        gameButton(card,'CardBack',160,'返回战报','secondary',()=>{this.card.active=false;},paintSign)
-            .node.setPosition(84,-225);
+        const cardCopy=gameButton(card,'CardCopy',160,'复制战绩','primary',()=>this.copyText(),paintSign);
+        placeRuntime(cardCopy.node,-84,-225);
+        const cardBack=gameButton(card,'CardBack',160,'返回战报','secondary',()=>{this.card.active=false;},paintSign);
+        placeRuntime(cardBack.node,84,-225);
         this.cardFeedback=ct(0,-268,F.note,C.ink,'截图保存，分享给朋友');
         card.active=false;
     }
@@ -118,7 +117,7 @@ export class ReportView {
         const layout=reportLayout(caption,receipt);
         this.title.fontSize=layout.titleSize;this.title.lineHeight=Math.round(layout.titleSize*1.375);
         this.loot.fontSize=layout.lootSize;this.loot.lineHeight=layout.lootLineHeight;
-        this.loot.node.getComponent(UITransform)?.setContentSize(760,layout.lootHeight);
+        sizeRuntime(this.loot.node,760,layout.lootHeight);
         this.title.string=`${caption}  ·  第 ${v.from===end?end:v.from+'–'+end} 波${v.partial?'（接续存档）':''}`;
         this.totals.string=`击退 ${v.kills}   ·   打断 ${v.interrupts}   ·   失守 ${v.fallen}   ·   受损 ${loss}`;
         if (v.decoys) this.totals.string+=`   ·   误击 ${v.decoys}`;
@@ -142,9 +141,9 @@ export class ReportView {
         this.story.string=missing?'从下一波开始记录战况':runInsight(v);
         this.hint.string=missing?'可以正常领取本次奖励':shortText(advice(v,level),46);
         this.loot.string=receipt || '只统计实际扣除的耐久与生命值，治疗和修理不会抵消受损记录';
-        this.action.updateText(receipt?'开启全部宝箱':'返回');this.action.node.setPosition(0,-240);
-        this.toggle.node.active=canToggle;this.toggle.node.setPosition(-256,-240);
-        this.shareBtn.node.setPosition(256,-240);
+        this.action.updateText(receipt?'开启全部宝箱':'返回');placeRuntime(this.action.node,0,-240);
+        this.toggle.node.active=canToggle;placeRuntime(this.toggle.node,-256,-240);
+        placeRuntime(this.shareBtn.node,256,-240);
         this.cardData=missing?null:{v,end,level,caption};
         this.shareBtn.node.active=!missing;
         this.card.active=false;

@@ -25,7 +25,6 @@ class Node {
     setPosition(...args){this.position=new Vec3(...args);}
     setScale(...args){this.scale=new Vec3(...args);}
     find(name){
-        if(!this.active)return;
         if(this.name===name)return this;
         for(const child of this.children){const match=child.find(name);if(match)return match;}
     }

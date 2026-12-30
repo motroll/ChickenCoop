@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, UITransform, Vec3 } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import type { FarmSave } from './FarmSave';
@@ -64,11 +64,13 @@ export class ManorView {
             frame.fillColor=hexColor('#d99b49');frame.rect(-640,y,1024,3);frame.fill();
         }
         const label=(value:string,x:number,y:number,size=16,c=cream)=>{
-            const l=uiLabel(root,value,size,c,true);l.node.setPosition(x,y);return l;
+            const l=uiLabel(root,value,size,c,true);placeRuntime(l.node,x,y);return l;
         };
         const btn=(name:string,value:string,x:number,y:number,w:number,fn:()=>void,c=jade,h=46)=>{
             const b=uiButton(root,'Manor_'+name,w,h,value,c,()=>{if(!this.drag)fn();},paintSign);
-            b.node.setPosition(x,y);b.label.fontSize=16;b.label.lineHeight=21;return b;
+              placeRuntime(b.node,x,y);
+              if (!isPrefabNode(b.label.node)) { if (!isPrefabNode(b.label.node)) b.label.fontSize = 16;if (!isPrefabNode(b.label.node)) b.label.lineHeight = 21; }
+              return b;
         };
         board(root,world.art,'ManorShop','stall',510,-42,252,612);
         this.marks=uiPart(uiChild(root, 'PlotRings'), '', Graphics);
@@ -78,7 +80,7 @@ export class ManorView {
         field.on(Node.EventType.TOUCH_MOVE,(e:EventTouch)=>this.move(e));
         field.on(Node.EventType.TOUCH_END,(e:EventTouch)=>this.end(e));
         field.on(Node.EventType.TOUCH_CANCEL,()=>this.stop());
-        const crest=world.art.sprite(root,'ManorCrest',68);crest.node.setPosition(-587,312);world.art.show(crest,'yard/board_icon_barn');
+        const crest=world.art.sprite(root,'ManorCrest',68);placeRuntime(crest.node,-587,312);world.art.show(crest,'yard/board_icon_barn');
         label('我的庄园',-474,313,28,'#ffda7e');
         this.house=btn('House','',-252,312,221,()=>this.nextHouse(),'#78472a',53);
         this.daylight=btn('Light','预览夜景',-68,312,126,()=>{
@@ -94,7 +96,7 @@ export class ManorView {
         btn('Next','›',598,204,39,()=>this.changeTheme(1),brown,38);
         LAYERS.forEach((title,i)=>{
             const tab=uiButton(root,'Manor_Layer'+i,69,39,title,jade,()=>{if(this.drag)return;this.tab=i;this.brush=0;this.refresh();},ribbon);
-            tab.node.setPosition(438+i*72,151);tab.label.fontSize=16;this.tabs.push(tab);
+            placeRuntime(tab.node,438+i*72,151);if (!isPrefabNode(tab.label.node)) tab.label.fontSize = 16;this.tabs.push(tab);
         });
         cards.forEach(([x,y],i)=>{
             const g=uiPart(uiChild(root, 'Sample'+i), '', Graphics);

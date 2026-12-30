@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime, sizeRuntime } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { paintSign } from './FarmBoard';
 import { guardFrame, GuardArt } from './GuardArt';
@@ -16,8 +16,12 @@ import { GUARD_KEYS, VillageClient } from './VillageClient';
 
 const cream='#fff1c6',gold='#ffdb77',mint='#85ffd5';
 function label(n:Node,str:string,x:number,y:number,size:number,color=cream){
-    const l=uiLabel(n,str,size,color,true);l.lineHeight=size+6;l.node.setPosition(x,y);
-    l.enableOutline=true;l.outlineWidth=2;l.outlineColor=hexColor('#172535');return l;
+    const l=uiLabel(n,str,size,color,true);
+    if (!isPrefabNode(l.node)) {
+        l.lineHeight=size+6;placeRuntime(l.node,x,y);
+        l.enableOutline=true;l.outlineWidth=2;l.outlineColor=hexColor('#172535');
+    }
+    return l;
 }
 function box(g:Graphics,x:number,y:number,w:number,h:number,c:string,r=12,alpha=1){
     g.fillColor=rgba(c,alpha);g.roundRect(x,y,w,h,r);g.fill();
@@ -50,12 +54,12 @@ export class SneakView {
     constructor(parent:Node,private client:VillageClient|null,private art:GuardArt,private leave:(result?:string)=>void){
         const n=this.root=PrefabUI.mount(parent,'Sneak',1280,720); n.name='NightRun';n.active=false;
         const bg=uiPart(n,'NightBackground',Graphics);box(bg,-640,-360,1280,720,'#162842',0);
-        this.photo=art.sprite(n,'MoonlitYard',1280);this.photo.node.getComponent(UITransform)!.setContentSize(1280,720);
+        this.photo=art.sprite(n,'MoonlitYard',1280);sizeRuntime(this.photo.node,1280,720);
         this.floor=uiPart(n,'Estate',Graphics);
-        this.house=art.sprite(n,'Henhouse',164);this.house.node.setPosition(489,95);
+        this.house=art.sprite(n,'Henhouse',164);placeRuntime(this.house.node,489,95);
         this.fx=uiPart(n,'Searchlight',Graphics);
         const icon=(key:string,size:number,x=0,y=0)=>{
-            const sp=art.sprite(n,key,size);art.show(sp,'yard/'+key);sp.node.setPosition(x,y);return sp;
+            const sp=art.sprite(n,key,size);art.show(sp,'yard/'+key);placeRuntime(sp.node,x,y);return sp;
         };
         this.lamp=icon('board_icon_lantern',70,0,241);
         this.ally=art.sprite(n,'Ally',75);this.guard=art.sprite(n,'Patrol',88);this.dog=icon('wolf',91);
@@ -104,7 +108,7 @@ export class SneakView {
             if(this.done)this.exit(this.hint.string);
             else if(this.start===undefined)this.exit();
             else {this.update();if(!this.settling&&!this.done)void this.finish('!');}
-        },paintSign);this.back.node.setPosition(510,-309);this.back.label.fontSize=19;this.back.label.lineHeight=25;
+        },paintSign);placeRuntime(this.back.node,510,-309);if (!isPrefabNode(this.back.label.node)) this.back.label.fontSize = 19;if (!isPrefabNode(this.back.label.node)) this.back.label.lineHeight = 25;
     }
     private meter:Graphics;
     private restartFilm(){

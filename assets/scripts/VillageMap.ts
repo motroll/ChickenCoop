@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { PrefabUI, uiChild, uiPart, placeRuntime, sizeRuntime } from './PrefabUI';
 import { BlockInputEvents, EventTouch, Graphics, Label, Node, Sprite, UITransform, Vec3 } from 'cc';
 import { crown } from './ArenaView';
 import { paintSign } from './FarmBoard';
@@ -20,11 +20,11 @@ import { GUARD_KEYS, VillageClient } from './VillageClient';
 // 之前同时使用蓝、绿、橙、红、棕多套颜色，所有按钮都像主按钮，辨识度很低。
 const gold='#ffde89', green='#2f6653', red='#a44b28', utility='#5b4a38', muted='#645342';
 function text(parent:Node,str:string,x:number,y:number,size=17,c='#fff2c7') {
-    const label=uiLabel(parent,str,size,c,true);label.node.setPosition(x,y);label.lineHeight=size+7;return label;
+    const label=uiLabel(parent,str,size,c,true);placeRuntime(label.node,x,y);label.lineHeight=size+7;return label;
 }
 function btn(parent:Node,key:string,str:string,x:number,y:number,w:number,fn:()=>void,color=green,h=46) {
     const b=uiButton(parent,'Map_'+key,w,h,str,color,fn,paintSign);
-    b.node.setPosition(x,y);b.label.fontSize=16;b.label.lineHeight=21;return b;
+    placeRuntime(b.node,x,y);b.label.fontSize=16;b.label.lineHeight=21;return b;
 }
 function panel(g:Graphics,x:number,y:number,w:number,h:number,c='#184639') {
     for(const [a,col] of [[0,'#38241c'],[3,'#dea751'],[5,'#744025'],[8,c]] as const) {
@@ -94,7 +94,7 @@ export class VillageMap {
         const g=uiPart(root,'Scrim',Graphics);g.fillColor=hexColor('#79a755');g.rect(-640,-360,1280,720);g.fill();
         this.terrain=uiChild(root,'Valley');
         for(let i=0;i<9;i++) {
-            const tile=art.sprite(this.terrain,'Meadow'+i,1200);tile.node.getComponent(UITransform)!.setContentSize(1200,720);
+            const tile=art.sprite(this.terrain,'Meadow'+i,1200);sizeRuntime(tile.node,1200,720);
             art.show(tile,'yard/village_valley');this.tiles.push(tile);
         }
         const field=uiChild(root,'MapField');
@@ -113,15 +113,15 @@ export class VillageMap {
         this.visit=uiChild(root,'VisitManor');
         const vg=uiPart(this.visit,'',Graphics);vg.fillColor=rgba('#102d29',.82);vg.rect(-640,-289,1280,578);vg.fill();
         panel(vg,-625,-266,929,532);panel(vg,313,-266,311,532);
-        this.photo=art.sprite(this.visit,'Panorama',908);this.photo.node.setPosition(-160,0);
-        this.photo.node.getComponent(UITransform)!.setContentSize(908,511);
+        this.photo=art.sprite(this.visit,'Panorama',908);placeRuntime(this.photo.node,-160,0);
+        sizeRuntime(this.photo.node,908,511);
         for(const x of [-510,235]) {
-            const pic=art.sprite(this.visit,'Landscape',123);pic.node.setPosition(-160+x*.71,-126);
-            pic.node.getComponent(UITransform)!.setContentSize(123,82);this.scenes.push(pic);
+            const pic=art.sprite(this.visit,'Landscape',123);placeRuntime(pic.node,-160+x*.71,-126);
+            sizeRuntime(pic.node,123,82);this.scenes.push(pic);
         }
         this.garden=uiPart(this.visit,'VisitDecor',Graphics);
-        this.house=art.sprite(this.visit,'VisitCoop',142);this.house.node.setPosition(-231,34);
-        this.regalia=uiChild(this.visit,'ChampionCrest');this.regalia.setPosition(-231,100);
+        this.house=art.sprite(this.visit,'VisitCoop',142);placeRuntime(this.house.node,-231,34);
+        this.regalia=uiChild(this.visit,'ChampionCrest');placeRuntime(this.regalia,-231,100);
         crown(uiPart(this.regalia,'',Graphics),0,0,1.15);
         for(let i=0;i<24;i++)this.guards.push(art.sprite(this.visit,'HostGuard'+i,56));
         for(let i=0;i<8;i++)this.hens.push(art.sprite(this.visit,'HostHen'+i,33));
@@ -131,9 +131,9 @@ export class VillageMap {
         this.detail=text(this.visit,'',468,35,16,'#ffdd94');
         for(let i=0;i<3;i++)this.choices.push(btn(this.visit,'Action'+i,'',468,-43-i*59,236,()=>this.choose(i),i===0?red:i===1?green:utility,50));
         btn(this.visit,'Back','返回地图',468,-236,200,()=>{if(!c.busy)this.overview();},utility);
-        const ribbon=uiChild(this.visit,'NeighborRibbon');ribbon.setPosition(-160,-204);
+        const ribbon=uiChild(this.visit,'NeighborRibbon');placeRuntime(ribbon,-160,-204);
         panel(uiPart(ribbon,'',Graphics),-413,-37,826,74,'#433226');
-        this.help=art.sprite(ribbon,'Sentinel',59);this.help.node.setPosition(-364,0);
+        this.help=art.sprite(ribbon,'Sentinel',59);placeRuntime(this.help.node,-364,0);
         this.support=text(ribbon,'',-194,0,16,gold);
         const social=(action:'like'|'aid')=>{
             const row=this.rows.find(p=>p.yard.id===this.selected);
@@ -142,9 +142,9 @@ export class VillageMap {
         this.like=btn(ribbon,'Like','点赞',47,0,175,()=>social('like'),green);
         this.send=btn(ribbon,'Aid','派出援卫',266,0,244,()=>social('aid'),green);
         this.heart=art.sprite(this.visit,'LikeSpark',47);this.heart.node.active=false;art.show(this.heart,'yard/board_elite_heart');
-        const file=this.caseFile=uiChild(this.visit,'Incident');file.setPosition(-160,125);
+        const file=this.caseFile=uiChild(this.visit,'Incident');placeRuntime(file,-160,125);
         panel(uiPart(file,'',Graphics),-411,-42,822,84,'#3d3027');
-        const badge=art.sprite(file,'MissingHen',64);badge.node.setPosition(-355,0);art.show(badge,'yard/card_steal');
+        const badge=art.sprite(file,'MissingHen',64);placeRuntime(badge.node,-355,0);art.show(badge,'yard/card_steal');
         this.caseNote=text(file,'',-46,0,18,gold);
         this.film=btn(file,'Replay','路线回放',286,0,197,()=>{
             const row=this.rows.find(p=>p.yard.id===this.selected);
@@ -152,7 +152,7 @@ export class VillageMap {
         },utility,50);
         const chrome=uiPart(root,'MapChrome',Graphics);
         panel(chrome,-653,279,1306,94);panel(chrome,-653,-375,1306,102);
-        const crest=art.sprite(root,'Compass',58);crest.node.setPosition(-594,319);art.show(crest,'yard/board_route_adventure');
+        const crest=art.sprite(root,'Compass',58);placeRuntime(crest.node,-594,319);art.show(crest,'yard/board_route_adventure');
         text(root,'村庄地图',-489,320,26,gold);
         this.summary=text(root,'',-199,320,17);
         this.connect=btn(root,'Connect','连接真人村庄',54,320,159,()=>{if(!c.busy)sync();},green);
@@ -189,14 +189,14 @@ export class VillageMap {
         panel(g,-551,-301,1102,602);panel(g,-481,111,962,97,'#423021');
         text(n,'村庄丰收节',0,254,32,gold);
         for(const x of [-173,173]){
-            const badge=this.art.sprite(n,'Wheat',65);badge.node.setPosition(x,254);this.art.show(badge,'yard/board_route_season');
+            const badge=this.art.sprite(n,'Wheat',65);placeRuntime(badge.node,x,254);this.art.show(badge,'yard/board_route_season');
         }
         this.harvest=text(n,'',-246,177,19,gold);this.prize=text(n,'',210,158,17);
         this.meter=uiPart(n,'HarvestMeter',Graphics);
         for(let i=0;i<3;i++){
             const x=(i-1)*337;
             panel(g,x-154,-200,308,288,'#273d34');
-            const badge=this.art.sprite(n,'Category'+i,75);badge.node.setPosition(x-72,47);
+            const badge=this.art.sprite(n,'Category'+i,75);placeRuntime(badge.node,x-72,47);
             this.art.show(badge,'yard/'+['card_steal','card_trap','board_elite_heart'][i]);
             text(n,['神偷榜','守卫榜','人气榜'][i],x+32,49,23,gold);
             this.podium[i]=[];

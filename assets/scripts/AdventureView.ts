@@ -1,4 +1,4 @@
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, PrefabUI, placeRuntime, runtimeGraphics, sizeRuntime } from './PrefabUI';
 import { rescueChick } from './FieldTactics';
 import { dailyNeedsAttention } from './Daily';
 import { EVOLUTIONS } from './WildPacks';
@@ -25,11 +25,14 @@ import { hexColor, rgba } from './Utils';
 import { GEAR, GRADES } from './Workshop';
 
 function label(parent: Node, value: string, x: number, y: number, size=16, color='#ffeec1') {
-    const l = uiLabel(parent,value,size,color,true); l.lineHeight = size+6; l.node.setPosition(x,y); return l;
+    const l = uiLabel(parent,value,size,color,true);
+    if (!isPrefabNode(l.node)) { l.lineHeight = size+6; placeRuntime(l.node,x,y); }
+    return l;
 }
 function btn(n: Node, key: string, value: string, x: number, y: number, w: number, h: number, action: () => void, color='#276751') {
-    const b = uiButton(n,key,w,h,value,color,action,paintSign); b.node.setPosition(x,y);
-    b.label.fontSize = 16; b.label.lineHeight = 21; return b;
+    const b = uiButton(n,key,w,h,value,color,action,paintSign); placeRuntime(b.node,x,y);
+    if (!isPrefabNode(b.label.node)) { b.label.fontSize = 16; b.label.lineHeight = 21; }
+    return b;
 }
 function mask(parent: Node, id: string, opacity=.68) {
     const n = PrefabUI.mount(parent, id === 'AdventureMenu' ? 'Adventure' : 'Node', 1280, 720); n.name = id;
@@ -64,10 +67,11 @@ function choice(parent:Node, art:GuardArt, id:string, y:number, click:()=>void) 
         }
         g.fillColor=rgba('#20150f',.45);g.roundRect(27,-16,125,32,16);g.fill();
     });
-    button.node.setPosition(167,y);
+    placeRuntime(button.node,167,y);
     medallion(button.node,-146,0,29,'#ffdf98');
-    const seal=art.sprite(button.node,'ChoiceIcon',42);seal.node.setPosition(-146,0);
-    button.label.fontSize=19;button.label.lineHeight=26;button.label.node.setPosition(-45,0);
+    const seal=art.sprite(button.node,'ChoiceIcon',42);placeRuntime(seal.node,-146,0);
+    if (!isPrefabNode(button.label.node)) { button.label.fontSize=19;button.label.lineHeight=26; }
+    placeRuntime(button.label.node,-45,0);
     const result=label(button.node,'',90,0,16,'#ffe499');
     return {button,result,seal};
 }
@@ -161,10 +165,10 @@ export class AdventureView {
             this.show(farmAccess(s)>=UNLOCK.season && rankOf(s.pass.points)>s.pass.claimed?6:3);
         });
         const letter=art.sprite(this.daily.node,'Envelope',35);
-        letter.node.setPosition(-83,0);art.show(letter,'yard/board_icon_orders');
-        this.daily.label.node.setPosition(16,0);
+        placeRuntime(letter.node,-83,0);art.show(letter,'yard/board_icon_orders');
+        placeRuntime(this.daily.label.node,16,0);
         this.dailyBadge = uiNode('DailyBadge', this.daily.node, 22, 22);
-        this.dailyBadge.setPosition(95, 20);
+        placeRuntime(this.dailyBadge,95, 20);
         const badge = this.dailyBadge.getComponent(Graphics) || (this.dailyBadge.getComponent(Sprite) ? null : this.dailyBadge.addComponent(Graphics));
         if (badge) {
             badge.clear();
@@ -175,10 +179,10 @@ export class AdventureView {
         this.belt.active=false;
         onReveal(this.belt,.97);
         const guide=uiButton(this.belt,'SkillGuide',108,66,'','#214a39',()=>this.openTab(0),()=>{});
-        guide.node.setPosition(-234,-2);
+        placeRuntime(guide.node,-234,-2);
         this.charge=label(guide.node,'',0,17,16,'#a9ffe2');
         const battleEnergyNode = uiNode('BattleEnergy', guide.node);
-        this.chargeBar = battleEnergyNode.getComponent(Graphics) || battleEnergyNode.addComponent(Graphics);
+        this.chargeBar = runtimeGraphics(battleEnergyNode);
         this.beltHint=label(guide.node,'',0,-18,12,'#ffdc8c');
         SKILLS.forEach(([name],i)=>{
             const b=uiButton(this.belt,'QuickCast_'+i,86,86,'','#214a39',()=>{
@@ -187,10 +191,10 @@ export class AdventureView {
             },(g,w,h,color,down)=>{
                 if (down) {g.fillColor=rgba('#fff5a9',.4);g.circle(0,10,29);g.fill();}
             });
-            b.node.setPosition(-118+i*90,5);
+            placeRuntime(b.node,-118+i*90,5);
             const shadeNode = uiNode('SkillShade', b.node);
-            const shade = shadeNode.getComponent(Graphics) || shadeNode.addComponent(Graphics);
-            shade.node.setPosition(0,10);
+            const shade = runtimeGraphics(shadeNode);
+            placeRuntime(shade.node,0,10);
             const count=label(b.node,'',0,10,20,'#fff5d6');
             const tagNode = uiNode('EnergyCost', b.node);
             const tag = tagNode.getComponent(Graphics) || (tagNode.getComponent(Sprite) ? null : tagNode.addComponent(Graphics));
@@ -203,16 +207,16 @@ export class AdventureView {
             this.badges.push({shade,count,cost,title:label(b.node,name,0,-30,14),state:-1});
         });
         this.combo=label(parent,'',-529,226,21,'#ffed93');
-        this.entry.label.node.setPosition(0,6);
+        placeRuntime(this.entry.label.node,0,6);
         const entryMeterNode = uiNode('Energy', this.entry.node);
-        this.meter = entryMeterNode.getComponent(Graphics) || entryMeterNode.addComponent(Graphics);
+        this.meter = runtimeGraphics(entryMeterNode);
         for (const air of [false,true]) {
             const node=uiNode(air?'EagleBar':'WeaselBar',parent,230,35);
             if (!node.getComponent(Sprite)) paintSign(node.getComponent(Graphics) || node.addComponent(Graphics),230,35,air?'#304364':'#6d3829',false);
-            const icon=art.sprite(node,'BossPortrait',34);icon.node.setPosition(-91,1);
+            const icon=art.sprite(node,'BossPortrait',34);placeRuntime(icon.node,-91,1);
             art.show(icon,air?'yard/eagle_boss':'yard/weasel_boss');
             const hpNode = uiNode('BossLife', node);
-            const hp = hpNode.getComponent(Graphics) || hpNode.addComponent(Graphics);
+            const hp = runtimeGraphics(hpNode);
             this.bosses.push({node,hp,title:label(node,'',15,6,13),id:-1,age:0,drops:-1,receipt:0});
             node.active=false;
         }
@@ -228,19 +232,19 @@ export class AdventureView {
             this.rescue.node.active=false;
             Sfx.playCombo(3);this.save.flush();
         },'#23634c');
-        this.rescue.label.node.setPosition(27,0);
+        placeRuntime(this.rescue.label.node,27,0);
         this.lost=art.sprite(this.rescue.node,'LostBird',59);
         art.show(this.lost,'yard/chick_common');
         this.rescue.node.active=false;
-        const order=uiNode('FirstBounty',parent,360,41);order.setPosition(-112,224);
+        const order=uiNode('FirstBounty',parent,360,41);placeRuntime(order,-112,224);
         if (!order.getComponent(Sprite)) paintSign(order.getComponent(Graphics) || order.addComponent(Graphics),360,41,'#73401f',false);
         this.bounty=label(order,'',0,0,16,'#ffedaa');order.active=false;
         this.alarm=react.node; this.warning=react.label;
-        this.banner = uiNode('RareReveal',parent,432,76); this.banner.setPosition(-100,191);
+        this.banner = uiNode('RareReveal',parent,432,76); placeRuntime(this.banner,-100,191);
         if (!this.banner.getComponent(Sprite)) paintSign(this.banner.getComponent(Graphics) || this.banner.addComponent(Graphics),432,76,'#623f67',false);
         const crackNode = uiNode('HatchSpark', this.banner);
-        this.crack = crackNode.getComponent(Graphics) || crackNode.addComponent(Graphics);
-        this.special = art.sprite(this.banner,'RareHen',74); this.special.node.setPosition(-166,0);
+        this.crack = runtimeGraphics(crackNode);
+        this.special = art.sprite(this.banner,'RareHen',74); placeRuntime(this.special.node,-166,0);
         this.caption = label(this.banner,'',34,0,16); this.banner.active = false;
         this.menu = mask(dialogs,'AdventureMenu');
         const p = board(this.menu,art,'AdventureBoard','oak',0,0,936,640);
@@ -248,21 +252,21 @@ export class AdventureView {
         this.info = label(p,'',148,271,16);
         ['主动技能','远行地图','变异图鉴','村庄委托','我的小院','四季敌情','赛季手册'].forEach((v,i) => {
             const tab=uiButton(p,'Guide_'+i,110,47,v,'#276751',()=>this.show(i),ribbon);
-            tab.label.fontSize=16;tab.label.node.setPosition(0,2);this.tabs.push(tab);
+            if (!isPrefabNode(tab.label.node)) tab.label.fontSize = 16;placeRuntime(tab.label.node,0,2);this.tabs.push(tab);
             this.pages.push(uiNode('GuidePage_'+i,p));
         });
         const field=this.pages[5];
         SEASONS.forEach((v,i)=>{
             const x=(i-1.5)*196;
-            const pic=art.sprite(field,'Season_'+i,154);pic.node.setPosition(x,109);
-            pic.node.getComponent(UITransform)!.setContentSize(154,77);
+            const pic=art.sprite(field,'Season_'+i,154);placeRuntime(pic.node,x,109);
+            sizeRuntime(pic.node,154,77);
             art.show(pic,'weather/'+['spring','sunny','autumn','snow'][i]);
             this.calendar.push(label(field,'',x,49,16,v.color));
             label(field,v.effect,x,24,14,'#fff0ca');
         });
         (Object.keys(ELITES) as Affix[]).forEach((key,i)=>{
             const y=-15-i*49, spec=ELITES[key];
-            const pic=art.sprite(field,'Crest_'+key,39);pic.node.setPosition(-368,y);
+            const pic=art.sprite(field,'Crest_'+key,39);placeRuntime(pic.node,-368,y);
             art.show(pic,'yard/board_elite_'+key);
             this.fieldNotes.push(label(field,'',-277,y,16,spec.color));
             label(field,spec.effect,-66,y,15);
@@ -270,17 +274,17 @@ export class AdventureView {
         });
         SKILLS.forEach(([name,detail,icon],i) => {
             const y = 121-i*54;
-            const pic = art.sprite(this.pages[0],'Ability_'+i,47); pic.node.setPosition(-360,y); art.show(pic,'yard/'+icon);
+            const pic = art.sprite(this.pages[0],'Ability_'+i,47); placeRuntime(pic.node,-360,y); art.show(pic,'yard/'+icon);
             label(this.pages[0],name+' · '+COST[i],-252,y,16);label(this.pages[0],detail,-20,y,15,'#c7f3d9');
             this.skills.push(btn(this.pages[0],'Cast_'+i,'',282,y,210,44,() => this.use(i)));
         });
         for (let i=0;i<6;i++) {
             const x = i%2 === 0 ? -202 : 202, y=102-93*Math.floor(i/2);
-            const map = art.sprite(this.pages[1],'Chapter_'+i,110);map.node.setPosition(x-133,y);
-            map.node.getComponent(UITransform)!.setContentSize(110,62);
+            const map = art.sprite(this.pages[1],'Chapter_'+i,110);placeRuntime(map.node,x-133,y);
+            sizeRuntime(map.node,110,62);
             art.show(map,'weather/'+(i ? 'chapter_'+i : 'sunny'));
             this.maps.push(label(this.pages[1],'',x+57,y,14));
-            const bird = art.sprite(this.pages[2],'Species_'+i,65);bird.node.setPosition(x-140,birdRow(i));
+            const bird = art.sprite(this.pages[2],'Species_'+i,65);placeRuntime(bird.node,x-140,birdRow(i));
             art.show(bird,'yard/rare_'+MUTATION_KEYS[i]);
             this.actors.push(bird);
             bird.node.on(Node.EventType.TOUCH_END,()=>{
@@ -291,13 +295,13 @@ export class AdventureView {
         const pityMeters = this.pages[2].children.filter(c => c.name === 'PityMeter');
         [-202, 202].forEach((x, idx) => {
             const meterNode = pityMeters[idx] || uiNode('PityMeter', this.pages[2], 350, 13);
-            meterNode.getComponent(UITransform)?.setContentSize(350, 13);
-            const meter = meterNode.getComponent(Graphics) || meterNode.addComponent(Graphics);
-            meter.node.setPosition(x,-122);
+            sizeRuntime(meterNode,350,13);
+            const meter = runtimeGraphics(meterNode);
+            placeRuntime(meter.node,x,-122);
             this.progress.push({label:label(this.pages[2],'',x,-96,16),meter});
         });
         const demoNode = uiNode('BirdDemo', this.pages[2]);
-        this.demo = demoNode.getComponent(Graphics) || demoNode.addComponent(Graphics);
+        this.demo = runtimeGraphics(demoNode);
         const ordersPage=this.pages[3];
         const sheet=insert(ordersPage,art,'orders',-167,5,498,292);
         label(sheet,'今日委托',-166,119,20,'#763a1d');
@@ -306,11 +310,11 @@ export class AdventureView {
         for(let i=0;i<3;i++) {
             const y=57-i*79;
             medallion(sheet,-202,y,29,'#fad590');
-            const icon=art.sprite(sheet,'OrderIcon_'+i,45);icon.node.setPosition(-202,y);
+            const icon=art.sprite(sheet,'OrderIcon_'+i,45);placeRuntime(icon.node,-202,y);
             const title=label(sheet,'',-108,y+13,17,'#59301c');
             const desc=label(sheet,'',-108,y-12,14,'#725032');
             const barNode = orderBars[i] || uiNode('OrderProgress', sheet);
-            const bar = barNode.getComponent(Graphics) || barNode.addComponent(Graphics);bar.node.setPosition(40,y-11);
+            const bar = barNode.getComponent(Graphics) || barNode.addComponent(Graphics);placeRuntime(bar.node,40,y-11);
             const reward=label(sheet,'',40,y+12,15,'#914416');
             const button=uiButton(sheet,'Claim_'+i,110,42,'','#236451',()=>{
                 if (!claim(s,i,this.displayDay)) { this.show(3);return; }
@@ -323,17 +327,17 @@ export class AdventureView {
                 g.roundRect(-42,-16,84,32,7);g.stroke();
                 g.lineWidth=1;g.roundRect(-38,-12,76,24,4);g.stroke();
             });
-            button.node.setPosition(169,y);button.label.fontSize=15;
+            placeRuntime(button.node,169,y);if (!isPrefabNode(button.label.node)) button.label.fontSize = 15;
             this.tasks.push({icon,title,desc,bar,reward,button});
         }
         const hunt=insert(ordersPage,art,'hunt',257,81,318,139,'#213849');
-        const wolf=art.sprite(hunt,'WeeklyWolf',104);wolf.node.setPosition(-102,0);art.show(wolf,'yard/wolf');
+        const wolf=art.sprite(hunt,'WeeklyWolf',104);placeRuntime(wolf.node,-102,0);art.show(wolf,'yard/wolf');
         onReveal(wolf.node,.9,.05);
         label(hunt,'本周首猎',51,41,18,'#ffda83');
         this.weekly=label(hunt,'',51,4,14);
         label(hunt,'史诗追风羽  +  2 印章',51,-41,15,'#ffdb75');
         const shop=insert(ordersPage,art,'consign',257,-70,318,139,'#493023');
-        const cart=art.sprite(shop,'Cart',98);cart.node.setPosition(-102,0);art.show(cart,'yard/board_route_errand');
+        const cart=art.sprite(shop,'Cart',98);placeRuntime(cart.node,-102,0);art.show(cart,'yard/board_route_errand');
         label(shop,'离线代售',51,44,18,'#ffdd9a');
         this.receiptText=label(shop,'',51,11,14);
         this.receipt=btn(shop,'CollectEggs','',51,-31,157,40,()=>{
@@ -344,8 +348,8 @@ export class AdventureView {
         });
         SCENES.forEach((name,i)=>{
             const n=this.pages[4], x=(i-2)*158;
-            const pic=art.sprite(n,'YardPreview_'+i,144);pic.node.setPosition(x,65);
-            if (i) pic.node.getComponent(UITransform)!.setContentSize(144,96);
+            const pic=art.sprite(n,'YardPreview_'+i,144);placeRuntime(pic.node,x,65);
+            if (i) sizeRuntime(pic.node,144,96);
             art.show(pic,'yard/'+(i?'scenery_'+i:'house_0'));
             label(n,name,x,-8,17);
             this.scenery.push(btn(n,'Scene_'+i,'',x,-61,148,44,()=>{
@@ -370,9 +374,9 @@ export class AdventureView {
         this.balance=label(event,'',-202,-157,16,'#ffe5a4');
         this.hint=label(event,'',167,-157,15,'#f3e8bb');
         this.aim = mask(dialogs,'AimCorn',.13);
-        const area = uiNode('CornField',this.aim,1015,520); area.setPosition(-132.5,5);
+        const area = uiNode('CornField',this.aim,1015,520); placeRuntime(area,-132.5,5);
         const aimNode = uiNode('CornRadius', this.aim);
-        this.aimRing = aimNode.getComponent(Graphics) || aimNode.addComponent(Graphics);
+        this.aimRing = runtimeGraphics(aimNode);
         const point = (event: EventTouch) => {
             const p = event.getUILocation();
             return this.aim.getComponent(UITransform)!.convertToNodeSpaceAR(new Vec3(p.x,p.y,0));
@@ -398,7 +402,7 @@ export class AdventureView {
         if (!visible.includes(tab)) return;
         this.tabs.forEach((b,i)=>{
             b.node.active=visible.includes(i);
-            b.node.setPosition((visible.indexOf(i)-(visible.length-1)/2)*116,186);
+            placeRuntime(b.node,(visible.indexOf(i)-(visible.length-1)/2)*116,186);
         });
         this.handbookTitle.string=tab===3?'村庄委托':tab===6?'赛季手册':'守夜手册';
         this.tab=tab;
@@ -437,7 +441,7 @@ export class AdventureView {
             this.note.string=`${rule.benefit}  /  ${rule.cost}    ·    守住第 ${STORY_WAVES+s.circuit*5} 波奖励史诗${circuitPrize(s.circuit).name}`;
         }
         if (tab>=3) this.info.string=`印章 ${j.stamps} 枚   ·   金币 ${s.gold}G`;
-        this.back.node.setPosition(tab===6?-150:0,-230);
+        placeRuntime(this.back.node,tab===6?-150:0,-230);
         if(tab===6)this.passView.paint();
         if (tab===5) {
             const variant=s.watch.evolution && EVOLUTIONS[s.watch.evolution];

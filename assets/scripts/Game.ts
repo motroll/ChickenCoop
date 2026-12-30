@@ -153,7 +153,11 @@ export class Game extends Component {
 
         // 4. 商城与场景共用同一组护卫资源�?
         // Attach the shared modal layer last, above both HUD shortcuts.
-        const dialogs = uiNode('FarmDialogs', null, 1280, 720);
+        // Modal views share one scene-owned layer.  Keeping this container
+        // unattached made every dialog/panel live in an orphan hierarchy: the
+        // editor prefab could contain the real artwork, but the running game
+        // either showed nothing or left a stale overlay from another mount.
+        const dialogs = uiNode('FarmDialogs', this.node, 1280, 720);
         this.panels = new Panels(this.node, this.sim, this.worldView.art, dialogs);
         this.panels.onWipe = () => {
             this.save.wipe();

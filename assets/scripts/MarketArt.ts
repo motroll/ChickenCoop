@@ -1,11 +1,12 @@
 import type { GuardArt } from './GuardArt';
 import { Graphics, Node, Sprite, UITransform } from 'cc';
 import { uiNode } from './UIKit';
+import { placeRuntime, isPrefabNode } from './PrefabUI';
 import { hexColor, rgba, roundRect } from './Utils';
 
 // A single page shared by several clickable rows; a row has no box of its own.
 export function ledger(parent:Node,y:number,h:number,rows:number,two=false) {
-    const n=uiNode('MarketLedger',parent,224,h);n.setPosition(0,y);
+    const n=uiNode('MarketLedger',parent,224,h);placeRuntime(n,0,y);
     const g=n.getComponent(Graphics) || (n.getComponent(Sprite) ? null : n.addComponent(Graphics));
     if (g) {
         g.clear();
@@ -57,10 +58,17 @@ export function meter(g:Graphics,ratio:number,w:number,color:string) {
 
 /** Textured stationery and picture strips share a solid backing during async loading. */
 export function insert(parent:Node,art:GuardArt,key:string,x:number,y:number,w:number,h:number,base='#ffedbf') {
-    const n=uiNode(key,parent,w,h);n.setPosition(x,y);
-    const g=n.getComponent(Graphics) || n.addComponent(Graphics);g.fillColor=hexColor(base);
-    roundRect(g,-w/2+4,-h/2+4,w-8,h-8,10);g.fill();
-    const pic=art.sprite(n,'Picture',w);pic.node.getComponent(UITransform)!.setContentSize(w,h);
+    const n=uiNode(key,parent,w,h);placeRuntime(n,x,y);
+    const g=n.getComponent(Graphics) || (n.getComponent(Sprite) ? null : n.addComponent(Graphics));
+    // These insert sheets use a Graphics component as their paper surface;
+    // the prefab owns the node's position and size, while the runtime still
+    // paints the data-driven paper texture and border.
+    if (g) {
+        g.fillColor=hexColor(base);
+        roundRect(g,-w/2+4,-h/2+4,w-8,h-8,10);g.fill();
+    }
+    const pic=art.sprite(n,'Picture',w);
+    if (!isPrefabNode(pic.node)) pic.node.getComponent(UITransform)!.setContentSize(w,h);
     art.show(pic,'yard/board_'+key);
     return n;
 }

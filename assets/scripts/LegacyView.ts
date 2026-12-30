@@ -1,5 +1,5 @@
 import { Label, Node } from 'cc';
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, PrefabUI, placeRuntime } from './PrefabUI';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt } from './GuardArt';
 import { BREEDS, Farm, LEGACY_COST, PATHS } from './Growth';
@@ -26,18 +26,20 @@ export class LegacyView {
     constructor(parent:Node,private s:Sim,private save:FarmSave,art:GuardArt,back:()=>void,done:()=>void) {
         const root=PrefabUI.mount(parent,'Legacy',1280,720); const panel=board(root,art,'LegacyBoard','oak',0,0,936,640); this.node=root;
         const text=(value:string,y:number,size:number,color='#fff1cc')=>{
-            const l=uiLabel(panel,value,size,color,true);l.node.setPosition(0,y);l.lineHeight=size+7;return l;
+            const l=uiLabel(panel,value,size,color,true);
+            if (!isPrefabNode(l.node)) { placeRuntime(l.node,0,y); l.lineHeight=size+7; }
+            return l;
         };
         this.title=text('',255,23,'#ffdf92');
         this.summary=text('',194,16);
         for (let i=1;i<=3;i++) {
             const x=(i-2)*269;
-            const icon=art.sprite(panel,'PathArt_'+i,72);icon.node.setPosition(x,122);
+            const icon=art.sprite(panel,'PathArt_'+i,72);placeRuntime(icon.node,x,122);
             art.show(icon,['','yard/hen_gold','yard/chick_gold','yard/house_1'][i]);
             const b=uiButton(panel,'Path_'+i,248,74,'','#326154',()=>{
                 this.choice=i;this.generation=s.farm.generation;this.paint();
             },paintSign);
-            b.label.fontSize=16;b.label.lineHeight=23;b.node.setPosition(x,41);this.options.push(b);
+            if (!isPrefabNode(b.label.node)) b.label.fontSize = 16;if (!isPrefabNode(b.label.node)) b.label.lineHeight = 23;placeRuntime(b.node,x,41);this.options.push(b);
         }
         text('每代可改选一项，替换上一代效果。加成在第 3 次传承达到上限。',-26,15,'#a9e9d4');
         text('保留  ·  农场等级、永久建筑、图鉴、装备、转职、卡册和指定种鸡',-66,16);
@@ -53,7 +55,7 @@ export class LegacyView {
             }
             this.node.active=false;done();
         },paintSign);
-        this.confirm.node.setPosition(136,-235);
+        placeRuntime(this.confirm.node,136,-235);
     }
     open() {this.node.active=true;this.choice=0;this.paint();}
     private paint() {
@@ -70,6 +72,6 @@ export class LegacyView {
         this.confirm.node.active=!!k && !this.s.legacyBlock;
         this.confirm.updateText(`确认传承 · ${PATHS[k]}`);
         this.back.updateText(k?'取消选择':'返回成长');
-        this.back.node.setPosition(this.confirm.node.active?-136:0,-235);
+        placeRuntime(this.back.node,this.confirm.node.active?-136:0,-235);
     }
 }

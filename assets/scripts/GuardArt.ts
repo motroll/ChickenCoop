@@ -1,4 +1,4 @@
-import { Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D, UITransform } from 'cc';
+import { Graphics, Label, Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D, UITransform } from 'cc';
 import { CONFIG } from './Config';
 import { TowerType } from './Types';
 import { uiLabel } from './UIKit';
@@ -79,7 +79,15 @@ export class GuardArt {
         // 没有预制体骨架时必须新建节点，不能走 uiNode：它按名字复用已有子节点，
         // 会让同类型的第二座护卫直接拿到第一座的 sprite —— 于是同一类护卫只有一座
         // 有模型，其余的只剩底座（底座是 Graphics 每帧画的，所以看起来"模型丢了"）。
-        const node = authored || spawnSlot(parent, name, size);
+        let node = authored || spawnSlot(parent, name, size);
+        // A malformed/old prefab may have left a Graphics or Label on the
+        // authored slot.  Never add a second renderable to that same node:
+        // use an explicit child slot so the art still appears and Cocos does
+        // not emit "Can't add renderable component ... already have one".
+        if (!node.getComponent(Sprite) && (node.getComponent(Graphics) || node.getComponent(Label))) {
+            const child = node.getChildByName('__RuntimeSprite') || spawnSlot(node, '__RuntimeSprite', size);
+            node = child;
+        }
         const sprite = node.getComponent(Sprite) || node.addComponent(Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         return sprite;

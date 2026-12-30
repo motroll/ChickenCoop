@@ -1,5 +1,5 @@
-import { Graphics, Label, Node, Sprite, UITransform } from 'cc';
-import { PrefabUI, uiPart } from './PrefabUI';
+import { Graphics, Label, Node, Sprite } from 'cc';
+import { isPrefabNode, placeRuntime, PrefabUI, sizeRuntime, uiPart } from './PrefabUI';
 import { FarmSave } from './FarmSave';
 import { GuardArt } from './GuardArt';
 import { insert, meter, ticket } from './MarketArt';
@@ -35,14 +35,16 @@ export class PassView {
     constructor(n:Node,private s:Sim,private save:FarmSave,private art:GuardArt,private info:Label,private note:Label,openAccount:()=>void) {
         n=PrefabUI.mount(n,'Pass',936,640).getChildByName('PassBoard')!;
         const text=(x:number,y:number,size=15,color='#fff0c8')=>{
-            const l=uiLabel(n,'',size,color,true);l.lineHeight=size+6;l.node.setPosition(x,y);return l;
+            const l=uiLabel(n,'',size,color,true);
+            if (!isPrefabNode(l.node)) { l.lineHeight=size+6; placeRuntime(l.node,x,y); }
+            return l;
         };
         const button=(id:string,v:string,x:number,y:number,w:number,fn:()=>void)=>{
-            const b=uiButton(n,id,w,39,v,'#266350',fn,paintSign);b.node.setPosition(x,y);return b;
+            const b=uiButton(n,id,w,39,v,'#266350',fn,paintSign);placeRuntime(b.node,x,y);return b;
         };
         this.title=text(-236,127,18,'#ffe093');
-        this.plate=art.sprite(n,'PassArt',350);this.plate.node.setPosition(-236,25);
-        this.plate.node.getComponent(UITransform)!.setContentSize(350,153);
+        this.plate=art.sprite(n,'PassArt',350);placeRuntime(this.plate.node,-236,25);
+        sizeRuntime(this.plate.node,350,153);
         onReveal(this.plate.node,.95);
         for(const dir of [-1,1])button(dir<0?'PrevTheme':'NextTheme',dir<0?'‹':'›',-236+dir*152,127,40,()=>{
             this.chosen=(this.chosen+THEMES.length+dir)%THEMES.length;this.paint();reveal(this.plate.node,.96);
@@ -51,36 +53,36 @@ export class PassView {
         this.breed=button('PassHatch','',-326,-111,169,()=>this.incubate());
         this.dress=button('PassDress','',-146,-111,169,()=>this.changeHouse());
         this.rank=text(191,139,16,'#ffe093');
-        this.bar=uiPart(n,'RankProgress',Graphics);this.bar.node.setPosition(191,117);
+        this.bar=uiPart(n,'RankProgress',Graphics);placeRuntime(this.bar.node,191,117);
         button('OnlineSeason','线上账本',339,87,138,openAccount);
         ['本地任务','段位奖励'].forEach((v,i)=>this.tabs.push(button('PassMode_'+i,v,44+147*i,87,140,()=>{
             this.rewards=!!i;this.paint();
         })));
         const ink=(parent:Node,str:string,x:number,y:number,size=15,color='#62381f')=>{
-            const l=uiLabel(parent,str,size,color,true);l.node.setPosition(x,y);return l;
+            const l=uiLabel(parent,str,size,color,true);placeRuntime(l.node,x,y);return l;
         };
         this.track=insert(n,art,'track',191,-38,442,350);
         const road=uiPart(this.track,'Road',Graphics);
         road.strokeColor=hexColor('#b98944');road.lineWidth=3;
         road.moveTo(-194,76);road.lineTo(-194,-76);road.stroke();
         GOALS.forEach((goal,j)=>{
-            const row= this.track.getChildByName('Tier_'+j)!;row.setPosition(0,75-j*37.5);
-            const pin=uiPart(row,'Pin',Graphics);pin.node.setPosition(-194,0);
+            const row= this.track.getChildByName('Tier_'+j)!;placeRuntime(row,0,75-j*37.5);
+            const pin=uiPart(row,'Pin',Graphics);placeRuntime(pin.node,-194,0);
             ink(row,RANKS[j+1],-156,0,15);ink(row,goal+' 分',-104,0,13,'#82512a');
-            const icon=art.sprite(row,'Gift',33);icon.node.setPosition(-55,0);onReveal(icon.node,.75,j*.03);
+            const icon=art.sprite(row,'Gift',33);placeRuntime(icon.node,-55,0);onReveal(icon.node,.75,j*.03);
             this.rows.push({icon,pin,gift:ink(row,'',47,0,14),state:ink(row,'',172,0,14)});
         });
-        this.jobs= n.getChildByName('PassJobs')!;this.jobs.setPosition(191,-38);
+        this.jobs= n.getChildByName('PassJobs')!;placeRuntime(this.jobs,191,-38);
         ink(this.jobs,'每日任务',-110,77,16,'#ffdf8c');
         this.week=ink(this.jobs,'',110,77,16,'#ffdf8c');
         for(const weekly of [false,true])TASKS.forEach((task,q)=>{
             const x=weekly?110:-110,y=46-q*47;
-            const bar=uiPart(this.jobs,`TaskMeter_${this.counters.length}`,Graphics);bar.node.setPosition(x,y-17);
+            const bar=uiPart(this.jobs,`TaskMeter_${this.counters.length}`,Graphics);placeRuntime(bar.node,x,y-17);
             this.counters.push({label:ink(this.jobs,'',x,y,14,'#fff2cd'),bar});
         });
         this.reset=ink(this.jobs,'',0,-86,14,'#eed599');
         this.claim=uiButton(n,'PassCollect',286,44,'','#b05220',()=>this.collect(),ticket);
-        this.claim.node.setPosition(125,-230);this.claim.label.fontSize=16;
+        placeRuntime(this.claim.node,125,-230);if (!isPrefabNode(this.claim.label.node)) this.claim.label.fontSize = 16;
     }
     private commit(msg:string) {
         const ok=this.save.flush();

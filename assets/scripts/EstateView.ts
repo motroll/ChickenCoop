@@ -1,3 +1,4 @@
+import { isPrefabNode, placeRuntime } from './PrefabUI';
 import { Graphics, Label, Node, Sprite } from 'cc';
 import { board, paintSign } from './FarmBoard';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -27,10 +28,14 @@ export class EstateView {
     constructor(parent:Node, private s:Sim, private save:FarmSave, private art:GuardArt, back:()=>void) {
         const panel=this.node=board(parent,art,'EstateBoard','oak',0,0,936,640);
         const text=(x:number,y:number,size:number,color:string,bold=false)=>{
-            const l=uiLabel(panel,'',size,color,bold);l.node.setPosition(x,y);l.lineHeight=size+6;return l;
+            const l=uiLabel(panel,'',size,color,bold);
+            if (!isPrefabNode(l.node)) { placeRuntime(l.node,x,y); l.lineHeight=size+6; }
+            return l;
         };
         const button=(id:string,x:number,y:number,w:number,h:number,title:string,fn:()=>void)=>{
-            const b=uiButton(panel,id,w,h,title,jade,fn,paintSign);b.node.setPosition(x,y);b.label.fontSize=15;return b;
+            const b=uiButton(panel,id,w,h,title,jade,fn,paintSign);placeRuntime(b.node,x,y);
+            if (!isPrefabNode(b.label.node)) if (!isPrefabNode(b.label.node)) b.label.fontSize = 15;
+            return b;
         };
         this.title=text(0,258,23,'#ffe3a1',true);
         const divNode = uiNode('Dividers', panel);
@@ -39,7 +44,7 @@ export class EstateView {
         const rows=[176,88,-4,-99];
         rows.forEach((y,i)=>{
             if(i) {g.fillColor=rgba('#edcf92',.32);g.rect(-392,y+46,784,1);g.fill();}
-            const pic=art.sprite(panel,'EstateIcon_'+i,68);pic.node.setPosition(-322,y);this.portraits.push(pic);
+            const pic=art.sprite(panel,'EstateIcon_'+i,68);placeRuntime(pic.node,-322,y);this.portraits.push(pic);
             this.names.push(text(-161,y,17,'#ffde8a',true));
             this.details.push(text(68,y,15,'#dcf5dd'));
             if (i<2) return;
@@ -49,7 +54,7 @@ export class EstateView {
                     else this.recipe=(this.recipe+RECIPES.length+d)%RECIPES.length;
                     this.paint();
                 });
-                b.label.fontSize=24;b.updateBg(blue);
+                if (!isPrefabNode(b.label.node)) b.label.fontSize = 24;b.updateBg(blue);
             }
         });
         art.show(this.portraits[0],'yard/chick_gold');art.show(this.portraits[1],'yard/house_1');

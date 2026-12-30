@@ -1,4 +1,4 @@
-import { Button, Component, instantiate, Layers, Node, Prefab, resources, UITransform } from 'cc';
+import { Button, Component, Graphics, instantiate, Label, Layers, Node, Prefab, resources, Sprite, UITransform } from 'cc';
 
 // 已直接绑定控件的页面不能退回空节点，也不能覆盖编辑器布局。
 const boundScreens = ['Daily', 'Login', 'Coin', 'World', 'Board', 'Hud', 'Cockfight', 'Panels', 'Growth', 'Workshop', 'Album', 'Shortcuts', 'Errand', 'Atlas', 'Estate', 'Arena', 'Adventure', 'Life', 'Report', 'Pass', 'Legacy', 'Sneak', 'VillageMap'];
@@ -23,6 +23,49 @@ export function uiPart<T extends Component>(root: Node, path: string, type: new 
     const part = node.getComponent(type);
     if (!part) throw new Error(`[PrefabUI] ${root.name}/${path} 缺少组件 ${type.name}`);
     return part;
+}
+
+/** Authored nodes are the layout source of truth; runtime nodes are fallbacks. */
+export function isPrefabNode(node: Node | null | undefined): boolean {
+    if (!node) return false;
+    // Cocos 3.8 keeps PrefabInfo on instantiated nodes.  The two fields are
+    // intentionally checked together because older preview builds exposed
+    // `_prefab` while newer editor builds may expose the public-ish alias.
+    const n = node as any;
+    return !!(n._prefab || n._prefabInfo || n.__prefab);
+}
+
+/** Apply a fallback position only when the node was created at runtime. */
+export function placeRuntime(node: Node, x: number, y: number, z = 0): Node {
+    if (!isPrefabNode(node)) node.setPosition(x, y, z);
+    return node;
+}
+
+/** Resize only fallback nodes.  A designer-authored UITransform is editable
+ * in Cocos and must not be replaced by the old runtime default dimensions. */
+export function sizeRuntime(node: Node, width: number, height: number): Node {
+    if (!isPrefabNode(node)) node.getComponent(UITransform)?.setContentSize(width, height);
+    return node;
+}
+
+/**
+ * Return an editable Graphics slot without ever putting two renderable
+ * components on the same node.  Older runtime helpers blindly called
+ * addComponent(Graphics) on Sprite-backed prefab nodes, which produced the
+ * Cocos warning "already have one" and left the overlay missing.
+ */
+export function runtimeGraphics(node: Node): Graphics {
+    const current = node.getComponent(Graphics);
+    if (current) return current;
+    if (node.getComponent(Sprite) || node.getComponent(Label)) {
+        const child = node.getChildByName('__RuntimeGraphics') || new Node('__RuntimeGraphics');
+        if (!child.parent) {
+            child.layer = node.layer;
+            node.addChild(child);
+        }
+        return child.getComponent(Graphics) || child.addComponent(Graphics);
+    }
+    return node.addComponent(Graphics);
 }
 
 export function uiClick(root: Node, path: string, callback: () => void): Node {

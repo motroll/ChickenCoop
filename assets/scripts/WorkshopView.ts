@@ -1,4 +1,4 @@
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, PrefabUI, placeRuntime, runtimeGraphics } from './PrefabUI';
 import { CAPTAINS, FRIENDS, nickname, companion, reunionDue, promiseText } from './FarmLife';
 import { packPlan } from './WildPacks';
 import { VEIL_RANGE, regroupDelay, ELITE_BONUS, BOSS_BONUS, surgeBonus, SURGE_INTERVAL, gearPercent, canChoose, chooseTrial, ORE, PRICES, prize as trialPrize, refine, refineBlock, STATS, TACTICS, TRIALS } from './NightWatch';
@@ -79,24 +79,26 @@ function text(n: Node, str: string, x: number, y: number, size = 16, color = '#f
     const authored = n.children.filter(child => child.name === key)[index];
     const label = authored?.getComponent(Label) || makeLabel(n, str, size, color, true);
     label.string = str;
-    label.fontSize = size;
-    label.lineHeight = size + 5;
-    label.color = hexColor(color);
-    label.isBold = true;
+    if (!isPrefabNode(label.node)) {
+        label.fontSize = size;
+        label.lineHeight = size + 5;
+        label.color = hexColor(color);
+        label.isBold = true;
+    }
     label.node.name = authored ? key : label.node.name;
-    label.node.setPosition(x, y);
+    placeRuntime(label.node,x, y);
     return label;
 }function button(n: Node, id: string, title: string, x: number, y: number, w: number, h: number, click: () => void, color = jade) {
     const btn = makeButton(n, id, w, h, title, color, click, paintSign);
-    btn.node.setPosition(x, y);
-    btn.label.fontSize = 16; btn.label.lineHeight = 21;
+    placeRuntime(btn.node,x, y);
+    if (!isPrefabNode(btn.label.node)) { btn.label.fontSize = 16; btn.label.lineHeight = 21; }
     return btn;
 }
 
 /** Runtime-created decorative nodes do not necessarily carry a Graphics component.
  * Keep the drawing code safe while preserving authored prefab components when present. */
 function graphics(node: Node): Graphics {
-    return node.getComponent(Graphics) || node.addComponent(Graphics);
+    return runtimeGraphics(node);
 }
 
 /** The clock stops while this board is open. Only user actions redraw the lists. */
@@ -232,16 +234,16 @@ export class WorkshopView {
                 this.save.flush();this.update();Sfx.playBuild();
             }
         },amber);
-        this.lamp.label.fontSize=14;this.lamp.label.node.setPosition(16,0);
+        if (!isPrefabNode(this.lamp.label.node)) this.lamp.label.fontSize = 14; placeRuntime(this.lamp.label.node,16,0);
         const lantern=art.sprite(this.lamp.node,'WatchLantern',34);
-        lantern.node.setPosition(-79,0);art.show(lantern,'yard/board_icon_lantern');
+        placeRuntime(lantern.node,-79,0);art.show(lantern,'yard/board_icon_lantern');
         this.watchEntry=button(shortcuts,'WatchEntry','',-119,-222,498,64,()=>{
             if (!canChoose(s) || this.blocked() || this.hideHint() || this.open) return;
             this.show();this.onTrial=true;this.switchTo(7);
         },amber);
-        this.watchEntry.label.node.setPosition(18,0);
+        placeRuntime(this.watchEntry.label.node,18,0);
         const crest=art.sprite(this.watchEntry.node,'TrialCrest',43);
-        crest.node.setPosition(-211,0);art.show(crest,'yard/gear_lion');
+        placeRuntime(crest.node,-211,0);art.show(crest,'yard/gear_lion');
         this.hint=button(shortcuts,'StarterHint','',-119,-222,498,64,()=>{
             if (this.blocked() || this.hideHint() || this.open) return;
             if (this.lessonTarget && this.inspect) {
@@ -251,15 +253,15 @@ export class WorkshopView {
             }
             this.show(); this.switchTo(4);
         },jade);
-        this.hint.label.node.setPosition(18,0);
-        this.guideIcon=art.sprite(this.hint.node,'Coach',47);this.guideIcon.node.setPosition(-211,0);
+        placeRuntime(this.hint.label.node,18,0);
+        this.guideIcon=art.sprite(this.hint.node,'Coach',47);placeRuntime(this.guideIcon.node,-211,0);
         this.entry = button(shortcuts, 'WorkshopEntry', '工坊', 0, -310, 210, 56, () => this.show(), blue);
-        this.entry.label.node.setPosition(16, 0);
+        placeRuntime(this.entry.label.node,16, 0);
         const stamp = art.sprite(this.entry.node, 'Badge', 40);
-        stamp.node.setPosition(-75, 0); art.show(stamp, 'yard/board_icon_workshop');
-        this.find=makeNode('RoyalFind',shortcuts,402,62);this.find.setPosition(-119,-222);
+        placeRuntime(stamp.node,-75, 0); art.show(stamp, 'yard/board_icon_workshop');
+        this.find=makeNode('RoyalFind',shortcuts,402,62);placeRuntime(this.find,-119,-222);
         paintSign(graphics(this.find),402,62,'#462e26',false);
-        this.findArt=art.sprite(this.find,'RoyalGear',49);this.findArt.node.setPosition(-152,0);
+        this.findArt=art.sprite(this.find,'RoyalGear',49);placeRuntime(this.findArt.node,-152,0);
         this.findTitle=text(this.find,'',22,11,17);
         this.findInfo=text(this.find,'',22,-11,14,'#fff2d0');
         this.overlay = PrefabUI.mount(dialogs, 'Workshop', 1280, 720);
@@ -276,16 +278,16 @@ export class WorkshopView {
                 this.onTrial=false;
                 this.switchTo(i===1 && farmAccess(this.s)<UNLOCK.talents?6:group.pages[0]);
             },paintSign);
-            btn.node.setPosition(420,192-i*96);
-            btn.label.fontSize=15;btn.label.node.setPosition(0,-20);
-            const icon=art.sprite(btn.node,'Chapter',40);icon.node.setPosition(0,10);
+            placeRuntime(btn.node,420,192-i*96);
+            if (!isPrefabNode(btn.label.node)) btn.label.fontSize = 15; placeRuntime(btn.label.node,0,-20);
+            const icon=art.sprite(btn.node,'Chapter',40);placeRuntime(icon.node,0,10);
             art.show(icon,'yard/'+symbols[i]);this.groupIcons.push(icon);this.tabs.push(btn);
         });
         const close=makeButton(panel,'CloseWorkshop',48,48,'×','#a24028',()=>this.setOpen(false),paintSign);
-        close.node.setPosition(367,267);close.label.fontSize=29;
+        placeRuntime(close.node,367,267);if (!isPrefabNode(close.label.node)) close.label.fontSize = 29;
         for(let i=0;i<3;i++) {
             const btn=makeButton(panel,'BookSub_'+i,143,45,'',jade,()=>this.pickSub(i),bookmark);
-            btn.label.fontSize=17;this.subs.push(btn);
+            if (!isPrefabNode(btn.label.node)) btn.label.fontSize = 17;this.subs.push(btn);
         }
         for (let i = 0; i < 8; i++) this.sheets.push(makeNode('Page_' + i, panel));
         // 一行"这页怎么用"，每个页签的入口动作不同，光看标题猜不出来
@@ -304,26 +306,26 @@ export class WorkshopView {
                 this.royal=!!i;this.design=i*CORE_DESIGNS;
                 this.refresh();reveal(this.tab===3?kits:this.forge,.97);
             },bookmark);
-            btn.node.setPosition(-322+i*143,169);btn.label.fontSize=16;this.family.push(btn);
+            placeRuntime(btn.node,-322+i*143,169);if (!isPrefabNode(btn.label.node)) btn.label.fontSize = 16;this.family.push(btn);
         });
         DESIGNS.forEach((d,i)=>{
             const btn=button(this.forge,'Refine_'+i,'',(i%3-1)*264,99-Math.floor((i%CORE_DESIGNS)/3)*81,250,70,()=>{
                 this.design=i;this.refresh();
             });
-            const pic=art.sprite(btn.node,'ForgeIcon',49);pic.node.setPosition(-86,0);
-            art.show(pic,'yard/gear_'+d.icon);btn.label.node.setPosition(20,0);
-            btn.label.fontSize=15;this.designs.push(btn);
+            const pic=art.sprite(btn.node,'ForgeIcon',49);placeRuntime(pic.node,-86,0);
+            art.show(pic,'yard/gear_'+d.icon);placeRuntime(btn.label.node,20,0);
+            if (!isPrefabNode(btn.label.node)) btn.label.fontSize = 15;this.designs.push(btn);
         });
         text(this.forge,'同款所有品质共享精炼 · 每级主属性 +1 个百分点 · 不消耗装备 · 重建保留',0,-122,15,'#b7f2df');
         this.forecastPlan=text(this.trials,'',0,114,15,'#ffdf8c');
         for(let i=0;i<6;i++) {
-            const badge=makeNode('ChapterSeal'+i,this.trials,83,32);badge.setPosition(-349+i*88,157);
+            const badge=makeNode('ChapterSeal'+i,this.trials,83,32);placeRuntime(badge,-349+i*88,157);
             paintSign(graphics(badge),83,32,'#563823',false);
             this.medals.push(text(badge,'',0,0,14,'#ffde7c'));
         }
         TRIALS.forEach((name,i)=>{
             const y=54-i*74;
-            const pic=art.sprite(this.trials,'TrialArt_'+i,49);pic.node.setPosition(-365,y);
+            const pic=art.sprite(this.trials,'TrialArt_'+i,49);placeRuntime(pic.node,-365,y);
             art.show(pic,'yard/'+['board_icon_nest','board_elite_iron','gear_lion'][i]);
             const btn=button(this.trials,'Trial_'+i,name,303,y,170,52,()=>{
                 if (s.wave%5===0 && !canChoose(s)) return;
@@ -334,7 +336,7 @@ export class WorkshopView {
         BONDS.forEach((b,i)=>{
             const y=111-i*69;
             const guards=b.pair.map((type,j)=>{
-                const pic=art.sprite(bonds,'Partner_'+type,62);pic.node.setPosition(-364+j*72,y);
+                const pic=art.sprite(bonds,'Partner_'+type,62);placeRuntime(pic.node,-364+j*72,y);
                 return pic;
             });
             this.bonds.push({guards,plus:text(bonds,'+',-328,y,18),name:text(bonds,'',-198,y+11,18),
@@ -345,7 +347,7 @@ export class WorkshopView {
         },blue);
         for (const i of [0,1]) {
             const x=i?207:-207;
-            const pic=art.sprite(hatchery,'Parent_'+i,77);pic.node.setPosition(x-75,104);
+            const pic=art.sprite(hatchery,'Parent_'+i,77);placeRuntime(pic.node,x-75,104);
             this.choices.push({pic,desc:text(hatchery,'',x+32,104,16)});
             for (const dir of [-1,1]) button(hatchery,'Pick_'+i+'_'+dir,dir<0?'‹':'›',x+dir*163,104,47,46,()=>{
                 const hens=this.adults();
@@ -360,7 +362,7 @@ export class WorkshopView {
         this.clutch=text(hatchery,'',0,12,15,'#cff3d9');
         LINES.forEach((line,i)=>{
             const x=(i-1)*268;
-            const pic=art.sprite(hatchery,'Line_'+i,76); pic.node.setPosition(x-85,-69);
+            const pic=art.sprite(hatchery,'Line_'+i,76); placeRuntime(pic.node,x-85,-69);
             this.art.show(pic,'yard/hen_'+line.key);
             this.varieties.push({pic,label:text(hatchery,'',x+35,-69,15)});
         });
@@ -374,7 +376,7 @@ export class WorkshopView {
         this.owner=text(kits,'',0,123,16);
         SETS.forEach((set,i)=>{
             const x=(i%CORE_SETS-1)*271;
-            const card=makeNode('Kit_'+i,kits);card.setPosition(x,0);
+            const card=makeNode('Kit_'+i,kits);placeRuntime(card,x,0);
             const trim=graphics(card);
             trim.fillColor=rgba('#112f29',.76);trim.roundRect(-129,-137,258,238,16);trim.fill();
             trim.strokeColor=rgba(set.color,.64);trim.lineWidth=1.5;trim.roundRect(-126,-134,252,232,14);trim.stroke();
@@ -383,7 +385,7 @@ export class WorkshopView {
             const items:Label[]=[], pics:Sprite[]=[];
             for (let k=0;k<3;k++) {
                 const px=(k-1)*76;
-                const pic=art.sprite(card,'SetArt_'+i+'_'+k,48);pic.node.setPosition(px,39);
+                const pic=art.sprite(card,'SetArt_'+i+'_'+k,48);placeRuntime(pic.node,px,39);
                 art.show(pic,'yard/gear_'+DESIGNS[3*i+k].icon);
                 pics.push(pic);
                 items.push(text(card,'',px,6,13));
@@ -400,13 +402,13 @@ export class WorkshopView {
             this.kits.push({card,source,button:btn,items,pics});
         });
         this.lessonRoad=graphics(makeNode('Milestones',lessons));
-        const journal=art.sprite(lessons,'TaskBook',144);art.show(journal,'yard/board_route_life');journal.node.setPosition(-282,33);
+        const journal=art.sprite(lessons,'TaskBook',144);art.show(journal,'yard/board_route_life');placeRuntime(journal.node,-282,33);
         const paper=makeNode('Paper',lessons); const task=graphics(paper);task.fillColor=hexColor('#ffebbd');
         task.roundRect(-169,-70,528,202,22);task.fill();
         this.lessonDone=text(lessons,'全部手记已完成',95,33,24,'#693815');
         LESSONS.forEach((task,i)=>{
             const y=130-LESSON_ORDER.indexOf(i)*41;
-            const pic=art.sprite(lessons,'LessonIcon_'+i,40); pic.node.setPosition(-374,y);
+            const pic=art.sprite(lessons,'LessonIcon_'+i,40); placeRuntime(pic.node,-374,y);
             art.show(pic,'yard/gear_'+GEAR[task.item-1].icon);
             const name=text(lessons,task.name,95,94,23,'#693815');
             const desc=text(lessons,'',95,47,16,'#6a4625');
@@ -414,14 +416,14 @@ export class WorkshopView {
                 if (!takePrize(s,i)) return;
                 this.commit();Sfx.playSell();
             });
-            btn.label.fontSize=15;
+            if (!isPrefabNode(btn.label.node)) btn.label.fontSize = 15;
             this.lessons.push({button:btn,desc,icon:pic,name});
         });
         this.mute=button(lessons,'MuteGuide','',-193,-222,203,44,()=>{
             s.rookie.muted=!s.rookie.muted;this.commit();
         },blue);
         // 试衣台：护卫站在中间、三个槽贴在人身上——原来三行横条只有文字，看不出"穿"了什么
-        const stage=makeNode('FitStage',gear,334,334);stage.setPosition(-257,28);
+        const stage=makeNode('FitStage',gear,334,334);placeRuntime(stage,-257,28);
         const sg=graphics(stage);sg.fillColor=hexColor('#c18c48');sg.roundRect(-169,-169,338,338,26);sg.fill();
         const backdrop=art.sprite(stage,'Woodshop',334);art.show(backdrop,'yard/board_forge');
         const guardName=makeNode('GuardName',stage); const bar=graphics(guardName);
@@ -430,7 +432,7 @@ export class WorkshopView {
         button(stage,'NextGuard','›',142,130,40,40,()=>this.cycle(1),blue);
         this.stats=text(stage,'',0,143,18,'#fff1c2');
         this.score=text(stage,'',0,116,14,'#ffdb86');
-        this.portrait=art.sprite(stage,'Portrait',150);this.portrait.node.setPosition(0,15);
+        this.portrait=art.sprite(stage,'Portrait',150);placeRuntime(this.portrait.node,0,15);
         this.portrait.node.on(Node.EventType.TOUCH_END,()=>this.inspectLife(2,s.towers[this.guard]?.id));
         this.statLine=text(gear,'',-257,-126,14,'#fff1cb');
         const spots=[[-380,48],[-134,48],[-257,-67]];
@@ -438,19 +440,19 @@ export class WorkshopView {
             const btn=makeButton(gear,'Slot_'+i,68,68,'','#ad8150',()=>{
                 this.slot=i;this.picked=0;this.refresh();
             },gearSocket);
-            btn.node.setPosition(x,y);this.slots.push(btn);this.addIcon(btn,0,42,4);
+            placeRuntime(btn.node,x,y);this.slots.push(btn);this.addIcon(btn,0,42,4);
         });
         this.gearPage=text(gear,'',124,174,18,'#ffdb87');
         this.bagFilter=makeButton(gear,'BagFilter',139,40,'只看兽王',blue,()=>{
             this.relicOnly=!this.relicOnly;this.page=0;this.turn(0);
         },bookmark);
-        this.bagFilter.node.setPosition(228,174);this.bagFilter.label.fontSize=16;
+        placeRuntime(this.bagFilter.node,228,174);if (!isPrefabNode(this.bagFilter.label.node)) this.bagFilter.label.fontSize = 16;
         this.bagTurns.push(button(gear,'GearPrev','‹',332,174,36,36,()=>this.turn(-1),blue),
             button(gear,'GearNext','›',379,174,36,36,()=>this.turn(1),blue));
         const liningNode=makeNode('InventoryLining',gear); const lining=graphics(liningNode);
         lining.fillColor=rgba('#0c211d',.57);lining.roundRect(-65,-137,484,277,22);lining.fill();
         this.emptyBag=makeNode('EmptyBag',gear);
-        const parcel=art.sprite(this.emptyBag,'Supply',124);art.show(parcel,'yard/board_route_errand');parcel.node.setPosition(177,36);
+        const parcel=art.sprite(this.emptyBag,'Supply',124);art.show(parcel,'yard/board_route_errand');placeRuntime(parcel.node,177,36);
         text(this.emptyBag,'背包里还没有闲置装备',177,-50,19);
         text(this.emptyBag,'完成手记或击败首领，收集第一件装备',177,-83,15,'#c5e2ca');
         for(let i=0;i<BAG_SIZE;i++) {
@@ -458,15 +460,15 @@ export class WorkshopView {
                 const item=this.inventory()[this.page*BAG_SIZE+i];
                 if(item){this.picked=item.id;this.slot=-1;this.refresh();reveal(btn.node,.89);}
             },gearSocket);
-            btn.node.setPosition(-9+(i%BAG_COLS)*93,90-Math.floor(i/BAG_COLS)*90);
+            placeRuntime(btn.node,-9+(i%BAG_COLS)*93,90-Math.floor(i/BAG_COLS)*90);
             this.stock.push(btn);this.addIcon(btn,0,50,5);
         }
         this.wear = button(gear, 'Wear', '', -209, -222, 190, 44, () => this.change());
         this.fuse=makeButton(gear,'Fuse',184,44,'',amber,()=>this.merge(),bookmark);
-        this.fuse.node.setPosition(0,-222);this.fuse.label.fontSize=15;
+        placeRuntime(this.fuse.node,0,-222);if (!isPrefabNode(this.fuse.label.node)) this.fuse.label.fontSize = 15;
         for (let i = 0; i < 5; i++) {
             const y = 126 - i * 49;
-            const bird = art.sprite(birds, 'Bird_' + i, 44); bird.node.setPosition(-367, y);
+            const bird = art.sprite(birds, 'Bird_' + i, 44); placeRuntime(bird.node,-367, y);
             bird.node.on(Node.EventType.TOUCH_END,()=>this.inspectLife(0,s.chickens[this.page*5+i]?.id));
             const info = text(birds, '', -228, y, 15);
             const effect = text(birds, '', 47, y, 14, '#c6f3da');
@@ -499,7 +501,7 @@ export class WorkshopView {
         this.next = button(panel, 'BookNext', '下一页', 200, -110, 112, 38, () => this.turn(1), blue);
         this.counter = text(panel, '', 0, -110, 15);
         this.note = text(panel, '', 0, -176, 15, '#602f1a');
-        makeButton(panel,'WorkshopBack',158,44,'‹  返回农场',blue,()=>this.setOpen(false),bookmark).node.setPosition(218,-222);
+        placeRuntime(makeButton(panel,'WorkshopBack',158,44,'‹  返回农场',blue,()=>this.setOpen(false),bookmark).node,218,-222);
         this.overlay.active = false; this.update();
     }
     private adults() {return this.s.chickens.filter(c=>c.type==='adult');}
@@ -527,7 +529,7 @@ export class WorkshopView {
     }
     private addIcon(btn: UIButton, x: number, size: number, y = 0) {
         const icon = this.art.sprite(btn.node, 'ItemIcon', size);
-        icon.node.setPosition(x, y); this.icons.push(icon);
+        placeRuntime(icon.node,x, y); this.icons.push(icon);
     }
     public update() {
         const s=this.s, r=s.rookie;
@@ -621,11 +623,11 @@ export class WorkshopView {
         this.picked = this.inventory()[0]?.id || 0;
         const gi = Math.max(0, GROUPS.findIndex(g => g.pages.includes(tab)));
         const group = GROUPS[gi];
-        this.groupTitle.node.setPosition(gi<2?-314:0,270);
+        placeRuntime(this.groupTitle.node,gi<2?-314:0,270);
         this.groupTitle.string=['护卫工坊','鸡群与羁绊','定向繁育','流派图谱','农场手记'][gi];
         this.tabs.forEach((btn,i)=>{
             btn.node.active = true;
-            btn.node.setPosition(i===gi?477:490,192-i*96);
+            placeRuntime(btn.node,i===gi?477:490,192-i*96);
             const open = GROUPS[i].pages.some(p => visible.includes(p));
             this.groupIcons[i].color=hexColor(open?'#ffffff':'#968a78');
             btn.updateBg(i===gi ? amber : open ? jade : '#4b4f47');
@@ -636,7 +638,7 @@ export class WorkshopView {
         this.subs.forEach((btn,j)=>{
             btn.node.active = j < count;
             if (j < count) {
-                btn.node.setPosition((j-(count-1)/2)*145+16,268);
+                placeRuntime(btn.node,(j-(count-1)/2)*145+16,268);
                 btn.updateText(SUBS[first+j]);
                 const open = visible.includes(group.pages[j]);
                 btn.updateBg(j===group.pages.indexOf(tab) ? amber : open ? '#3d5c4e' : '#4b4f47');
@@ -774,9 +776,9 @@ export class WorkshopView {
         const choosing=this.tab===3 || (this.tab===7 && !this.onTrial);
         this.family.forEach((b,i)=>{b.node.active=choosing;b.updateBg(this.royal===!!i?amber:blue);});
         if (choosing) {
-            this.guide.node.setPosition(144,168);
+            placeRuntime(this.guide.node,144,168);
             this.guide.string=this.tab===3 ? (this.royal?'首猎必掉 · 优先补缺 · 重建保留进度':'同一护卫穿戴两件生效，三件叠加') : '';
-        } else this.guide.node.setPosition(0,195);
+        } else placeRuntime(this.guide.node,0,195);
         this.note.fontSize=15;
         if (this.tab===7) this.refreshWatch();
         else if (this.tab===6) {
@@ -817,7 +819,7 @@ export class WorkshopView {
                 const on=i===cur;
                 icon.node.active=name.node.active=desc.node.active=button.node.active=on;
                 if(!on) return;
-                icon.node.setPosition(-68,-16);button.node.setPosition(111,-16);
+                placeRuntime(icon.node,-68,-16);placeRuntime(button.node,111,-16);
                 const done=!!(r.done & (1<<i)), paid=!!(r.claimed & (1<<i));
                 desc.string=done ? LESSONS[i].hint : lessonHint(s,i);
                 button.updateText(`${paid?'已领':done?'领取':'奖励'} · ${prize(i)}`);
@@ -905,7 +907,7 @@ export class WorkshopView {
             this.bagFilter.node.active=hasRelics;
             this.bagFilter.updateBg(this.relicOnly?amber:blue);
             this.bagFilter.updateText(this.relicOnly?'显示全部':'只看兽王');
-            this.gearPage.node.setPosition(hasRelics?42:124,174);
+            placeRuntime(this.gearPage.node,hasRelics?42:124,174);
             this.gearPage.fontSize=hasRelics?16:18;
             this.gearPage.string=`${this.relicOnly?'兽王专属':'装备背包'} · ${stock.reduce((n,v)=>n+s.bag[v.id],0)} 件`+(this.pages>1?`   ${this.page+1}/${this.pages}`:'');
             this.emptyBag.active=!stock.length;
@@ -926,12 +928,12 @@ export class WorkshopView {
                 if (equipped) {
                     // 槽位牌：图标压在上半，槽名/品质压在下沿，空槽也要看得出这是哪个部位
                     btn.label.fontSize = item?12:15;
-                    btn.label.node.setPosition(0,item?-19:0);
+                    placeRuntime(btn.label.node,0,item?-19:0);
                     btn.label.color = hexColor(item ? TINTS[item.grade] : '#93aea6');
                     btn.updateText(item ? GRADES[item.grade] : SLOTS[i]);
                 } else {
                     btn.label.fontSize = 13;
-                    btn.label.node.setPosition(0,-23);
+                    placeRuntime(btn.label.node,0,-23);
                     btn.label.color = hexColor(item ? TINTS[item.grade] : '#93aea6');
                     btn.updateText(item ? `${GRADES[item.grade]} ×${s.bag[item.id]}` : '');
                 }

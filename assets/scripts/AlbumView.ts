@@ -1,4 +1,4 @@
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, placeRuntime, runtimeGraphics, sizeRuntime, PrefabUI } from './PrefabUI';
 import { validLayout, watchLabel } from './Manor';
 import { paintDecorLayer, paintFestivalMemorial } from './ManorArt';
 import { counterPlan, exampleTrail, replay } from './Sneak';
@@ -11,7 +11,7 @@ import { firstReport, recordFirst, lessonStage } from './Rookie';
 import { NAV } from './Nav';
 import { SCENES } from './Journal';
 import { CHAPTERS } from './Adventure';
-import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform } from 'cc';
+import { BlockInputEvents, Graphics, Label, Node, Sprite } from 'cc';
 import { albumLandingPage, Card, CARDS, KEYS, LIMIT, rank, title, trialLeft } from './Album';
 import { FarmSave } from './FarmSave';
 import { GuardArt, guardFrame } from './GuardArt';
@@ -32,11 +32,15 @@ function text(n: Node, value: string, x: number, y: number, size = 16, color = '
     map.set(key, index + 1); cursors.set(n, map);
     const authored = n.children.filter(child => child.name === key)[index];
     const l = authored?.getComponent(Label) || makeLabel(n, value, size, color, bold);
-    l.string = value; l.fontSize = size; l.color = hexColor(color); l.isBold = bold;
-    l.lineHeight = size + 7; l.node.setPosition(x, y); return l;
+    l.string = value;
+    if (!isPrefabNode(l.node)) {
+        l.fontSize = size; l.color = hexColor(color); l.isBold = bold;
+        l.lineHeight = size + 7; placeRuntime(l.node, x, y);
+    }
+    return l;
 }
 function button(n: Node, id: string, value: string, x: number, y: number, w: number, fn: () => void, color = '#237657', h = 40) {
-    const b = makeButton(n, id, w, h, value, color, fn, paintSign); b.node.setPosition(x, y); return b;
+    const b = makeButton(n, id, w, h, value, color, fn, paintSign); placeRuntime(b.node, x, y); return b;
 }const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + ('0' + Math.floor(seconds % 60)).slice(-2);
 const cream = '#fff1c4', gold = '#ffdf8c';
 
@@ -99,12 +103,12 @@ export class AlbumView {
             if (typeof (this.overlay as any).setScale === 'function') reveal(this.overlay, .985);
             this.show(albumLandingPage(s.album));
         });
-        this.badge.label.node.setPosition(21, 0);
+        placeRuntime(this.badge.label.node,21, 0);
         this.badge.node.active = !NAV.drawer;
         const mask = this.overlay = PrefabUI.mount(dialogs, 'Album', 1280, 720);
         mask.name = 'AlbumOverlay';
         mask.getComponent(BlockInputEvents)!;
-        const shade = mask.getComponent(Graphics) || mask.addComponent(Graphics);
+        const shade = runtimeGraphics(mask);
         shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = this.boardNode = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
         ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领', '农场账本'].forEach((name, i) => {
@@ -119,8 +123,8 @@ export class AlbumView {
             const b = button(this.pages[0], 'Skill_' + key, def.name, (i % 4 - 1.5) * 215, i < 4 ? 98 : -54, 200,
                 () => this.select(key), def.color, 137);
             this.cards.push(b);
-            b.label.node.setPosition(26, 33); b.label.fontSize = 20; b.label.lineHeight = 24;
-            const icon = makeNode('Portrait', b.node); icon.setPosition(-58, 31);
+            placeRuntime(b.label.node,26, 33); if (!isPrefabNode(b.label.node)) b.label.fontSize = 20; if (!isPrefabNode(b.label.node)) b.label.lineHeight = 24;
+            const icon = makeNode('Portrait', b.node); placeRuntime(icon,-58, 31);
             const g = icon.getComponent(Graphics) || icon.addComponent(Graphics); g.fillColor = rgba('#ffefc0', .18); g.circle(0, 0, 29); g.fill();
             art.show(art.sprite(icon, 'CardArt_' + key, 56), 'yard/card_' + key);
             text(b.node, def.tip, 0, -14, 14);
@@ -138,7 +142,7 @@ export class AlbumView {
         this.report = text(book, '', 210, 0, 15, '#522d21');
         for (let i = 0; i < 2; i++) this.tracks.push(button(book, 'Revenge_'+i, '', 115+i*190, -93, 184,
             () => this.quote('revenge', this.client.pursuit[i]), '#973f24'));
-        const tray = makeNode('Letter', panel, 848, 124); tray.setPosition(0, -202);
+        const tray = makeNode('Letter', panel, 848, 124); placeRuntime(tray,0, -202);
         this.status = text(tray, '', 0, 20, 15, '#522d21');
         this.confirm = button(tray, 'PlayCard', '', 0, -20, 236, () => {
             const go = this.action; this.action = null; this.confirm.node.active = false;
@@ -211,16 +215,16 @@ export class AlbumView {
         for (let i=0;i<4;i++) this.rankRows.push(button(n,'Visit_'+i,'',-265,71-i*51,276,()=>this.paintRank(i),'#276751',44));
         this.prevFarm = button(n,'RankPrev','上页',-228,128,72,()=>{this.offset=Math.max(0,this.offset-4);this.paintRank();},'#38577b');
         this.nextFarm = button(n,'RankNext','下页',-148,128,72,()=>{this.offset+=4;this.paintRank();},'#38577b');
-        this.photo=this.art.sprite(n,'FarmPhoto',476);this.photo.node.setPosition(152,4);
-        this.photo.node.getComponent(UITransform)!.setContentSize(476,252);
+        this.photo=this.art.sprite(n,'FarmPhoto',476);placeRuntime(this.photo.node,152,4);
+        sizeRuntime(this.photo.node,476,252);
         for (const x of [-510,235]) {
-            const pic=this.art.sprite(n,'VisitScene_'+x,66);pic.node.setPosition(152+x*.372,-57);
-            pic.node.getComponent(UITransform)!.setContentSize(66,44);this.visiting.push(pic);
+            const pic=this.art.sprite(n,'VisitScene_'+x,66);placeRuntime(pic.node,152+x*.372,-57);
+            sizeRuntime(pic.node,66,44);this.visiting.push(pic);
         }
         const visitGarden = makeNode('VisitGarden', n, 476, 252);
         this.visitingGarden = visitGarden.getComponent(Graphics) || visitGarden.addComponent(Graphics);
-        this.visitingGarden.node.setPosition(152,4);
-        this.house=this.art.sprite(n,'VisitHouse',75);this.house.node.setPosition(115,11);
+        placeRuntime(this.visitingGarden.node,152,4);
+        this.house=this.art.sprite(n,'VisitHouse',75);placeRuntime(this.house.node,115,11);
         for(let i=0;i<24;i++) this.guards.push(this.art.sprite(n,'VisitGuard_'+i,28));
         this.caption=text(n,'',162,148,15,cream,true);
         this.follow=button(n,'FollowFarm','加为好友',125,-222,180,()=>{
@@ -250,7 +254,7 @@ export class AlbumView {
         this.prevFarm.node.active=this.offset>0;this.nextFarm.node.active=this.offset+4<rows.length;
         this.metrics[4].node.active=this.s.farm.level>=VILLAGE;
         this.metrics.forEach((b,i)=>b.updateBg(this.metric===['best','value','power','score','prosperity'][i]?'#a75221':'#38577b'));
-        this.note.node.setPosition(261,190);
+        placeRuntime(this.note.node,261,190);
         this.note.string=rows.length ? `${rows.length} 家 · ${(this.metric==='score'||this.metric==='value') && this.client.online?.account?'线上账本':'本机成绩'} · 点名字参观` : '连接真人鸡栏后，可参观同村农场';
         this.rankRows.forEach((b,i)=>{
             const k=this.offset+i, row=rows[k];b.node.active=!!row;
@@ -266,7 +270,7 @@ export class AlbumView {
         this.visiting.forEach(pic=>pic.node.active=false);
         this.guards.forEach(pic=>pic.node.active=false);
         this.caption.string='';this.message('同步最高波数、鸡群数量、院景和前 24 位护卫站位，加入村庄排行。');
-        this.status.node.setPosition(0,25);
+        placeRuntime(this.status.node,0,25);
         if(!row) return;
         const p=row.preview;
         const scene=Number.isInteger(p.scene) && SCENES[p.scene!] ? p.scene! : 0;
@@ -306,12 +310,12 @@ export class AlbumView {
     private buildRaid(n: Node) {
         const scene=board(n,this.art,'RaidVista','raid',-196,66,432,202);
         this.raidBoss=this.art.sprite(scene,'RaidBoss',126);
-        this.raidBoss.node.setPosition(0,5);
+        placeRuntime(this.raidBoss.node,0,5);
         this.raidRunner=this.art.sprite(scene,'Raider',68);
         this.raidHit=text(scene,'',108,14,22,'#fff5b1',true);
         this.raidRunner.node.active=this.raidHit.node.active=false;
         this.raidTitle=text(scene,'',0,76,18,cream,true);
-        const raidHealth=makeNode('RaidHealth',scene); this.raidBar=raidHealth.getComponent(Graphics) || raidHealth.addComponent(Graphics);
+        const raidHealth=makeNode('RaidHealth',scene); this.raidBar=runtimeGraphics(raidHealth);
         this.raidHealth=text(scene,'',0,-73,15,'#fff9df',true);
         this.raidLeaders=text(n,'',210,104,16,cream,true);
         this.raidReward=text(n,'',210,12,15,gold);
@@ -396,7 +400,7 @@ export class AlbumView {
             this.neighbors.push(p);
             this.names.push(text(p, '', 0, 19, 18, '#fff1bd', true));
             const bell = art.sprite(p, 'DoorBell', 46);
-            bell.node.setPosition(96, 70);
+            placeRuntime(bell.node,96, 70);
             art.show(bell, 'yard/card_trap');
             this.bells.push(bell.node);
             this.details.push(text(p, '', 0, -22, 15, '#543021'));
@@ -417,7 +421,7 @@ export class AlbumView {
     private layoutActions(paged: boolean) {
         this.nextPage.node.active = paged;
         const step = paged ? 168 : 192;
-        this.actions.forEach((b, i) => b.node.setPosition((i - (paged ? 2 : 1.5)) * step, -94));
+        this.actions.forEach((b, i) => placeRuntime(b.node, (i - (paged ? 2 : 1.5)) * step, -94));
     }
     private message(value: string, buttonText = '', fn?: () => void) {
         if(this.map.open)return this.map.message(value,buttonText,fn);

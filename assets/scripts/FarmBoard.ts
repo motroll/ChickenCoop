@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { PrefabUI, uiChild, uiPart, placeRuntime, sizeRuntime } from './PrefabUI';
 import { Graphics, Node, Sprite, UITransform, UIOpacity } from 'cc';
 import { GuardArt } from './GuardArt';
 import { onReveal, uiButton, PANEL_VARIANT, PanelVariant, panelStyle, UI } from './UIKit';
@@ -69,7 +69,7 @@ export function board(n: Node, art: GuardArt, id: string, key: string, x: number
             g.fillColor = hexColor('#633125'); g.rect(-78, 2, 156, 34); g.fill();
         }
     }
-    if (!authoredLayout) uiPart(picture.node, '', UITransform).setContentSize(w, h);
+    sizeRuntime(picture.node,w,h);
     uiPart(picture.node, '', UIOpacity).opacity = Math.round(style.frameAlpha * 255);
     if (!authoredArt && key !== 'oak') {
         picture.spriteFrame = null;
@@ -79,8 +79,8 @@ export function board(n: Node, art: GuardArt, id: string, key: string, x: number
     const glow = uiChild(p, 'PanelTopGlow');
     glow.active = !authoredArt && style.glowAlpha > 0;
     if (!authoredArt && style.glowAlpha > 0) {
-        uiPart(glow, '', UITransform).setContentSize(w - 8, Math.min(92, h * .18));
-        glow.setPosition(0, h / 2 - Math.min(92, h * .18) / 2 - 4);
+        sizeRuntime(glow,w - 8, Math.min(92, h * .18));
+        placeRuntime(glow,0, h / 2 - Math.min(92, h * .18) / 2 - 4);
         const gg = uiPart(glow, '', Graphics);
         gg.fillColor = rgba(UI.panel.glow, style.glowAlpha);
         roundRect(gg, -(w - 8) / 2, -Math.min(92, h * .18) / 2, w - 8, Math.min(92, h * .18), UI.radius - 2);

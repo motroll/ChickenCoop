@@ -20,7 +20,7 @@ import { Sfx } from './Sfx';
 import { Sim } from './Sim';
 import { Tower, TowerType } from './Types';
 import { onReveal, reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime } from './PrefabUI';
 import { hexColor, rgba, roundRect } from './Utils';
 import { board, paintSign } from './FarmBoard';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
@@ -78,7 +78,7 @@ function text(parent: Node, value: string, x: number, y: number, size = 14, colo
             label.node.getComponent(UITransform)!.setAnchorPoint(0, .5);
             label.horizontalAlign = Label.HorizontalAlign.LEFT;
         }
-        label.node.setPosition(x, y);
+        placeRuntime(label.node,x, y);
     }
     return label;
 }
@@ -223,7 +223,7 @@ export class Panels {
             this.views.set(key, view);
         });
         this.loginDot = uiNode('LoginDot', this.tabs.get('farm')!.node);
-        this.loginDot.setPosition(22, 18);
+        placeRuntime(this.loginDot,22, 18);
         const dot = this.loginDot.getComponent(Graphics) || (this.loginDot.getComponent(Sprite) ? null : this.loginDot.addComponent(Graphics));
         if (dot) {
             dot.clear();
@@ -244,12 +244,12 @@ export class Panels {
             this.root.addChild(this.tabs.get(key)!.node);
         }
         this.welcome=uiNode('FirstSteps',this.screen,576,64);
-        this.welcome.setPosition(-120,-300);
+        placeRuntime(this.welcome,-120,-300);
         if (!this.welcome.getComponent(Sprite)) paintSign(this.welcome.getComponent(Graphics) || this.welcome.addComponent(Graphics),576,64,UI.color.green,false);
         const coach=art.sprite(this.welcome,'Coach',46);
-        coach.node.setPosition(-248,0);art.show(coach,'yard/chick_gold');
+        placeRuntime(coach.node,-248,0);art.show(coach,'yard/chick_gold');
         this.step=text(this.welcome,'',24,0,UI.font.body);
-        this.step.node.setPosition(24,0);
+        placeRuntime(this.step.node,24,0);
         this.finger=uiNode('TutorialHand',this.root);
         const hand = this.finger.getComponent(Graphics) || this.finger.addComponent(Graphics);
         hand.clear();
@@ -262,7 +262,7 @@ export class Panels {
             this.sim.rookie.muted=true;
             this.update();
         },paintSign);
-        this.skip.node.setPosition(-472,-304);
+        placeRuntime(this.skip.node,-472,-304);
         this.guardNote=text(this.views.get('defense')!,'',0,-89,14,'#ffdfa1');
         styleLabel(this.guardNote,UI.font.note,UI.color.sub);
         this.teamRepair = sign(this.screen,'RepairFormation',216,56,'','#216653',()=>{
@@ -275,11 +275,11 @@ export class Panels {
                 this.paid(before);this.update();
             }
         });
-        this.teamRepair.node.setPosition(253,-222);
-        this.teamRepair.label.node.setPosition(16,0);
+        placeRuntime(this.teamRepair.node,253,-222);
+        placeRuntime(this.teamRepair.label.node,16,0);
         const kit = art.sprite(this.teamRepair.node,'RepairKit',34);
-        kit.node.setPosition(-79,0); art.show(kit,'yard/board_icon_repair');
-        const tip = uiNode('Tips', this.root, 222, 120); tip.setPosition(0, -226);
+        placeRuntime(kit.node,-79,0); art.show(kit,'yard/board_icon_repair');
+        const tip = uiNode('Tips', this.root, 222, 120); placeRuntime(tip,0, -226);
         this.tipTitle = text(tip, '', 0, 39, 15, '#713519', true);
         this.tipBody = text(tip, '', 0, -2, 14, '#542e23');
         this.tipBody.lineHeight = 20;
@@ -287,7 +287,7 @@ export class Panels {
         this.tipTitle.node.active = false;
         this.tipBody.node.active = false;
         this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', '#885038', () => this.selectTower(this.moving?.id ?? null));
-        this.cancelBuild.node.setPosition(0, -42);
+        placeRuntime(this.cancelBuild.node,0, -42);
         // A pooled receipt under the gold counter, away from clickable merchandise and the combo line.
         this.receipt=uiNode('TradeReceipt',this.screen,112,29);
         const face=this.receipt.getComponent(Graphics) || (this.receipt.getComponent(Sprite) ? null : this.receipt.addComponent(Graphics));
@@ -508,7 +508,7 @@ export class Panels {
         const sheet = board(this.dialog, this.art, 'Quote', 'quote', 0, 0, 492, 324, 'deep');
         this.quoteTitle = text(sheet, '', 0, 134, 21, '#ffe39b', true);
         medallion(sheet,-144,55,43,'#ffde97');
-        this.quotePic=this.art.sprite(sheet,'Product',74);this.quotePic.node.setPosition(-144,56);
+        this.quotePic=this.art.sprite(sheet,'Product',74);placeRuntime(this.quotePic.node,-144,56);
         onReveal(this.quotePic.node,.8,.04);
         this.question = text(sheet, '', 45, 72, 20, '#ffdf83', true);
         this.balance = text(sheet, '', 45, 40, 16, '#d9f5d1');
@@ -523,7 +523,7 @@ export class Panels {
         this.instructions = text(sheet, '', 0, -50, 14, '#683b22',true);
         this.instructions.node.active=false;
         this.picker = uiNode('Quantity', sheet, 400, 42);
-        this.picker.setPosition(0, -4);
+        placeRuntime(this.picker,0, -4);
         this.amount = text(this.picker, '', -63, 0, 17, '#ffde91', true);
         const step = (id: string, x: number, width: number, label: string, next: (n: number, limit: number) => number, compactX?: number) => {
             const button = sign(this.picker, id, width, 38, label, '#266457', () => {
@@ -540,9 +540,9 @@ export class Panels {
         step('PlusTen', 49, 49, '+10', (n,max) => Math.min(max,n+10));
         step('SetTen', 105, 54, '选 10', () => 10);
         step('SetMax', 167, 60, '最大', (_,max) => max, 99);
-        sign(sheet, 'Cancel', 156, 42, '取消', '#48635c', () => this.closeDialog()).node.setPosition(-90, -109);
+        placeRuntime(sign(sheet, 'Cancel', 156, 42, '取消', '#48635c', () => this.closeDialog()).node,-90, -109);
         this.confirm = sign(sheet, 'Confirm', 156, 42, '确认购买', '#13805d', () => this.buy());
-        this.confirm.node.setPosition(90, -109);
+        placeRuntime(this.confirm.node,90, -109);
         this.dialog.active = false;
     }
 
@@ -802,7 +802,7 @@ export class Panels {
         for (const level of [1,3,5]) {
             const x=(level-3)*36;
             const pic=this.art.sprite(view,'Rank_'+level,61);
-            pic.node.setPosition(x,185);
+            placeRuntime(pic.node,x,185);
             this.ranks.push({pic,level,tag:text(view,`Lv.${level}`,x,147,13,'#ffda84',true)});
         }
         this.pathNote=text(view,'',0,208,14,'#ffe2a1',true);
@@ -815,7 +815,7 @@ export class Panels {
                 return {title:path.name,detail:`${path.skill}\n${tip}`,blocked:t.level>=3 && !this.sim.arranging?'仅备战时可切换路线':'',
                     action:()=>{if (t.level===2) this.nextPath=alt; else this.sim.specialize(t,alt);}};
             });
-            btn.node.setPosition(alt?56:-56,166);btn.label.fontSize=14;
+            placeRuntime(btn.node,alt?56:-56,166);if (!isPrefabNode(btn.label.node)) btn.label.fontSize=14;
             this.paths.push(btn);
         }
         this.inspectTitle = text(view, '', 0, 119, 18, '#ffda84', true);
@@ -832,7 +832,7 @@ export class Panels {
                 action: () => { this.sim.upgradeTower(id,this.nextPath); },
             };
         });
-        this.upgrade.node.setPosition(0, 1);
+        placeRuntime(this.upgrade.node,0, 1);
         const chosen=()=>this.sim.towers.find(t=>t.id===this.selectedTowerId && t.level>=5);
         this.awaken=sign(view,'Awaken',146,41,'','#315477',()=>{
             const t=chosen();if (!t || this.modalOpen) return;
@@ -841,8 +841,8 @@ export class Panels {
             else this.show(AWAKEN[t.type].name,'觉醒已释放 · 全队间隔 '+RECOVERY+' 秒');
             this.update();
         });
-        this.awaken.node.setPosition(-36,1);this.awaken.label.node.setPosition(0,3);
-        this.awaken.label.fontSize=14;
+        placeRuntime(this.awaken.node,-36,1);placeRuntime(this.awaken.label.node,0,3);
+        if (!isPrefabNode(this.awaken.label.node)) this.awaken.label.fontSize=14;
         const chargeNode = uiNode('Charge', this.awaken.node);
         this.chargeBar = chargeNode.getComponent(Graphics) || chargeNode.addComponent(Graphics);
         this.mode=sign(view,'AwakeMode',65,41,'自动','#25665a',()=>{
@@ -850,7 +850,7 @@ export class Panels {
             t.manual=!t.manual;
             this.show(t.manual?'手动觉醒':'自动觉醒',t.manual?'蓄满后点技能释放，能量跨波保留':'敌群、强敌或鸡舍告急时施放');this.update();
         });
-        this.mode.node.setPosition(76,1);this.mode.label.fontSize=14;
+        placeRuntime(this.mode.node,76,1);if (!isPrefabNode(this.mode.label.node)) this.mode.label.fontSize=14;
         this.awaken.node.on(Node.EventType.MOUSE_ENTER,()=>{
             const t=chosen();if (!t || this.modalOpen) return;
             this.hovered=this.awaken.node;
@@ -869,7 +869,7 @@ export class Panels {
                 action: () => { this.sim.sellTower(id); this.selectTower(null); },
             };
         });
-        this.sell.node.setPosition(-56, -87);
+        placeRuntime(this.sell.node,-56, -87);
         this.repairGuard = this.offerButton(view, 'RepairGuard', 104, 39, '#16765d', () => {
             const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
             return { title: '抢修护卫', price: t ? repairPrice(t) : undefined,
@@ -878,19 +878,19 @@ export class Panels {
                 action: () => { if (t) this.sim.repairGuard(t); },
             };
         });
-        this.repairGuard.node.setPosition(56, -87);
+        placeRuntime(this.repairGuard.node,56, -87);
         this.feedBtn = this.offerButton(view, 'FeedGuard', 216, 40, '#8a6a2f', () => this.feedGuard());
-        this.feedBtn.node.setPosition(0, -43);
+        placeRuntime(this.feedBtn.node,0, -43);
         this.gearButton=sign(view, 'GearShortcut', 68, 39, '装备', '#315477', () => {
             if (this.selectedTowerId !== null) this.openGear?.(this.selectedTowerId);
         });
-        this.gearButton.node.setPosition(-74,-131);
+        placeRuntime(this.gearButton.node,-74,-131);
         this.moveButton = sign(view,'MoveGuard',68,39,'移防','#25665a',()=>{
             const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
             if (t) this.beginMove(t);
         });
-        this.moveButton.node.setPosition(0,-131);
-        sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null)).node.setPosition(74, -131);
+        placeRuntime(this.moveButton.node,0,-131);
+        placeRuntime(sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null)).node,74, -131);
     }
 
     private repairCoopOffer(): Offer {
@@ -1119,12 +1119,12 @@ export class Panels {
             b.label.node.setPosition(-16,0);
         }
         const icon=this.art.sprite(b.node,'Destination',40);
-        icon.node.setPosition(-88,0);
+        placeRuntime(icon.node,-88,0);
         this.art.show(icon,key==='daily'?'yard/board_icon_orders':key==='cock'?'yard/gear_feather':key==='atlas'?'yard/board_icon_barn':'yard/board_route_'+key);
         onReveal(icon.node,.82,.023*i);
         this.drawerRows.set(key,b.node);
         this.destinations.set(key,icon);
-        const lock=uiNode('Lock',b.node);lock.setPosition(-72,-8);
+        const lock=uiNode('Lock',b.node);placeRuntime(lock,-72,-8);
         const g=lock.getComponent(Graphics) || (lock.getComponent(Sprite) ? null : lock.addComponent(Graphics));
         if (g) {
             g.clear();
@@ -1133,7 +1133,7 @@ export class Panels {
             g.moveTo(-4,4);g.lineTo(-4,10);g.lineTo(4,10);g.lineTo(4,4);g.stroke();
         }
         this.locks.set(key,lock);
-        const tag=uiNode('NewTag',b.node);tag.setPosition(-72,12);
+        const tag=uiNode('NewTag',b.node);placeRuntime(tag,-72,12);
         const dot=tag.getComponent(Graphics) || (tag.getComponent(Sprite) ? null : tag.addComponent(Graphics));
         if (dot) {
             dot.clear();
@@ -1142,7 +1142,7 @@ export class Panels {
         this.freshTags.set(key,tag);
         const state=text(b.node,'',72,0,UI.font.note,UI.color.gold,true);
         this.menuStates.set(key,state);
-        b.node.getComponent(UITransform)?.setContentSize(232, 42);
+        if (!authored) b.node.getComponent(UITransform)?.setContentSize(232, 42);
     }
 
     private ensureDrawerRows(): void {
@@ -1223,7 +1223,7 @@ export class Panels {
                 // spread nine rows over the whole panel, so unlocking only three
                 // left holes between them.  Rows now pack with a fixed pitch and
                 // the empty space stays at the bottom, under the footer caption.
-                row.setPosition(0, DRAWER_TOP - slot*UI.height.compact);
+                placeRuntime(row,0, DRAWER_TOP - slot*UI.height.compact);
                 slot++;
             }
             const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!;
@@ -1246,7 +1246,7 @@ export class Panels {
         });
         if (this.farmDropdown) {
             this.farmDropdown.node.active = hasOverflow;
-            this.farmDropdown.node.setPosition(0, DRAWER_TOP - slot*UI.height.compact);
+            placeRuntime(this.farmDropdown.node,0, DRAWER_TOP - slot*UI.height.compact);
             this.farmDropdown.updateText(this.farmDropdownOpen ? '收起功能' : `更多功能 · ${visibleKeys.length-primaryLimit}`);
             this.farmDropdown.updateBg(this.farmDropdownOpen ? ACTION.primary : ACTION.info);
             this.farmDropdown.label.color = hexColor(UI.color.text);
@@ -1332,7 +1332,7 @@ export class Panels {
                 this.finger.setPosition(point.x - half, point.y - 16);
             }
         }
-        this.welcome.setPosition(-112,skillsVisible?-224:-304);
+        placeRuntime(this.welcome,-112,skillsVisible?-224:-304);
         if (skillsVisible && s.waveState!=='prepare' && s.canRally) this.step.string='点顶部「鼓舞」，全队增伤 5 秒';
         else if (stage===1 && s.waveState!=='prepare') this.step.string='留 45G，下一波需要防空';
         else if (move) this.step.string=this.selectedTowerId===move.guard.id?'点「移防」，移到金色标记处':`点金圈里的${CONFIG.TOWERS[move.guard.type].name}，准备移防`;

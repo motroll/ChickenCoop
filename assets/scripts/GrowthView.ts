@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime, sizeRuntime } from './PrefabUI';
 import { UI } from './UIKit';
 import { runInsight } from './BattleReport';
 import { ReportView } from './ReportView';
@@ -43,10 +43,12 @@ function pennant(g: Graphics, w: number, h: number, color: string, pressed: bool
 }
 function fixedLabel(root: Node, path: string, size = 16, color = '#fff5dc', bold = false): Label {
     const l = uiPart(root, path, Label);
-    l.fontSize = size;
-    l.lineHeight = size + 8;
-    l.color = hexColor(color);
-    l.isBold = bold;
+    if (!isPrefabNode(l.node)) {
+        l.fontSize = size;
+        l.lineHeight = size + 8;
+        l.color = hexColor(color);
+        l.isBold = bold;
+    }
     return l;
 }
 function fixedButton(root: Node, path: string, onClick: () => void): UIButton {
@@ -70,7 +72,7 @@ function fixedButton(root: Node, path: string, onClick: () => void): UIButton {
 }
 function paintSeal(parent: Node, x: number, y: number, r: number, color: string): Graphics {
     const node = uiChild(parent, 'Seal');
-    node.setPosition(x, y);
+    placeRuntime(node, x, y);
     const g = uiPart(parent, 'Seal', Graphics);
     g.clear();
     for (const [i, tint] of ['#4d2a1b', '#ffd372', '#834a25', color].entries()) {
@@ -163,8 +165,8 @@ export class GrowthView {
         this.villageSign.active = false;
         this.villageButton = fixedButton(this.villageSign, 'VillageLocator', () => this.villageOpen?.());
         this.villageButton.label.string = '村庄';
-        this.villageButton.label.fontSize = 13;
-        this.villageButton.label.lineHeight = 16;
+        if (!isPrefabNode(this.villageButton.label.node)) this.villageButton.label.fontSize = 13;
+        if (!isPrefabNode(this.villageButton.label.node)) this.villageButton.label.lineHeight = 16;
         this.overlay = PrefabUI.mount(dialogs, 'Growth', 1280, 720);
         this.overlay.name = 'GrowthOverlay';
         const scrim = uiChild(this.overlay, 'Scrim');
@@ -173,15 +175,15 @@ export class GrowthView {
         this.profile = board(this.overlay, art, 'FarmJournal', 'progress', 0, 0, 784, 640);
         this.profileTitle = fixedLabel(this.profile, 'Label', 24, '#ffdf8c', true);
         this.diary=fixedButton(this.profile,'OpenLife',()=>this.openLife(0));
-        this.diary.node.setPosition(249,255);
+        placeRuntime(this.diary.node,249,255);
         this.house = uiPart(this.profile, 'CurrentCoop', Sprite);
-        this.house.node.setPosition(-277, 157);
+        placeRuntime(this.house.node,-277, 157);
         const preview = uiChild(this.profile, 'NextCoop');
         paintSeal(preview,0,0,45,'#2b5b4a');
         this.nextHouse = uiPart(preview, 'Preview', Sprite);
-        this.nextHouse.node.setPosition(0,0);
+        placeRuntime(this.nextHouse.node,0,0);
         this.progressMeter = uiPart(this.profile, 'ProgressMeter', Graphics);
-        this.progressMeter.node.setPosition(0,174);
+        placeRuntime(this.progressMeter.node,0,174);
         this.summary = fixedLabel(this.profile, 'Label_1', 16, '#502b20', true);
         this.benefit = fixedLabel(this.profile,'Label_2',14,'#62341e');
         this.history = fixedLabel(this.profile, 'Label_3', 15, '#80401d', true);
@@ -189,14 +191,14 @@ export class GrowthView {
         BREED_KEYS.forEach((breed, i) => {
             const node = uiChild(this.profile, 'Breed_' + breed);
             const hen = uiPart(node, 'Portrait', Sprite);
-            hen.node.setPosition(0, 28);
+            placeRuntime(hen.node,0, 28);
             art.show(hen, 'yard/hen_' + breed);
             this.birds.push(fixedLabel(node, 'Label', 15, inks[i], true));
         });
         this.active = fixedLabel(this.profile, 'Label_4', 16, '#ffe6a6');
         this.footer = fixedLabel(this.profile, 'Label_5', 14, '#583321');
         this.back = fixedButton(this.profile, 'ResumeFarm', () => this.close());
-        this.back.node.setPosition(0, -244);
+        placeRuntime(this.back.node,0, -244);
         this.build=fixedButton(this.profile,'OpenEstate',()=>{
             if (s.farm.level<PROJECTS.nursery.levels[0]) return;
             if (!this.estate) this.estate=new EstateView(this.overlay,s,this.save,art,()=>{
@@ -217,7 +219,7 @@ export class GrowthView {
             this.profile.active=false;
             this.legacy.open();
         });
-        this.inherit.node.setPosition(0,-244);
+        placeRuntime(this.inherit.node,0,-244);
 
         this.report=new ReportView(this.overlay,art,()=>{
             if (this.reportBack) this.show(this.reportBack);
@@ -227,7 +229,7 @@ export class GrowthView {
             const last=s.waveState==='prepare' && s.wave%5===1 && !!s.reports.previous;
             this.showReport(this.profile,last);
         });
-        this.reportButton.node.setPosition(-249,255);
+        placeRuntime(this.reportButton.node,-249,255);
 
         this.draft = board(this.overlay, art, 'PerkDraft', 'draft', 0, 0, 816, 478);
         this.draftTitle = fixedLabel(this.draft, 'Label', 24, '#ffda83', true);
@@ -237,26 +239,26 @@ export class GrowthView {
             const button = fixedButton(this.draft, `Pick_${i}`, () => {
                 if (s.choose(s.choices[i])) this.close();
             });
-            button.node.setPosition((i - 1) * 244, -54);
+            placeRuntime(button.node,(i - 1) * 244, -54);
             paintSeal(node,0,60,42,'#ffdf98');
-            const icon=uiPart(node,'Emblem',Sprite); icon.node.setPosition(0,60);
+            const icon=uiPart(node,'Emblem',Sprite); placeRuntime(icon.node,0,60);
             onReveal(button.node,.9,i*.045);
-            button.label.fontSize = 21; button.label.lineHeight = 28; button.label.node.setPosition(0, 28);
+            if (!isPrefabNode(button.label.node)) button.label.fontSize = 21; if (!isPrefabNode(button.label.node)) button.label.lineHeight = 28; placeRuntime(button.label.node,0, 28);
             this.cards.push(button);
             this.details.push(fixedLabel(node, 'Label_1', 14));
-            fixedLabel(node, 'Label_2', 16, '#ffe19e', true).node.setPosition(0,-56);
+            const perkHint = fixedLabel(node, 'Label_2', 16, '#ffe19e', true); placeRuntime(perkHint.node,0,-56);
             this.emblems.push(icon);
         }
         const page = this.settlement = board(this.overlay, art, 'Homecoming', 'oak', 0, 0, 936, 640);
         this.finalReport=fixedButton(page,'FinalReport',()=>this.showReport(page,true));
-        this.finalReport.node.setPosition(325,269);
+        placeRuntime(this.finalReport.node,325,269);
         this.headline = fixedLabel(page, 'Label', 24, '#ffe496', true);
-        this.runBadge=fixedLabel(page,'Label_1',18,'#fff1b5',true);this.runBadge.node.setPosition(-300,269);
+        this.runBadge=fixedLabel(page,'Label_1',18,'#fff1b5',true);placeRuntime(this.runBadge.node,-300,269);
         const trophy=uiPart(page,'PrizeCup',Sprite);
         art.show(trophy,'yard/board_route_season');onReveal(trophy.node,.62,.085);
         const mural = this.mural = uiPart(page,'Sunrise',Sprite);
-        mural.node.getComponent(UITransform)!.setContentSize(808,154);
-        mural.node.setPosition(0,131);
+        sizeRuntime(mural.node,808,154);
+        placeRuntime(mural.node,0,131);
         const ribbon=uiChild(page,'HuntRecord');
         const ribbonGraphics = ribbon.getComponent(Graphics) || ribbon.addComponent(Graphics);
         paintSign(ribbonGraphics,536,38,'#235548',false);
@@ -264,22 +266,22 @@ export class GrowthView {
         onReveal(ribbon,.84,.12);
         this.record = fixedLabel(page, 'Label_2', 17, '#fff1c7', true);
         const slip=uiChild(page,'loot');
-        const pic=uiPart(slip,'Picture',Sprite); pic.getComponent(UITransform)!.setContentSize(820,74);
+        const pic=uiPart(slip,'Picture',Sprite); sizeRuntime(pic.node,820,74);
         art.show(pic,'yard/board_loot');
         paintSeal(slip,-360,0,29,'#ffdd97');
-        this.awardIcon=uiPart(slip,'Award',Sprite);this.awardIcon.node.setPosition(-360,0);
+        this.awardIcon=uiPart(slip,'Award',Sprite);placeRuntime(this.awardIcon.node,-360,0);
         onReveal(this.awardIcon.node,.65,.14);
-        this.payout=fixedLabel(slip,'Label',18,'#833614',true);this.payout.node.setPosition(-195,0);
+        this.payout=fixedLabel(slip,'Label',18,'#833614',true);placeRuntime(this.payout.node,-195,0);
         const divider=uiPart(slip,'Divider',Graphics);
         divider.clear(); divider.fillColor=rgba('#975228',.45); divider.rect(-41,-21,2,42); divider.fill();
-        this.spoils=fixedLabel(slip,'Label_1',16,'#60311d',true);this.spoils.node.setPosition(171,0);
+        this.spoils=fixedLabel(slip,'Label_1',16,'#60311d',true);placeRuntime(this.spoils.node,171,0);
         this.travel = fixedLabel(page, 'Label_3', 19, '#ffdf8c', true);
         this.nextRule = fixedLabel(page, 'Label_4', 16, '#fff4d9');
         this.bounty=fixedButton(page,'ToggleHunt',()=>{
             if (!s.journey.settlement || this.confirming) return;
             this.accepted=!this.accepted;this.previewNext(false);
         });
-        this.bounty.node.setPosition(299,-105);this.bounty.label.fontSize=16;this.bounty.label.lineHeight=21;
+        placeRuntime(this.bounty.node,299,-105);if (!isPrefabNode(this.bounty.label.node)) this.bounty.label.fontSize = 16;if (!isPrefabNode(this.bounty.label.node)) this.bounty.label.lineHeight = 21;
         this.rebuild = fixedButton(page, 'RebuildRun', () => {
             if (!s.journey.settlement) return;
             if (!this.confirming) { this.previewNext(true); return; }
@@ -289,7 +291,7 @@ export class GrowthView {
             if (this.confirming) { this.previewNext(false); return; }
             if (s.continueJourney(this.accepted)) this.close();
         });
-        this.advance.label.fontSize=this.rebuild.label.fontSize=16;
+        if (!isPrefabNode(this.advance.label.node)) this.advance.label.fontSize = this.rebuild.label.fontSize=16;
         this.receiptNote=fixedLabel(page,'Label_5',15,'#62331e',true);
         this.overlay.active = false;
         this.update();
@@ -302,8 +304,8 @@ export class GrowthView {
         const s=this.s, rule=s.contract!;
         this.confirming=confirming;
         // A fast double tap on the first button cannot confirm a reset.
-        this.rebuild.node.setPosition(confirming?136:-136,-239);
-        this.advance.node.setPosition(confirming?-128:128,-239);
+        placeRuntime(this.rebuild.node,confirming?136:-136,-239);
+        placeRuntime(this.advance.node,confirming?-128:128,-239);
         this.rebuild.updateText(confirming?'确认重开':'从头再来');
         const action=this.accepted?'带悬赏出发':s.circuit===1?'进入无尽':'继续守夜';
         const continueText=!this.accepted && s.watch.hunt.streak?'常规继续 · 结束连胜':`${action} · 第 ${s.wave} 波`;
@@ -320,7 +322,7 @@ export class GrowthView {
         this.bounty.node.active=!confirming;
         this.bounty.updateText(this.accepted?'已接悬赏 · 可取消\n本轮额外挑战':`加接五波悬赏\n额外星砂 +${HUNT_PAY}～${HUNT_PAY+GOAL_PAY}`);
         this.bounty.updateBg(this.accepted?'#9c411f':'#295472');
-        this.travel.node.setPosition(confirming?0:-100,-89);this.nextRule.node.setPosition(confirming?0:-100,-119);
+        placeRuntime(this.travel.node,confirming?0:-100,-89);placeRuntime(this.nextRule.node,confirming?0:-100,-119);
         this.travel.string=`无尽 ${s.circuit} · ${s.region.name} · ${rule.name}   ${rule.benefit} / ${rule.cost}`;
         this.travel.fontSize=this.travel.string.length>30?15:17;
         this.nextRule.string=confirming?'重开会结束本次连胜，历史纪录保留':this.accepted
@@ -409,7 +411,7 @@ export class GrowthView {
         this.reportButton.node.active=!!s.reports.previous || s.wave>s.reports.current.from || s.waveState!=='prepare';
         this.diary.node.active=f.level>=FRIENDS;
         this.diary.updateText(reunionDue(s)?'归巢之约  ›':'农场手记  ›');
-        this.profileTitle.node.setPosition(this.diary.node.active?-18:0,255);
+        placeRuntime(this.profileTitle.node,this.diary.node.active?-18:0,255);
         this.art.show(this.house, skinKey(s.pass.skin,f.tier));
         const next = COOPS[f.tier + 1];
         const xp = f.level === MAX_LEVEL ? '已满级' : `经验 ${f.xp} / ${xpFor(f.level)}`;
@@ -440,8 +442,8 @@ export class GrowthView {
         this.build.node.active=canBuild;
         const max=f.level===MAX_LEVEL;
         this.inherit.node.active=max;
-        this.build.node.setPosition(max?-226:-121,-244);
-        this.back.node.setPosition(max?226:canBuild?121:0,-244);
+        placeRuntime(this.build.node,max?-226:-121,-244);
+        placeRuntime(this.back.node,max?226:canBuild?121:0,-244);
         if (max) this.footer.string=`${s.legacyBlock || '可传承 · 选择下一代的经营方向'}    ·    ${this.save.status}`;
         if (reunionDue(s) && s.waveState!=='over' && s.chickens.length) this.history.string=promiseText(s);
         this.back.updateText(resumed && s.waveState !== 'over' ? '继续守护' : '返回农场');

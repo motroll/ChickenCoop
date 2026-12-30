@@ -1,4 +1,4 @@
-import { PrefabUI } from './PrefabUI';
+import { isPrefabNode, PrefabUI } from './PrefabUI';
 import { BREEDS, Breed } from './Growth';
 /**
  * 鸡舍塔防游戏 - 纯代码高清晰矢量绘图与UI渲染器
@@ -71,14 +71,15 @@ export function styleLabel(label: Label, size: TypeSize, color: string = UI.colo
 }
 export function gameLabel(parent: Node, value: string, size: TypeSize = UI.font.body,
     color: string = UI.color.text, bold = true, outline = color !== UI.color.ink) {
-    return styleLabel(uiLabel(parent, value, size, color, bold), size, color, outline);
+    const label = uiLabel(parent, value, size, color, bold);
+    return isPrefabNode(label.node) ? label : styleLabel(label, size, color, outline);
 }
 // Navigation and ordinary actions have a consistent hit target independent of the caption.
 export function gameButton(parent: Node, name: string, width: number, title: string,
     role: keyof typeof ACTION, click: () => void, paint: Parameters<typeof uiButton>[7], large = false) {
     const b = uiButton(parent, name, width, large ? UI.height.normal : UI.height.compact,
         title, ACTION[role], click, paint);
-    styleLabel(b.label, UI.font.body);
+    if (!isPrefabNode(b.label.node)) styleLabel(b.label, UI.font.body);
     return b;
 }
 // Bound mixed Chinese/Latin names and hints without shrinking text below the reading size.

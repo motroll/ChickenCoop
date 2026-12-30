@@ -1,4 +1,4 @@
-import { PrefabUI, uiChild, uiPart } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime } from './PrefabUI';
 import { BlockInputEvents, Button, Color, Graphics, Label, Node, Sprite } from 'cc';
 import { CONFIG } from './Config';
 import { board, paintSign } from './FarmBoard';
@@ -11,10 +11,12 @@ import { hexColor, rgba } from './Utils';
 
 function authoredLabel(parent: Node, path: string, size: number, color: string, bold = false): Label {
     const label = uiPart(parent, path, Label);
-    label.fontSize = size;
-    label.lineHeight = size + 5;
-    label.color = hexColor(color);
-    label.isBold = bold;
+    if (!isPrefabNode(label.node)) {
+        label.fontSize = size;
+        label.lineHeight = size + 5;
+        label.color = hexColor(color);
+        label.isBold = bold;
+    }
     return label;
 }
 function authoredButton(parent: Node, path: string, width: number, height: number, onClick: () => void): UIButton {
@@ -78,10 +80,10 @@ export class ErrandView {
                 this.update(0);
             } else if (sim.canRunErrand) this.begin();
         }, paintSign);
-        this.entry.node.setPosition(NAV.drawer ? -106 : -244, -310);
-        this.entry.label.node.setPosition(16, 0);
+        placeRuntime(this.entry.node,NAV.drawer ? -106 : -244, -310);
+        placeRuntime(this.entry.label.node,16, 0);
         const icon = art.sprite(this.entry.node, 'ErrandIcon', 34);
-        icon.node.setPosition(-84, 0); art.show(icon, 'yard/board_icon_eggs');
+        placeRuntime(icon.node,-84, 0); art.show(icon, 'yard/board_icon_eggs');
         this.overlay = PrefabUI.mount(dialogs, 'Errand', 1280, 720);
         this.overlay.name = 'ErrandOverlay';
         this.overlay.addComponent(BlockInputEvents);
@@ -90,22 +92,22 @@ export class ErrandView {
         shade.fillColor = rgba('#091e23', .68); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = board(this.overlay, art, 'ErrandBoard', 'oak', 0, 0, 936, 640);
         this.authoredTitle = authoredLabel(panel, 'Label', 25, '#ffdf8c', true);
-        this.authoredTitle.node.setPosition(-177, 255);
-        this.progress = authoredLabel(panel, 'Label_1', 18, '#ffecb2', true); this.progress.node.setPosition(0, 187);
+        placeRuntime(this.authoredTitle.node,-177, 255);
+        this.progress = authoredLabel(panel, 'Label_1', 18, '#ffecb2', true); placeRuntime(this.progress.node,0, 187);
         for (let i = 0; i < goods.length * 2; i++) {
             const button = authoredButton(panel, 'Parcel_' + i, 178, 124, () => this.flip(i));
-            button.node.setPosition((i % 4 - 1.5) * 198, i < 4 ? 85 : -54);
-            button.label.node.setPosition(0, -43);
+            placeRuntime(button.node,(i % 4 - 1.5) * 198, i < 4 ? 85 : -54);
+            placeRuntime(button.label.node,0, -43);
             const image = art.sprite(button.node, 'ParcelGoods', 74);
-            image.node.setPosition(0, 10);
+            placeRuntime(image.node,0, 10);
             this.tiles.push({ button, image });
         }
-        this.note = authoredLabel(panel, 'Label_2', 16, '#602f1a', true); this.note.node.setPosition(0, -177);
+        this.note = authoredLabel(panel, 'Label_2', 16, '#602f1a', true); placeRuntime(this.note.node,0, -177);
         this.back = authoredButton(panel, 'ErrandBack', 206, 42, () => {
             this.overlay.active = false;
             this.update(0);
         });
-        this.back.node.setPosition(0, -223);
+        placeRuntime(this.back.node,0, -223);
         this.overlay.active = false;
         this.update(0);
     }
