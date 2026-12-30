@@ -50,9 +50,16 @@ function inflate(data,index){
 }
 module.exports=async function setup(load){
     const resources={loadDir(key,type,cb){
-        if(key!=='prefabs/ui')throw Error(key);
-        cb(null,fs.readdirSync(dir).filter(f=>f.endsWith('.prefab')).map(f=>{
-            const data=JSON.parse(fs.readFileSync(path.join(dir,f)));
+        if(key!=='prefabs/ui' && key!=='prefabs/ui/modules')throw Error(key);
+        const files=[];
+        const base=key==='prefabs/ui/modules'?path.join(dir,'modules'):dir;
+        const visit=folder=>fs.readdirSync(folder,{withFileTypes:true}).forEach(entry=>{
+            const full=path.join(folder,entry.name);
+            if(entry.isDirectory()) visit(full); else if(entry.name.endsWith('.prefab')) files.push(full);
+        });
+        visit(base);
+        cb(null,files.map(full=>{
+            const data=JSON.parse(fs.readFileSync(full));
             return {name:data[0]._name,asset:{data,index:data[0].data.__id__}};
         }));
     }};

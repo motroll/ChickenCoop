@@ -18,127 +18,37 @@
     "_parent": null,
     "_children": [
       {
-        "__id__": 7
-      },
-      {
         "__id__": 27
       },
       {
         "__id__": 33
       },
       {
-        "__id__": 37
-      },
-      {
-        "__id__": 43
-      },
-      {
-        "__id__": 49
-      },
-      {
-        "__id__": 55
+        "__id__": 359
       },
       {
         "__id__": 61
       },
       {
-        "__id__": 67
+        "__id__": 7
       },
       {
-        "__id__": 73
-      },
-      {
-        "__id__": 79
-      },
-      {
-        "__id__": 85
-      },
-      {
-        "__id__": 91
-      },
-      {
-        "__id__": 97
-      },
-      {
-        "__id__": 103
-      },
-      {
-        "__id__": 109
-      },
-      {
-        "__id__": 115
-      },
-      {
-        "__id__": 121
-      },
-      {
-        "__id__": 127
-      },
-      {
-        "__id__": 133
-      },
-      {
-        "__id__": 145
-      },
-      {
-        "__id__": 157
-      },
-      {
-        "__id__": 169
-      },
-      {
-        "__id__": 181
-      },
-      {
-        "__id__": 193
-      },
-      {
-        "__id__": 205
-      },
-      {
-        "__id__": 217
-      },
-      {
-        "__id__": 229
-      },
-      {
-        "__id__": 241
-      },
-      {
-        "__id__": 253
-      },
-      {
-        "__id__": 265
-      },
-      {
-        "__id__": 277
-      },
-      {
-        "__id__": 289
-      },
-      {
-        "__id__": 301
-      },
-      {
-        "__id__": 307
-      },
-      {
-        "__id__": 313
-      },
-      {
-        "__id__": 319
+        "__id__": 363
       },
       {
         "__id__": 325
       }
     ],
-    "_active": false,
+    "_active": true,
     "_components": [
       {
         "__id__": 3
       },
       {
         "__id__": 5
+      },
+      {
+        "__id__": 368
       }
     ],
     "_prefab": {
@@ -229,7 +139,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorShop",
+    "_name": "ManorDecorationShelf",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -240,6 +150,42 @@
       },
       {
         "__id__": 21
+      },
+      {
+        "__id__": 169
+      },
+      {
+        "__id__": 67
+      },
+      {
+        "__id__": 181
+      },
+      {
+        "__id__": 265
+      },
+      {
+        "__id__": 277
+      },
+      {
+        "__id__": 289
+      },
+      {
+        "__id__": 301
+      },
+      {
+        "__id__": 307
+      },
+      {
+        "__id__": 313
+      },
+      {
+        "__id__": 319
+      },
+      {
+        "__id__": 121
+      },
+      {
+        "__id__": 193
       }
     ],
     "_active": true,
@@ -594,7 +540,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "PlotRings",
+    "_name": "ManorPlotGuides",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -697,7 +643,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorField",
+    "_name": "ManorInteractionSurface",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -780,10 +726,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorCrest",
+    "_name": "ManorHeaderCrest",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [],
     "_active": true,
@@ -800,8 +746,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -587,
-      "y": 312,
+      "x": -457,
+      "y": -1,
       "z": 0
     },
     "_lrot": {
@@ -825,7 +771,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -887,7 +833,7 @@
       "a": 225
     },
     "_spriteFrame": {
-      "__uuid__": "9f9d5632-1767-4f5a-a926-43315f1fa17f@f9941",
+      "__uuid__": "d6f8edd0-7006-4110-aca2-d32fe09fbb0c@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
     "_type": 0,
@@ -914,7 +860,7 @@
     "_name": "ManorTitle",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [],
     "_active": true,
@@ -931,8 +877,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -474,
-      "y": 313,
+      "x": -344,
+      "y": 0,
       "z": 0
     },
     "_lrot": {
@@ -956,7 +902,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -981,7 +927,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 230,
+      "width": 154,
       "height": 38
     },
     "_anchorPoint": {
@@ -1017,7 +963,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "我的庄园",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 28,
@@ -1044,7 +990,7 @@
     "_name": "ManorDefenseInfo",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [],
     "_active": true,
@@ -1061,8 +1007,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -130,
-      "y": -253,
+      "x": 0,
+      "y": 24,
       "z": 0
     },
     "_lrot": {
@@ -1086,7 +1032,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1111,8 +1057,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 420,
-      "height": 32
+      "width": 944,
+      "height": 22
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1147,7 +1093,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "巡中路 · 北灯南照   |   双盏灯上下换向，稻草人左右调岗 · 同类只取首件，上排优先、从左到右",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -1174,7 +1120,7 @@
     "_name": "ManorBalance",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [],
     "_active": true,
@@ -1191,8 +1137,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 224,
-      "y": 312,
+      "x": 354,
+      "y": -1,
       "z": 0
     },
     "_lrot": {
@@ -1216,7 +1162,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1277,7 +1223,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "可用金币   0 G",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 19,
@@ -1407,7 +1353,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "布置图册",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 24,
@@ -1434,7 +1380,7 @@
     "_name": "ManorThemeTitle",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [],
     "_active": true,
@@ -1451,8 +1397,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 510,
-      "y": 204,
+      "x": 0,
+      "y": 246,
       "z": 0
     },
     "_lrot": {
@@ -1476,7 +1422,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1501,7 +1447,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 260,
+      "width": 126,
       "height": 32
     },
     "_anchorPoint": {
@@ -1537,7 +1483,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "田园牧歌",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 20,
@@ -1561,10 +1507,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample0Name",
+    "_name": "ManorThemeCard0Name",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 301
     },
     "_children": [],
     "_active": true,
@@ -1581,8 +1527,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 456,
-      "y": 34,
+      "x": 0,
+      "y": -27,
       "z": 0
     },
     "_lrot": {
@@ -1606,7 +1552,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1631,8 +1577,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 26
+      "width": 92,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1667,7 +1613,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "小谷仓",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -1691,10 +1637,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample0Price",
+    "_name": "ManorThemeCard0Price",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 301
     },
     "_children": [],
     "_active": true,
@@ -1711,8 +1657,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 456,
-      "y": 13,
+      "x": 0,
+      "y": -48,
       "z": 0
     },
     "_lrot": {
@@ -1736,7 +1682,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1761,8 +1707,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 22
+      "width": 92,
+      "height": 18
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1797,7 +1743,7 @@
       "b": 135,
       "a": 255
     },
-    "_string": "—",
+    "_string": "已拥有",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 13,
@@ -1821,10 +1767,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample1Name",
+    "_name": "ManorThemeCard1Name",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 307
     },
     "_children": [],
     "_active": true,
@@ -1841,8 +1787,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 563,
-      "y": 34,
+      "x": 0,
+      "y": -27,
       "z": 0
     },
     "_lrot": {
@@ -1866,7 +1812,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1891,8 +1837,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 26
+      "width": 92,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1927,7 +1873,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "风车坊",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -1951,10 +1897,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample1Price",
+    "_name": "ManorThemeCard1Price",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 307
     },
     "_children": [],
     "_active": true,
@@ -1971,8 +1917,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 563,
-      "y": 13,
+      "x": 0,
+      "y": -48,
       "z": 0
     },
     "_lrot": {
@@ -1996,7 +1942,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2021,8 +1967,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 22
+      "width": 92,
+      "height": 18
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2057,7 +2003,7 @@
       "b": 135,
       "a": 255
     },
-    "_string": "—",
+    "_string": "45 G",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 13,
@@ -2081,10 +2027,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample2Name",
+    "_name": "ManorThemeCard2Name",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 313
     },
     "_children": [],
     "_active": true,
@@ -2101,8 +2047,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 456,
-      "y": -102,
+      "x": 0,
+      "y": -27,
       "z": 0
     },
     "_lrot": {
@@ -2126,7 +2072,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2151,8 +2097,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 26
+      "width": 92,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2187,7 +2133,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "果树",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -2211,10 +2157,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample2Price",
+    "_name": "ManorThemeCard2Price",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 313
     },
     "_children": [],
     "_active": true,
@@ -2231,8 +2177,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 456,
-      "y": -123,
+      "x": 0,
+      "y": -48,
       "z": 0
     },
     "_lrot": {
@@ -2256,7 +2202,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2281,8 +2227,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 22
+      "width": 92,
+      "height": 18
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2317,7 +2263,7 @@
       "b": 135,
       "a": 255
     },
-    "_string": "—",
+    "_string": "20 G",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 13,
@@ -2341,10 +2287,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample3Name",
+    "_name": "ManorThemeCard3Name",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 319
     },
     "_children": [],
     "_active": true,
@@ -2361,8 +2307,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 563,
-      "y": -102,
+      "x": 0,
+      "y": -27,
       "z": 0
     },
     "_lrot": {
@@ -2386,7 +2332,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2411,8 +2357,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 26
+      "width": 92,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2447,7 +2393,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "—",
+    "_string": "许愿井",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -2471,10 +2417,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample3Price",
+    "_name": "ManorThemeCard3Price",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 319
     },
     "_children": [],
     "_active": true,
@@ -2491,8 +2437,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 563,
-      "y": -123,
+      "x": 0,
+      "y": -48,
       "z": 0
     },
     "_lrot": {
@@ -2516,7 +2462,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2541,8 +2487,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 150,
-      "height": 22
+      "width": 92,
+      "height": 18
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2577,7 +2523,7 @@
       "b": 135,
       "a": 255
     },
-    "_string": "—",
+    "_string": "30 G",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 13,
@@ -2604,7 +2550,7 @@
     "_name": "ManorBill",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [],
     "_active": true,
@@ -2621,8 +2567,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 510,
-      "y": -233,
+      "x": 0,
+      "y": -191,
       "z": 0
     },
     "_lrot": {
@@ -2646,7 +2592,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2671,8 +2617,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 240,
-      "height": 36
+      "width": 206,
+      "height": 44
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2707,7 +2653,7 @@
       "b": 33,
       "a": 255
     },
-    "_string": "—",
+    "_string": "已拥有的部件\n可重复摆放",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 15,
@@ -2734,7 +2680,7 @@
     "_name": "ManorHint",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [],
     "_active": true,
@@ -2751,8 +2697,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -130,
-      "y": -226,
+      "x": 0,
+      "y": 51,
       "z": 0
     },
     "_lrot": {
@@ -2776,7 +2722,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2801,8 +2747,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 500,
-      "height": 36
+      "width": 944,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2837,7 +2783,7 @@
       "b": 160,
       "a": 255
     },
-    "_string": "—",
+    "_string": "拖动右侧部件到亮圈内，或先选部件再点位置 · 每处可叠放三层",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 17,
@@ -2864,7 +2810,7 @@
     "_name": "Manor_House",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [
       {
@@ -2888,8 +2834,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -252,
-      "y": 312,
+      "x": -122,
+      "y": -1,
       "z": 0
     },
     "_lrot": {
@@ -2913,7 +2859,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3056,7 +3002,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3117,7 +3063,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "鸡舍 · 原始外观  ›",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -3144,7 +3090,7 @@
     "_name": "Manor_Light",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [
       {
@@ -3168,8 +3114,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -68,
-      "y": 312,
+      "x": 62,
+      "y": -1,
       "z": 0
     },
     "_lrot": {
@@ -3193,7 +3139,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3336,7 +3282,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3397,7 +3343,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "预览夜景",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -3424,7 +3370,7 @@
     "_name": "Manor_Drill",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 359
     },
     "_children": [
       {
@@ -3448,8 +3394,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 61,
-      "y": 312,
+      "x": 191,
+      "y": -1,
       "z": 0
     },
     "_lrot": {
@@ -3473,7 +3419,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3616,7 +3562,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3677,7 +3623,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "试防",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -3704,7 +3650,7 @@
     "_name": "Manor_Prev",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -3728,8 +3674,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 421,
-      "y": 204,
+      "x": -89,
+      "y": 246,
       "z": 0
     },
     "_lrot": {
@@ -3753,7 +3699,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3896,7 +3842,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3957,7 +3903,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "上一页",
+    "_string": "‹",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -3984,7 +3930,7 @@
     "_name": "Manor_Next",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -4008,8 +3954,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 598,
-      "y": 204,
+      "x": 88,
+      "y": 246,
       "z": 0
     },
     "_lrot": {
@@ -4033,7 +3979,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4176,7 +4122,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4237,7 +4183,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "下一步",
+    "_string": "›",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -4264,7 +4210,7 @@
     "_name": "Manor_Save",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -4288,8 +4234,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 510,
-      "y": -290,
+      "x": 0,
+      "y": -248,
       "z": 0
     },
     "_lrot": {
@@ -4313,7 +4259,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4456,7 +4402,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4517,7 +4463,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "保存",
+    "_string": "保存布置",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -4544,7 +4490,7 @@
     "_name": "Manor_Suggest",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [
       {
@@ -4568,8 +4514,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -521,
-      "y": -291,
+      "x": -391,
+      "y": -26,
       "z": 0
     },
     "_lrot": {
@@ -4593,7 +4539,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4736,7 +4682,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4797,7 +4743,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "一键搭配",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -4824,7 +4770,7 @@
     "_name": "Manor_Undo",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [
       {
@@ -4848,8 +4794,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -336,
-      "y": -291,
+      "x": -206,
+      "y": -26,
       "z": 0
     },
     "_lrot": {
@@ -4873,7 +4819,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5016,7 +4962,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5077,7 +5023,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "撤销",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -5104,7 +5050,7 @@
     "_name": "Manor_Remove",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [
       {
@@ -5128,8 +5074,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -163,
-      "y": -291,
+      "x": -33,
+      "y": -26,
       "z": 0
     },
     "_lrot": {
@@ -5153,7 +5099,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5296,7 +5242,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5357,7 +5303,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "收起本层",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -5384,7 +5330,7 @@
     "_name": "Manor_Clear",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [
       {
@@ -5408,8 +5354,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 14,
-      "y": -291,
+      "x": 144,
+      "y": -26,
       "z": 0
     },
     "_lrot": {
@@ -5433,7 +5379,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5576,7 +5522,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5637,7 +5583,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "清空试摆",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -5664,7 +5610,7 @@
     "_name": "Manor_Cancel",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 363
     },
     "_children": [
       {
@@ -5688,8 +5634,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 236,
-      "y": -291,
+      "x": 366,
+      "y": -26,
       "z": 0
     },
     "_lrot": {
@@ -5713,7 +5659,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5856,7 +5802,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5917,7 +5863,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "取消",
+    "_string": "取消并返回",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -5941,10 +5887,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Manor_Layer0",
+    "_name": "Manor_GroundLayerTab",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -5968,8 +5914,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 438,
-      "y": 151,
+      "x": -72,
+      "y": 193,
       "z": 0
     },
     "_lrot": {
@@ -5993,7 +5939,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6091,7 +6037,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Layer0Text",
+    "_name": "GroundLayerTabText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 265
@@ -6136,7 +6082,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6197,7 +6143,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "地面",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -6221,10 +6167,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Manor_Layer1",
+    "_name": "Manor_BuildingLayerTab",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -6248,8 +6194,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 510,
-      "y": 151,
+      "x": 0,
+      "y": 193,
       "z": 0
     },
     "_lrot": {
@@ -6273,7 +6219,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6371,7 +6317,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Layer1Text",
+    "_name": "BuildingLayerTabText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 277
@@ -6416,7 +6362,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6477,7 +6423,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "建筑",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -6501,10 +6447,10 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Manor_Layer2",
+    "_name": "Manor_DecorationLayerTab",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
     "_children": [
       {
@@ -6528,8 +6474,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 582,
-      "y": 151,
+      "x": 72,
+      "y": 193,
       "z": 0
     },
     "_lrot": {
@@ -6553,7 +6499,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6651,7 +6597,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Layer2Text",
+    "_name": "DecorationLayerTabText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 289
@@ -6696,7 +6642,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 3
+    "_level": 4
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6757,7 +6703,7 @@
       "b": 225,
       "a": 255
     },
-    "_string": "操作",
+    "_string": "摆件",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
@@ -6781,12 +6727,19 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample0Preview",
+    "_name": "ManorThemeCard0Preview",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 73
+      },
+      {
+        "__id__": 79
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -6801,8 +6754,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": -54,
+      "y": 103,
       "z": 0
     },
     "_lrot": {
@@ -6826,7 +6779,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6884,12 +6837,19 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample1Preview",
+    "_name": "ManorThemeCard1Preview",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 85
+      },
+      {
+        "__id__": 91
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -6904,8 +6864,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": 53,
+      "y": 103,
       "z": 0
     },
     "_lrot": {
@@ -6929,7 +6889,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -6987,12 +6947,19 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample2Preview",
+    "_name": "ManorThemeCard2Preview",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 97
+      },
+      {
+        "__id__": 103
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -7007,8 +6974,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": -54,
+      "y": -33,
       "z": 0
     },
     "_lrot": {
@@ -7032,7 +6999,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -7090,12 +7057,19 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "ManorSample3Preview",
+    "_name": "ManorThemeCard3Preview",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 1
+      "__id__": 7
     },
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 109
+      },
+      {
+        "__id__": 115
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -7110,8 +7084,8 @@
     },
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": 53,
+      "y": -33,
       "z": 0
     },
     "_lrot": {
@@ -7135,7 +7109,7 @@
       "z": 0
     },
     "_id": "",
-    "_level": 2
+    "_level": 3
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -7909,5 +7883,229 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "static-ui-315-385"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "ManorHeader",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_children": [
+      {
+        "__id__": 37
+      },
+      {
+        "__id__": 43
+      },
+      {
+        "__id__": 133
+      },
+      {
+        "__id__": 145
+      },
+      {
+        "__id__": 157
+      },
+      {
+        "__id__": 55
+      }
+    ],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 361
+      }
+    ],
+    "_prefab": {
+      "__id__": 360
+    },
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": -130,
+      "y": 313,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_level": 2
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "TDuI14+CNz5bBQEBvWpQrA"
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 359
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 362
+    },
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 1000,
+      "height": 94
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "Umqpl4TLBkBoxsovtaK7Mg"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "ManorLayoutActions",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_children": [
+      {
+        "__id__": 127
+      },
+      {
+        "__id__": 49
+      },
+      {
+        "__id__": 205
+      },
+      {
+        "__id__": 217
+      },
+      {
+        "__id__": 229
+      },
+      {
+        "__id__": 241
+      },
+      {
+        "__id__": 253
+      }
+    ],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 365
+      }
+    ],
+    "_prefab": {
+      "__id__": 364
+    },
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": -130,
+      "y": -277,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_level": 2
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "qRIXdhsT3wa+VarBeP5L+w"
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 363
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 366
+    },
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 1000,
+      "height": 166
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "ytkt4youBS1RZTJIVARSyw"
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "t+5awbsfrs3Pqw0tbMaR3w"
+  },
+  {
+    "__type__": "cc.BlockInputEvents",
+    "_name": "",
+    "_objFlags": 0,
+    "_enabled": true,
+    "_id": "",
+    "node": {
+      "__id__": 1
+    },
+    "__prefab": {
+      "__id__": 367
+    }
   }
 ]

@@ -26,7 +26,8 @@ import { GEAR, GRADES } from './Workshop';
 
 function label(parent: Node, value: string, x: number, y: number, size=16, color='#ffeec1') {
     const l = uiLabel(parent,value,size,color,true);
-    if (!isPrefabNode(l.node)) { l.lineHeight = size+6; placeRuntime(l.node,x,y); }
+    if (!isPrefabNode(l.node)) l.lineHeight = size+6;
+    placeRuntime(l.node,x,y);
     return l;
 }
 function btn(n: Node, key: string, value: string, x: number, y: number, w: number, h: number, action: () => void, color='#276751') {
@@ -36,12 +37,14 @@ function btn(n: Node, key: string, value: string, x: number, y: number, w: numbe
 }
 function mask(parent: Node, id: string, opacity=.68) {
     const n = PrefabUI.mount(parent, id === 'AdventureMenu' ? 'Adventure' : 'Node', 1280, 720); n.name = id;
+    const modalLayer = n.getChildByPath('ModalLayer');
+    if (modalLayer) modalLayer.active = true;
     // Modal layers must be opt-in. Prefab roots are authored active so they can
     // be previewed in the editor, but an instantiated layer must stay hidden
     // until its entry point explicitly opens it.
     n.active = false;
     if (!n.getComponent(BlockInputEvents)) n.addComponent(BlockInputEvents);
-    const scrim = n.getChildByName('Scrim');
+    const scrim = n.getChildByPath('ModalLayer/Scrim') || n.getChildByName('Scrim');
     const g = scrim?.getComponent(Graphics) || n.getComponent(Graphics) || ((scrim?.getComponent(Sprite) || n.getComponent(Sprite)) ? null : n.addComponent(Graphics));
     if (g) { g.clear(); g.fillColor = rgba('#101e27',opacity); g.rect(-640,-360,1280,720);g.fill(); }
     n.active = false; return n;
@@ -98,6 +101,10 @@ export class AdventureView {
     private combo: Label;
     private meter: Graphics;
     private menu: Node;
+    /** Main-scene adventure overlay.  The modal board is a separate instance;
+     * this instance owns the editable HUD slots shown above the farm. */
+    private hudRoot: Node;
+    private hudLayer: Node;
     private pages: Node[] = [];
     private tabs: UIButton[] = [];
     private skills: UIButton[] = [];
@@ -152,6 +159,17 @@ export class AdventureView {
         this.show(tab);
     }
     constructor(parent: Node, dialogs: Node, private s: Sim, private save: FarmSave, private art: GuardArt, private blocked: () => boolean) {
+        // Keep the adventure HUD in a real prefab instance.  Previously these
+        // slots were created directly under the scene root, so editing the
+        // matching nodes in Adventure.prefab had no effect in the running game.
+        this.hudRoot = PrefabUI.mount(parent, 'Adventure', 1280, 720);
+        this.hudRoot.name = 'AdventureHUD';
+        this.hudLayer = this.hudRoot.getChildByPath('AdventureHUDLayer') || this.hudRoot;
+        const hudScrim = this.hudRoot.getChildByPath('ModalLayer/Scrim') || this.hudRoot.getChildByName('Scrim');
+        const hudBoard = this.hudRoot.getChildByPath('ModalLayer/AdventureBoard') || this.hudRoot.getChildByName('AdventureBoard');
+        if (hudScrim) hudScrim.active = false;
+        if (hudBoard) hudBoard.active = false;
+
         this.entry = btn(parent,'AdventureEntry','',243,-310,238,58,() => {
             if (this.open || this.blocked()) return;
             this.menu.active = true;
@@ -175,7 +193,7 @@ export class AdventureView {
             badge.fillColor = hexColor('#ef4444'); badge.circle(0, 0, 10); badge.fill();
             badge.fillColor = hexColor('#fffdf5'); badge.circle(-3, 3, 2.5); badge.fill();
         }
-        this.belt = board(parent,art,'BattleSkills','battle_skills',-116,-307,622,98);
+        this.belt = board(this.hudLayer,art,'BattleSkills','battle_skills',-116,-307,622,98);
         this.belt.active=false;
         onReveal(this.belt,.97);
         const guide=uiButton(this.belt,'SkillGuide',108,66,'','#214a39',()=>this.openTab(0),()=>{});
@@ -211,7 +229,7 @@ export class AdventureView {
         const entryMeterNode = uiNode('Energy', this.entry.node);
         this.meter = runtimeGraphics(entryMeterNode);
         for (const air of [false,true]) {
-            const node=uiNode(air?'EagleBar':'WeaselBar',parent,230,35);
+            const node=uiNode(air?'EagleBar':'WeaselBar',this.hudLayer,230,35);
             if (!node.getComponent(Sprite)) paintSign(node.getComponent(Graphics) || node.addComponent(Graphics),230,35,air?'#304364':'#6d3829',false);
             const icon=art.sprite(node,'BossPortrait',34);placeRuntime(icon.node,-91,1);
             art.show(icon,air?'yard/eagle_boss':'yard/weasel_boss');
@@ -220,14 +238,14 @@ export class AdventureView {
             this.bosses.push({node,hp,title:label(node,'',15,6,13),id:-1,age:0,drops:-1,receipt:0});
             node.active=false;
         }
-        const react=btn(parent,'BossCall','',-100,205,466,46,()=>{
+        const react=btn(this.hudLayer,'BossCall','',-100,205,466,46,()=>{
             if (this.open || this.blocked() || !s.enemies.some(e=>!e.dead && e.windup)) return;
             if (cast(s,0)) {
                 s.addFloatText('成功打断！',-100,195,'#fff6a3',22);
                 Sfx.playCombo(5); this.save.flush();
             }
         },'#98351e');
-        this.rescue=btn(parent,'RescueChick','',-479,140,226,64,()=>{
+        this.rescue=btn(this.hudLayer,'RescueChick','',-479,140,226,64,()=>{
             if (this.open || this.blocked() || !rescueChick(s)) return;
             this.rescue.node.active=false;
             Sfx.playCombo(3);this.save.flush();
@@ -236,16 +254,17 @@ export class AdventureView {
         this.lost=art.sprite(this.rescue.node,'LostBird',59);
         art.show(this.lost,'yard/chick_common');
         this.rescue.node.active=false;
-        const order=uiNode('FirstBounty',parent,360,41);placeRuntime(order,-112,224);
+        const order=uiNode('FirstBounty',this.hudLayer,360,41);placeRuntime(order,-112,224);
         if (!order.getComponent(Sprite)) paintSign(order.getComponent(Graphics) || order.addComponent(Graphics),360,41,'#73401f',false);
         this.bounty=label(order,'',0,0,16,'#ffedaa');order.active=false;
         this.alarm=react.node; this.warning=react.label;
-        this.banner = uiNode('RareReveal',parent,432,76); placeRuntime(this.banner,-100,191);
+        this.banner = uiNode('RareReveal',this.hudLayer,432,76); placeRuntime(this.banner,-100,191);
         if (!this.banner.getComponent(Sprite)) paintSign(this.banner.getComponent(Graphics) || this.banner.addComponent(Graphics),432,76,'#623f67',false);
         const crackNode = uiNode('HatchSpark', this.banner);
         this.crack = runtimeGraphics(crackNode);
         this.special = art.sprite(this.banner,'RareHen',74); placeRuntime(this.special.node,-166,0);
-        this.caption = label(this.banner,'',34,0,16); this.banner.active = false;
+        const authoredCaption = this.banner.getChildByName('RareRevealCaption')?.getComponent(Label);
+        this.caption = authoredCaption || label(this.banner,'',34,0,16); this.banner.active = false;
         this.menu = mask(dialogs,'AdventureMenu');
         const p = board(this.menu,art,'AdventureBoard','oak',0,0,936,640);
         this.handbookTitle=label(p,'守夜手册',-187,272,25,'#ffe3a0');

@@ -22,7 +22,9 @@ const splitBoards: Record<string, string> = {
 // Keep a solid underlay while the timber and linen textures load.
 export function board(n: Node, art: GuardArt, id: string, key: string, x: number, y: number, w: number, h: number,
     variant: PanelVariant = PANEL_VARIANT) {
-    const authored = n.getChildByName(id);
+    const authored = n.getChildByName(id)
+        || n.getChildByPath(`ModalLayer/${id}`)
+        || n.getChildByPath(`AdventureHUDLayer/${id}`);
     const split = splitBoards[id];
     const p = authored || PrefabUI.mount(n, split || 'Board', w, h);
     const authoredLayout = !!authored || !!split;

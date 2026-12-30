@@ -120,14 +120,14 @@ export function uiLabel(
     // Prefer authored Label slots in call order. This keeps multiple static labels
     // on one prefab node editable instead of collapsing onto the first Label.
     const cursor = labelCursors.get(parent) || 0;
-    const namedLabels = parent.children.filter(child => child.name === 'Label' || /^Label_\d+$/.test(child.name));
-    // A designer may give a single button caption a functional name instead
-    // of leaving it as the generic "Label".  Reuse that authored component
-    // rather than creating a second runtime label on top of it.
-    const authored = namedLabels[cursor] || (namedLabels.length === 0
-        && parent.children.filter(child => !!child.getComponent(Label)).length === 1
-        ? parent.children.find(child => !!child.getComponent(Label))
-        : undefined);
+    // Every authored Label is a slot, regardless of whether its name is the
+    // old generic `Label_1` or a functional name such as `EstateTitle`.  The
+    // previous implementation only reused generic names, so a designer could
+    // see a label in Cocos while the game silently created another one on top.
+    // Keeping the call-order cursor still lets existing screens bind without
+    // hard-coding a second path for each caption.
+    const authoredLabels = parent.children.filter(child => !!child.getComponent(Label));
+    const authored = authoredLabels[cursor];
     const name = cursor === 0 ? 'Label' : `Label_${cursor}`;
     labelCursors.set(parent, cursor + 1);
     const n = authored || uiNode(name, parent);

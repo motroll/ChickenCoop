@@ -35,8 +35,9 @@ function text(n: Node, value: string, x: number, y: number, size = 16, color = '
     l.string = value;
     if (!isPrefabNode(l.node)) {
         l.fontSize = size; l.color = hexColor(color); l.isBold = bold;
-        l.lineHeight = size + 7; placeRuntime(l.node, x, y);
+        l.lineHeight = size + 7;
     }
+    placeRuntime(l.node, x, y);
     return l;
 }
 function button(n: Node, id: string, value: string, x: number, y: number, w: number, fn: () => void, color = '#237657', h = 40) {
@@ -107,13 +108,18 @@ export class AlbumView {
         this.badge.node.active = !NAV.drawer;
         const mask = this.overlay = PrefabUI.mount(dialogs, 'Album', 1280, 720);
         mask.name = 'AlbumOverlay';
+        // Album.prefab stays visible when opened directly in Cocos Creator so
+        // designers can edit the real layout. Hide the mounted instance before
+        // any runtime painting to avoid a first-frame modal flash in the farm.
+        mask.active = false;
         mask.getComponent(BlockInputEvents)!;
         const shade = runtimeGraphics(mask);
         shade.fillColor = rgba('#071b20', .7); shade.rect(-640, -360, 1280, 720); shade.fill();
         const panel = this.boardNode = board(mask, art, 'NoticeBoard', 'oak', 0, 0, 936, 640);
+        const pageNames = ['AlbumSkillPage', 'AlbumVillagePage', 'AlbumFarmBookPage', 'AlbumRankingPage', 'AlbumRaidPage', 'AlbumFarmAccountPage'];
         ['技能卡册', '村庄地图', '成长足迹', '农场榜', '世界首领', '农场账本'].forEach((name, i) => {
             this.tabs.push(button(panel, 'AlbumTab_' + i, name, -383 + i * 98, 253, 95, () => i===1?this.openMap():this.show(i)));
-            this.pages.push(makeNode('AlbumPage_' + i, panel));
+            this.pages.push(makeNode(pageNames[i], panel));
         });
         this.header = text(panel, '', 230, 253, 13, gold, true);
         button(panel, 'AlbumBack', '返回农场', 366, 253, 114, () => this.close(), '#536761');
@@ -152,7 +158,6 @@ export class AlbumView {
             ()=>void this.sync(),()=>this.show(1),()=>this.close(),()=>{
                 this.close();this.openArenaMap?.();
             },()=>this.practice(),y=>this.playback(y));
-        mask.active = false;
         this.update();
     }
     private tracks: UIButton[] = [];

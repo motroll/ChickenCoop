@@ -3,12 +3,16 @@ import { Button, Component, Graphics, instantiate, Label, Layers, Node, Prefab, 
 // 已直接绑定控件的页面不能退回空节点，也不能覆盖编辑器布局。
 const boundScreens = ['Daily', 'Login', 'Coin', 'World', 'Board', 'Hud', 'Cockfight', 'Panels', 'Growth', 'Workshop', 'Album', 'Shortcuts', 'Errand', 'Atlas', 'Estate', 'Arena', 'Adventure', 'Life', 'Report', 'Pass', 'Legacy', 'Sneak', 'VillageMap'];
 const splitPieces = ['AdventureBattleSkills', 'AlbumFarmBook', 'AlbumFarmAccount', 'AlbumRaidVista', 'ArenaRosterBook', 'ArenaDuel', 'GrowthPerkDraft', 'GrowthHomecoming', 'EstateBoardPanel', 'PanelsQuote', 'PanelsEncounterBoard'];
+// Modal roots stay active in their prefab files so Cocos Creator can preview
+// the authored layout. Runtime mounts still start hidden until the owning view
+// explicitly opens them.
+const runtimeHiddenRoots = new Set(['Album', 'Arena', 'Atlas', 'Cockfight', 'Daily', 'Errand', 'Estate', 'Growth', 'Legacy', 'Life', 'Report', 'Sneak', 'VillageMap', 'Workshop']);
 const requiredPrefabs = [...boundScreens, ...splitPieces];
 const splitChildren: Record<string, Array<[string, string, string?]>> = {
-    Album: [['AlbumFarmBook', 'FarmBook', 'NoticeBoard/AlbumPage_2'], ['AlbumFarmAccount', 'FarmAccount', 'NoticeBoard/AlbumPage_5'], ['AlbumRaidVista', 'RaidVista', 'NoticeBoard/AlbumPage_4']],
+    Album: [['AlbumFarmBook', 'FarmBook', 'NoticeBoard/AlbumFarmBookPage'], ['AlbumFarmAccount', 'FarmAccount', 'NoticeBoard/AlbumFarmAccountPage'], ['AlbumRaidVista', 'RaidVista', 'NoticeBoard/AlbumRaidPage']],
     Arena: [['ArenaRosterBook', 'RosterBook', 'ArenaRoster'], ['ArenaDuel', 'Duel', 'ArenaFilm']],
     Growth: [['GrowthPerkDraft', 'PerkDraft'], ['GrowthHomecoming', 'Homecoming']],
-    Estate: [['EstateBoardPanel', 'EstateBoard']],
+    Adventure: [['AdventureBattleSkills', 'BattleSkills', 'AdventureHUDLayer']],
     Panels: [['PanelsQuote', 'Quote', 'ConfirmPurchase']],
 };
 
@@ -35,9 +39,21 @@ export function isPrefabNode(node: Node | null | undefined): boolean {
     return !!(n._prefab || n._prefabInfo || n.__prefab);
 }
 
-/** Apply a fallback position only when the node was created at runtime. */
+/**
+ * Apply a fallback position to runtime nodes and repair unpositioned authored slots.
+ * Several imported prefabs contain dynamic Label/Button slots at the default origin.
+ * The view code still supplies their intended local coordinates; skipping those writes
+ * just because the node came from a prefab made every such slot stack at (0, 0).
+ * A deliberately authored non-zero position always remains the source of truth.
+ */
+const runtimePositioned = new WeakSet<Node>();
 export function placeRuntime(node: Node, x: number, y: number, z = 0): Node {
-    if (!isPrefabNode(node)) node.setPosition(x, y, z);
+    const authored = isPrefabNode(node);
+    const unpositioned = Math.abs(node.position.x) < 1e-6 && Math.abs(node.position.y) < 1e-6;
+    if (!authored || runtimePositioned.has(node) || (unpositioned && (Math.abs(x) > 1e-6 || Math.abs(y) > 1e-6))) {
+        node.setPosition(x, y, z);
+        runtimePositioned.add(node);
+    }
     return node;
 }
 
@@ -83,22 +99,36 @@ export class PrefabUI {
         if (this.ready) return Promise.resolve();
         if (this.loading) return this.loading;
         this.loading = new Promise((resolve, reject) => {
-            resources.loadDir('prefabs/ui', Prefab, (err, assets) => {
-                if (err) {
-                    this.loading = null;
-                    reject(err);
+            // Complete screens stay at prefabs/ui; functional modules are kept
+            // in prefabs/ui/modules so the editor top level is readable. Load
+            // both explicitly instead of relying on whether the current Cocos
+            // build treats loadDir as recursive.
+            const folders = ['prefabs/ui', 'prefabs/ui/modules'];
+            const loaded: Prefab[] = [];
+            const next = (index: number) => {
+                if (index >= folders.length) {
+                    for (const asset of loaded) this.prefabs.set(asset.name, asset);
+                    const missing = requiredPrefabs.filter(name => !this.prefabs.has(name));
+                    if (missing.length) {
+                        this.loading = null;
+                        reject(new Error(`[PrefabUI] 缺少资源：${missing.join(', ')}`));
+                        return;
+                    }
+                    this.ready = true;
+                    resolve();
                     return;
                 }
-                for (const asset of assets || []) this.prefabs.set(asset.name, asset);
-                const missing = requiredPrefabs.filter(name => !this.prefabs.has(name));
-                if (missing.length) {
-                    this.loading = null;
-                    reject(new Error(`[PrefabUI] 缺少资源：${missing.join(', ')}`));
-                    return;
-                }
-                this.ready = true;
-                resolve();
-            });
+                resources.loadDir(folders[index], Prefab, (err, assets) => {
+                    if (err) {
+                        this.loading = null;
+                        reject(err);
+                        return;
+                    }
+                    loaded.push(...(assets || []));
+                    next(index + 1);
+                });
+            };
+            next(0);
         });
         return this.loading;
     }
@@ -125,6 +155,7 @@ export class PrefabUI {
         if (prefab) {
             const root = instantiate(prefab);
             root.name = name;
+            if (runtimeHiddenRoots.has(name)) root.active = false;
             for (const [pieceName, alias, parentPath] of splitChildren[name] || []) {
                 const piece = this.prefabs.get(pieceName);
                 const target = parentPath ? root.getChildByPath(parentPath) : root;

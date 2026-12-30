@@ -29,7 +29,7 @@
         "__id__": 3
       }
     ],
-    "_active": false,
+    "_active": true,
     "_level": 1,
     "_lpos": {
       "__type__": "cc.Vec3",

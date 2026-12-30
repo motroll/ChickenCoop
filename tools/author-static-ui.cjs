@@ -1,6 +1,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const prefabDir='assets/resources/prefabs/ui';
 const assetDir='assets/resources/yard';
+function prefabFiles(folder){return fs.readdirSync(folder,{withFileTypes:true}).flatMap(entry=>{const full=path.join(folder,entry.name);return entry.isDirectory()?prefabFiles(full):entry.name.endsWith('.prefab')?[full]:[]})}
 const wanted=['oak','album','battle_skills','battle_stores','battle_wave','consign','counter','draft','encounter','forge','homecoming','hunt','ledger','orders','pass_0','pass_1','pass_2','progress','quote','raid','stall','track','welcome','yard_0','yard_1','yard_2'];
 function pngSize(file){const fallback=path.join('temp','art-preview-128-80','yard',path.basename(file));const b=fs.readFileSync(fallback);if(b.readUInt32BE(0)!==0x89504e47)throw new Error('not png '+fallback);return {w:b.readUInt32BE(16),h:b.readUInt32BE(20)}}
 function ensureSpriteFrame(name){
@@ -33,13 +34,13 @@ const mapByParent={
  'Arena/ArenaBoard/Illustration':'oak','Arena/RosterBook/Illustration':'oak','Arena/Duel/Illustration':'oak',
  'Atlas/AtlasBoard/Illustration':'oak','Atlas/Ladder/Illustration':'oak',
  'Errand/ErrandBoard/Illustration':'oak',
- 'Estate/EstateBoard/Illustration':'oak','Estate/ManorShop/Illustration':'stall',
+ 'EstateBoardPanel/Illustration':'oak','Estate/ManorDecorationShelf/Illustration':'stall',
  'Growth/FarmJournal/Illustration':'progress','Growth/PerkDraft/Illustration':'draft','Growth/Homecoming/Illustration':'homecoming',
  'Legacy/LegacyBoard/Illustration':'oak','Life/LifeBook/Illustration':'oak','Report/BossChest/Illustration':'oak',
  'Workshop/WorkshopBoard/Illustration':'oak',
  'Pass/PassBoard/PassArt':'pass_0',
  'Workshop/Workshop/TaskBook':'route_life','Workshop/Workshop/Stage/Woodshop':'forge'
 };
-for(const file of fs.readdirSync(prefabDir).filter(f=>f.endsWith('.prefab'))){const p=path.join(prefabDir,file),d=JSON.parse(fs.readFileSync(p,'utf8'));if(removeNode(d,'__EditorPreview'))console.log('removed preview',file);const ref=r=>d[r.__id__];let changed=false;for(const item of d){if(item?.__type__!=='cc.Node')continue;const pathName=refPath(d,item);const key=mapByParent[pathName];if(!key||!frames.has(key))continue;const sprite=(item._components||[]).map(ref).find(c=>c?.__type__==='cc.Sprite');if(!sprite)continue;sprite._spriteFrame={__uuid__:frames.get(key),__expectedType__:'cc.SpriteFrame'};sprite._sizeMode=0;changed=true;console.log('authored',file,pathName,'<-',key)}if(changed||file!=='Node.prefab')fs.writeFileSync(p,JSON.stringify(d,null,2)+'\n')}
+for(const p of prefabFiles(prefabDir)){const file=path.basename(p),d=JSON.parse(fs.readFileSync(p,'utf8'));if(removeNode(d,'__EditorPreview'))console.log('removed preview',file);const ref=r=>d[r.__id__];let changed=false;for(const item of d){if(item?.__type__!=='cc.Node')continue;const pathName=refPath(d,item);const key=mapByParent[pathName];if(!key||!frames.has(key))continue;const sprite=(item._components||[]).map(ref).find(c=>c?.__type__==='cc.Sprite');if(!sprite)continue;sprite._spriteFrame={__uuid__:frames.get(key),__expectedType__:'cc.SpriteFrame'};sprite._sizeMode=0;changed=true;console.log('authored',file,pathName,'<-',key)}if(changed||file!=='Node.prefab')fs.writeFileSync(p,JSON.stringify(d,null,2)+'\n')}
 console.log('frames',Object.fromEntries(frames));
 
