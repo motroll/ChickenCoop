@@ -1,22 +1,19 @@
-import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime } from './PrefabUI';
-import { BlockInputEvents, EventTouch, Graphics, Label, Node, UITransform, Vec3 } from 'cc';
-import { board, paintSign } from './FarmBoard';
+import { PrefabUI, uiChild, uiClick, uiPart } from './PrefabUI';
+import { EventTouch, Graphics, Label, Node, UITransform, Vec3 } from 'cc';
+import { board } from './FarmBoard';
 import type { FarmSave } from './FarmSave';
 import { THEMES } from './HarvestPass';
-import { access, applyLayout, arrange, cost, design, LAYERS, Layout, part, PARTS, PLOTS, quote, STYLES, style } from './Manor';
+import { access, applyLayout, arrange, cost, design, Layout, part, PARTS, PLOTS, quote, STYLES, style } from './Manor';
 import { SneakView } from './SneakView';
 import { watchPlan, watchLabel } from './Manor';
 import { paintPart } from './ManorArt';
-import { ribbon } from './MarketArt';
 import type { Sim } from './Sim';
 import { Sfx } from './Sfx';
-import { UIButton, uiButton, uiLabel, uiNode } from './UIKit';
 import { hexColor, rgba } from './Utils';
 import type { WorldView } from './WorldView';
 
 type Point={x:number;y:number};
-const cards=[[456,61],[563,61],[456,-75],[563,-75]];
-const cream='#ffe9ba',jade='#246754',brown='#703a21';
+const layerNodes=['Manor_GroundLayerTab','Manor_BuildingLayerTab','Manor_DecorationLayerTab'];
 
 export class ManorView {
     private drill?:SneakView;
@@ -37,15 +34,14 @@ export class ManorView {
     private hint:Label;
     private bill:Label;
     private balance:Label;
-    private house:UIButton;
-    private daylight:UIButton;
-    private saveButton:UIButton;
-    private tabs:UIButton[]=[];
-    private samples:{g:Graphics;name:Label;price:Label}[]=[];
+    private house:Label;
+    private daylight:Label;
+    private saveText:Label;
+    private tabs:Label[]=[];
+    private samples:{box:UITransform;g:Graphics;name:Label;price:Label}[]=[];
     get open() {return this.root.active;}
     constructor(parent:Node,private s:Sim,private world:WorldView,private save:FarmSave) {
         const root=this.root=PrefabUI.mount(parent,'Estate',1280,720); root.name='ManorEditor';root.active=false;
-        root.addComponent(BlockInputEvents);
         const frame=uiPart(root, '', Graphics);
         frame.clear();
         for(const [x,y,w,h] of [[-640,266,1280,94],[-640,-360,1280,166],[380,-194,260,460]]) {
@@ -63,65 +59,70 @@ export class ManorView {
             frame.fillColor=hexColor('#48291e');frame.rect(-640,y-2,1024,7);frame.fill();
             frame.fillColor=hexColor('#d99b49');frame.rect(-640,y,1024,3);frame.fill();
         }
-        const label=(value:string,x:number,y:number,size=16,c=cream)=>{
-            const l=uiLabel(root,value,size,c,true);placeRuntime(l.node,x,y);return l;
-        };
-        const btn=(name:string,value:string,x:number,y:number,w:number,fn:()=>void,c=jade,h=46)=>{
-            const b=uiButton(root,'Manor_'+name,w,h,value,c,()=>{if(!this.drag)fn();},paintSign);
-              placeRuntime(b.node,x,y);
-              if (!isPrefabNode(b.label.node)) { if (!isPrefabNode(b.label.node)) b.label.fontSize = 16;if (!isPrefabNode(b.label.node)) b.label.lineHeight = 21; }
-              return b;
-        };
-        board(root,world.art,'ManorShop','stall',510,-42,252,612);
-        this.marks=uiPart(uiChild(root, 'PlotRings'), '', Graphics);
-        // One hit surface includes the shelf and the whole yard: a drag can cross their boundary.
-        const field=uiNode('ManorField',root,1280,720);
+        // The shelf, header and footer own their controls. Only data-dependent
+        // captions need a reference; static text and button skins stay in Cocos.
+        const header=uiChild(root,'ManorHeader');
+        const shelf=board(root,world.art,'ManorDecorationShelf','stall',510,-42,252,612);
+        const actions=uiChild(root,'ManorLayoutActions');
+        const bind=(parent:Node,path:string,fn:()=>void)=>
+            uiClick(parent,path,()=>{if(!this.drag)fn();});
+
+        this.marks=uiPart(root,'ManorPlotGuides',Graphics);
+        this.ghost=uiPart(root,'ManorDragPreview',Graphics);
+        // A drag can start on the shelf and finish in the yard.
+        const field=uiChild(root,'ManorInteractionSurface');
         field.on(Node.EventType.TOUCH_START,(e:EventTouch)=>this.begin(e));
         field.on(Node.EventType.TOUCH_MOVE,(e:EventTouch)=>this.move(e));
         field.on(Node.EventType.TOUCH_END,(e:EventTouch)=>this.end(e));
         field.on(Node.EventType.TOUCH_CANCEL,()=>this.stop());
-        const crest=world.art.sprite(root,'ManorCrest',68);placeRuntime(crest.node,-587,312);world.art.show(crest,'yard/board_icon_barn');
-        label('我的庄园',-474,313,28,'#ffda7e');
-        this.house=btn('House','',-252,312,221,()=>this.nextHouse(),'#78472a',53);
-        this.daylight=btn('Light','预览夜景',-68,312,126,()=>{
+
+        this.balance=uiPart(header,'ManorBalance',Label);
+        this.house=uiPart(header,'Manor_House/HouseActionText',Label);
+        this.daylight=uiPart(header,'Manor_Light/LightActionText',Label);
+        bind(header,'Manor_House',()=>this.nextHouse());
+        bind(header,'Manor_Light',()=>{
             world.previewNight=!world.previewNight;
-            this.daylight.updateText(world.previewNight?'预览白天':'预览夜景');
-        },'#36516e');
-        this.defense=label('',-130,-253,15,'#b9e4c4');
-        btn('Drill','试防',61,312,106,()=>this.tryLayout(),'#90422a');
-        this.balance=label('',224,312,19,'#ffdb78');
-        label('布置图册',510,312,24,'#ffda7e');
-        this.themeTitle=label('',510,204,20);
-        btn('Prev','‹',421,204,39,()=>this.changeTheme(-1),brown,38);
-        btn('Next','›',598,204,39,()=>this.changeTheme(1),brown,38);
-        LAYERS.forEach((title,i)=>{
-            const tab=uiButton(root,'Manor_Layer'+i,69,39,title,jade,()=>{if(this.drag)return;this.tab=i;this.brush=0;this.refresh();},ribbon);
-            placeRuntime(tab.node,438+i*72,151);if (!isPrefabNode(tab.label.node)) tab.label.fontSize = 16;this.tabs.push(tab);
+            this.daylight.string=world.previewNight?'预览白天':'预览夜景';
         });
-        cards.forEach(([x,y],i)=>{
-            const g=uiPart(uiChild(root, 'Sample'+i), '', Graphics);
-            this.samples.push({g,name:label('',x,y-27,15),price:label('',x,y-48,13,'#ffe487')});
+        bind(header,'Manor_Drill',()=>this.tryLayout());
+
+        this.themeTitle=uiPart(shelf,'ManorThemeTitle',Label);
+        bind(shelf,'Manor_Prev',()=>this.changeTheme(-1));
+        bind(shelf,'Manor_Next',()=>this.changeTheme(1));
+        layerNodes.forEach((path,i)=>{
+            const tab=bind(shelf,path,()=>{this.tab=i;this.brush=0;this.refresh();});
+            this.tabs.push(uiPart(tab,path.slice('Manor_'.length)+'Text',Label));
         });
-        this.bill=label('',510,-233,15,brown);this.bill.lineHeight=21;
-        this.saveButton=btn('Save','保存布置',510,-290,188,()=>this.commit(),jade,48);
-        this.hint=label('',-130,-226,17,'#ffdfa0');
-        btn('Suggest','一键搭配',-521,-291,171,()=>{
+        for(let i=0;i<4;i++){
+            const key='ManorThemeCard'+i;
+            const card=uiChild(shelf,key+'Preview');
+            this.samples.push({
+                box:uiPart(card,'',UITransform),g:uiPart(card,'',Graphics),
+                name:uiPart(card,key+'Name',Label),price:uiPart(card,key+'Price',Label),
+            });
+        }
+        this.bill=uiPart(shelf,'ManorBill',Label);
+        this.saveText=uiPart(shelf,'Manor_Save/SaveLayoutText',Label);
+        bind(shelf,'Manor_Save',()=>this.commit());
+
+        this.defense=uiPart(actions,'ManorDefenseInfo',Label);
+        this.hint=uiPart(actions,'ManorHint',Label);
+        bind(actions,'Manor_Suggest',()=>{
             this.push();this.draft=arrange(this.s,this.theme,this.version++,this.draft.skin);
             this.selected=-1;this.brush=0;this.refresh('试摆整套 · 再点可换布局，保存后生效');
-        },'#a3531e',53);
-        btn('Undo','撤销',-336,-291,134,()=>{
+        });
+        bind(actions,'Manor_Undo',()=>{
             const old=this.undo.pop();if(old) this.draft=old;
             this.brush=0;this.refresh(old?'已撤销上一步':'没有可撤销的操作');
         });
-        btn('Remove','收起本层',-163,-291,153,()=>{
+        bind(actions,'Manor_Remove',()=>{
             if(this.selected<0 || !this.draft.decor[this.selected*3+this.tab])return this.refresh('先点一个已摆放的部件');
             this.push();this.draft.decor[this.selected*3+this.tab]=0;this.brush=0;this.refresh();
-        },brown);
-        btn('Clear','清空试摆',14,-291,142,()=>{
+        });
+        bind(actions,'Manor_Clear',()=>{
             this.push();this.draft.decor.fill(0);this.brush=0;this.refresh('已清空试摆，解锁的部件会保留');
-        },brown);
-        btn('Cancel','取消并返回',236,-291,176,()=>this.close(),'#803d2b');
-        this.ghost=uiPart(uiChild(root, 'DragSample'), '', Graphics);
+        });
+        bind(actions,'Manor_Cancel',()=>this.close());
     }
     update(){if(this.drill?.open)this.drill.update();}
     private tryLayout(){
@@ -135,7 +136,7 @@ export class ManorView {
     }
     show() {
         if(this.open || access(this.s))return;
-        this.world.previewNight=false;this.daylight.updateText('预览夜景');
+        this.world.previewNight=false;this.daylight.string='预览夜景';
         this.draft={decor:this.s.manor.decor.slice(),skin:this.s.pass.skin};
         const first=this.draft.decor.find(Boolean);
         this.theme=first?style(first):0;this.tab=1;this.version=0;
@@ -161,7 +162,7 @@ export class ManorView {
     private plot(p:Point){return PLOTS.findIndex(([x,y])=>Math.abs(x-p.x)<=54 && Math.abs(y-p.y)<=49);}
     private begin(e:EventTouch) {
         if(this.drag)return;
-        const p=this.point(e),i=cards.findIndex(([x,y])=>Math.abs(x-p.x)<52 && Math.abs(y-p.y)<64);
+        const p=this.point(e),i=this.samples.findIndex(({box})=>box.hitTest(e.getLocation()));
         const index=this.plot(p);
         if(i<0 && index<0)return;
         const id=i>=0?part(this.theme,this.tab,i):this.draft.decor[index*3+this.tab];
@@ -209,22 +210,25 @@ export class ManorView {
         const look=this.draft.skin;
         this.defense.string=watchLabel(watchPlan(this.draft.decor))+'   |   双盏灯上下换向，稻草人左右调岗 · 同类只取首件，上排优先、从左到右';
         this.balance.string=`可用金币   ${this.s.gold} G`;
-        this.house.updateText(`鸡舍 · ${look?THEMES[look-1].house:'原始外观'}  ›`);
+        this.house.string=`鸡舍 · ${look?THEMES[look-1].house:'原始外观'}  ›`;
         this.themeTitle.string=STYLES[this.theme];
-        this.tabs.forEach((b,i)=>b.updateBg(i===this.tab?'#a3451b':jade));
-        this.samples.forEach(({g,name,price},i)=>{
-            const [x,y]=cards[i],id=part(this.theme,this.tab,i),fee=cost(this.s,id);
-            g.clear();g.fillColor=rgba(this.brush===id?'#995524':'#143e38',.95);g.roundRect(x-50,y-61,100,122,14);g.fill();
+        this.tabs.forEach((label,i)=>label.isUnderline=i===this.tab);
+        this.samples.forEach(({box,g,name,price},i)=>{
+            const id=part(this.theme,this.tab,i),fee=cost(this.s,id);
+            const {width:w,height:h}=box.contentSize;
+            const left=-box.anchorX*w,bottom=-box.anchorY*h;
+            const x=left+w/2,y=bottom+h/2,scale=Math.min(w/100,h/122);
+            g.clear();g.fillColor=rgba(this.brush===id?'#995524':'#143e38',.95);
+            g.roundRect(left,bottom,w,h,14*scale);g.fill();
             g.strokeColor=hexColor(this.brush===id?'#ffd865':'#9b7747');g.lineWidth=this.brush===id?3:1.4;
-            g.roundRect(x-50,y-61,100,122,14);g.stroke();
-            g.fillColor=rgba('#ffe4a3',.15);g.ellipse(x,y+18,41,33);g.fill();
-            paintPart(g,id,x,y+16,this.tab===0?.78:.81);
+            g.roundRect(left,bottom,w,h,14*scale);g.stroke();
+            g.fillColor=rgba('#ffe4a3',.15);g.ellipse(x,y+18*scale,41*scale,33*scale);g.fill();
+            paintPart(g,id,x,y+16*scale,(this.tab===0?.78:.81)*scale);
             name.string=PARTS[design(id)];price.string=!fee?'已拥有':this.draft.decor.includes(id)?'试摆中':`${fee} G`;
         });
         const {buys,total}=quote(this.s,this.draft);
         this.bill.string=total?`新解锁 ${buys.length} 款 · ${total} G\n同款只扣一次`:'已拥有的部件\n可重复摆放';
-        this.saveButton.updateText(total?`解锁并保存  ${total}G`:'保存布置');
-        this.saveButton.updateBg(total>this.s.gold?'#785344':jade);
+        this.saveText.string=total?`解锁并保存  ${total}G`:'保存布置';
         const id=this.selected>=0?this.draft.decor[this.selected*3+this.tab]:0;
         this.hint.string=message || (id?`已选 ${STYLES[style(id)]} · ${PARTS[design(id)]}　拖动换位，或收起本层`:'拖动右侧部件到亮圈内，或先选部件再点位置 · 每处可叠放三层');
     }
@@ -232,7 +236,7 @@ export class ManorView {
         const {total}=quote(this.s,this.draft);
         if (total>this.s.gold)return this.refresh(`还差 ${total-this.s.gold}G · 可撤销或改用已拥有的部件`);
         if(total && !this.confirm) {
-            this.confirm=true;this.saveButton.updateText(`确认支付 ${total}G`);
+            this.confirm=true;this.saveText.string=`确认支付 ${total}G`;
             this.hint.string=`确认后剩余 ${this.s.gold-total}G · 解锁永久保留，重建后仍可使用`;return;
         }
         const error=applyLayout(this.s,this.draft,()=>this.save.flush());

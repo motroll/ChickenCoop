@@ -6,7 +6,15 @@ const assets = path.join(root,'assets');
 const dir = path.join(assets,'resources/prefabs/ui');
 const read = file => JSON.parse(fs.readFileSync(file,'utf8'));
 const source = file => fs.readFileSync(path.join(assets,'scripts',file+'.ts'),'utf8');
-const nodeNames = file => new Set(read(path.join(dir,file+'.prefab')).filter(item => item?.__type__ === 'cc.Node').map(item => item._name));
+function prefabFiles(folder){
+    return fs.readdirSync(folder,{withFileTypes:true}).flatMap(entry=>{
+        const full=path.join(folder,entry.name);
+        return entry.isDirectory()?prefabFiles(full):entry.name.endsWith('.prefab')?[full]:[];
+    });
+}
+const allPrefabFiles = prefabFiles(dir);
+const prefabPath = name => allPrefabFiles.find(file => path.basename(file,'.prefab')===name);
+const nodeNames = file => new Set(read(prefabPath(file)).filter(item => item?.__type__ === 'cc.Node').map(item => item._name));
 // Split prefab assets keep their asset name as the root name.  The runtime
 // mounts them under a functional alias (BattleSkills/FarmBook/etc.), but the
 // alias is not the prefab hierarchy's identity and must not make the audit
@@ -21,7 +29,7 @@ for (const file of fs.readdirSync(assets,{recursive:true})) {
         if (entry.importer === 'sprite-frame') frames.add(entry.uuid);
     }
 }
-const prefabs = fs.readdirSync(dir).filter(f=>f.endsWith('.prefab'));
+const prefabs = allPrefabFiles.map(file=>path.basename(file));
 const uuids = new Set();
 const required = ['Login','World','Hud','Panels','Daily','Growth','Album','Shortcuts','Adventure','Workshop','Errand','Cockfight','Atlas','Arena','VillageMap','Estate','Life','Report','Legacy','Sneak','Pass','Coin','Board','Node'];
 for (const name of required) assert.ok(prefabs.includes(name+'.prefab'),`missing ${name}`);
@@ -37,8 +45,8 @@ function bounds(node,transform){
     }
     return {left:Math.min(...xs),right:Math.max(...xs),top:Math.max(...ys),bottom:Math.min(...ys),x1,x2,y1,y2};
 }
-function audit(file){
-    const full=path.join(dir,file),data=read(full),name=file.slice(0,-7);
+function audit(full){
+    const file=path.basename(full),data=read(full),name=file.slice(0,-7);
     const ref=r=>data[r?.__id__],top=ref(data[0].data),uuid=read(full+'.meta').uuid;
     assert.equal(data[0]._name,name,file);assert.equal(top._name,splitRoot[name] || name,file);
     assert.ok(uuid&&!uuids.has(uuid),`duplicate asset UUID: ${file}`);uuids.add(uuid);
@@ -81,7 +89,7 @@ function audit(file){
     assert.equal(parts.size,data.filter(n=>n.node?.__id__!=null).length,`orphan component: ${name}`);
     if(bound.includes(name))console.log(`${name}: ${seen.size} nodes, ${parts.size} components`);
 }
-for(const file of prefabs)audit(file);
+for(const file of allPrefabFiles)audit(file);
 const box=key=>daily.get('Daily/Board/'+key);
 const check=box('CheckinSection'),tasks=box('TaskSection'),summary=box('SummarySection');
 assert.ok(check.bottom-tasks.top>=4&&tasks.bottom-summary.top>=8,'Daily: sections touch');
@@ -140,13 +148,13 @@ for(const name of bound){
         assert.match(view,/PrefabUI\.mount\(parent,\s*'Estate'/);
         const estate=read(path.join(dir,'Estate.prefab'));
         const names=new Set(estate.filter(item=>item.__type__==='cc.Node').map(item=>item._name));
-        for(const requiredName of ['ManorShop','ManorField','PlotRings','ManorCrest','Manor_House','Manor_Layer0','Manor_Save','Sample0','Sample3','DragSample']) assert.ok(names.has(requiredName),`Estate missing authored node ${requiredName}`);
+        for(const requiredName of ['ManorDecorationShelf','ManorInteractionSurface','ManorPlotGuides','ManorHeaderCrest','Manor_House','Manor_GroundLayerTab','Manor_Save','ManorTitle','ManorDefenseInfo','ManorBalance','ManorThemeTitle','ManorThemeCard0Preview','ManorThemeCard3Preview','ManorDragPreview']) assert.ok(names.has(requiredName),`Estate missing authored node ${requiredName}`);
         continue;
     }   if(name==='Album') {
         assert.match(view,/PrefabUI\.mount\(dialogs, 'Album'/);
         const album=read(path.join(dir,'Album.prefab'));
         const names=new Set(album.filter(item=>item.__type__==='cc.Node').map(item=>item._name));
-        for(const requiredName of ['Scrim','NoticeBoard','AlbumPage_0','AlbumPage_5','AlbumTab_0','AlbumTab_5','AlbumBack','Skill_steal','Portrait','Neighbor_0','ConnectVillage','VisitGarden','VisitGuard_23']) assert.ok(names.has(requiredName),`Album missing authored node ${requiredName}`);
+        for(const requiredName of ['Scrim','NoticeBoard','AlbumSkillPage','AlbumFarmAccountPage','AlbumTab_0','AlbumTab_5','AlbumBack','Skill_steal','Portrait','Neighbor_0','ConnectVillage','VisitGarden','VisitGuard_23']) assert.ok(names.has(requiredName),`Album missing authored node ${requiredName}`);
         for (const [prefab, required] of [['AlbumFarmBook', ['FirstReport']], ['AlbumFarmAccount', ['Label_-2090_0_17']], ['AlbumRaidVista', ['RaidBoss','Raider']]]) for (const requiredName of required) assert.ok(nodeNames(prefab).has(requiredName), `${prefab} missing authored node ${requiredName}`);
         // Album still creates variable card rows and village markers at runtime;
         // fixed chrome is authored in Album.prefab, while those data-driven
