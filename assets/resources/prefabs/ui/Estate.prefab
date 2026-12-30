@@ -911,7 +911,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "ManorTitle",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1041,7 +1041,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_1",
+    "_name": "ManorDefenseInfo",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1171,7 +1171,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_2",
+    "_name": "ManorBalance",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1301,7 +1301,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_3",
+    "_name": "ManorAlbumTitle",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1431,7 +1431,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_4",
+    "_name": "ManorThemeTitle",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1561,7 +1561,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_5",
+    "_name": "ManorSample0Name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1691,7 +1691,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_9",
+    "_name": "ManorSample0Price",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1821,7 +1821,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_6",
+    "_name": "ManorSample1Name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -1951,7 +1951,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_10",
+    "_name": "ManorSample1Price",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2081,7 +2081,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_7",
+    "_name": "ManorSample2Name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2211,7 +2211,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_11",
+    "_name": "ManorSample2Price",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2341,7 +2341,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_8",
+    "_name": "ManorSample3Name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2471,7 +2471,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_12",
+    "_name": "ManorSample3Price",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2601,7 +2601,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_13",
+    "_name": "ManorBill",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -2731,7 +2731,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label_14",
+    "_name": "ManorHint",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -3011,7 +3011,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "HouseActionText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 133
@@ -3291,7 +3291,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "LightActionText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 145
@@ -3571,7 +3571,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "DrillActionText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 157
@@ -3851,7 +3851,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "PreviousThemeText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 169
@@ -4131,7 +4131,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "NextThemeText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 181
@@ -4411,7 +4411,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "SaveLayoutText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 193
@@ -4691,7 +4691,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "SuggestLayoutText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 205
@@ -4971,7 +4971,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "UndoLayoutText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 217
@@ -5251,7 +5251,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "RemoveLayerText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 229
@@ -5531,7 +5531,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "ClearLayoutText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 241
@@ -5811,7 +5811,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "CancelManorText",
     "_objFlags": 0,
     "_parent": {
       "__id__": 253
@@ -6091,7 +6091,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "Layer0Text",
     "_objFlags": 0,
     "_parent": {
       "__id__": 265
@@ -6371,7 +6371,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "Layer1Text",
     "_objFlags": 0,
     "_parent": {
       "__id__": 277
@@ -6651,7 +6651,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Label",
+    "_name": "Layer2Text",
     "_objFlags": 0,
     "_parent": {
       "__id__": 289
@@ -6781,7 +6781,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Sample0",
+    "_name": "ManorSample0Preview",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -6884,7 +6884,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Sample1",
+    "_name": "ManorSample1Preview",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -6987,7 +6987,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Sample2",
+    "_name": "ManorSample2Preview",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -7090,7 +7090,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "Sample3",
+    "_name": "ManorSample3Preview",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1
@@ -7193,7 +7193,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "DragSample",
+    "_name": "ManorDragPreview",
     "_objFlags": 0,
     "_parent": {
       "__id__": 1

@@ -120,7 +120,14 @@ export function uiLabel(
     // Prefer authored Label slots in call order. This keeps multiple static labels
     // on one prefab node editable instead of collapsing onto the first Label.
     const cursor = labelCursors.get(parent) || 0;
-    const authored = parent.children.filter(child => child.name === 'Label' || /^Label_\d+$/.test(child.name))[cursor];
+    const namedLabels = parent.children.filter(child => child.name === 'Label' || /^Label_\d+$/.test(child.name));
+    // A designer may give a single button caption a functional name instead
+    // of leaving it as the generic "Label".  Reuse that authored component
+    // rather than creating a second runtime label on top of it.
+    const authored = namedLabels[cursor] || (namedLabels.length === 0
+        && parent.children.filter(child => !!child.getComponent(Label)).length === 1
+        ? parent.children.find(child => !!child.getComponent(Label))
+        : undefined);
     const name = cursor === 0 ? 'Label' : `Label_${cursor}`;
     labelCursors.set(parent, cursor + 1);
     const n = authored || uiNode(name, parent);
