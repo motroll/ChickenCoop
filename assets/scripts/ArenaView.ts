@@ -43,8 +43,8 @@ function text(n:Node,s:string,x:number,y:number,size:TypeSize=F.body,color:strin
     if (!isPrefabNode(l.node)) {
         l.fontSize=size;l.lineHeight=size+5;l.color=hexColor(color);l.isBold=true;
         l.enableOutline=color!==ink;l.outlineWidth=2;l.outlineColor=hexColor('#2b1c12');
-        placeRuntime(l.node,x,y);
     }
+    placeRuntime(l.node,x,y);
     return l;
 }
 function button(n:Node,k:string,s:string,x:number,y:number,w:number,fn:()=>void,role:keyof typeof ACTION='secondary',large=false){

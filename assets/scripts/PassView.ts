@@ -36,7 +36,8 @@ export class PassView {
         n=PrefabUI.mount(n,'Pass',936,640).getChildByName('PassBoard')!;
         const text=(x:number,y:number,size=15,color='#fff0c8')=>{
             const l=uiLabel(n,'',size,color,true);
-            if (!isPrefabNode(l.node)) { l.lineHeight=size+6; placeRuntime(l.node,x,y); }
+            if (!isPrefabNode(l.node)) l.lineHeight=size+6;
+            placeRuntime(l.node,x,y);
             return l;
         };
         const button=(id:string,v:string,x:number,y:number,w:number,fn:()=>void)=>{

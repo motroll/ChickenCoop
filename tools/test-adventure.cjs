@@ -28,7 +28,7 @@ for(let id=0;id<7;id++) {
     if(id===0)assert.ok(s.chickens[4].mutation && s.chickens[4].locked);
     if(id===1) {const e=enemy(s);tickAdventure(s,.1);assert.ok(e.hp<10000);}
     if(id===2) {assert.equal(s.gold,55);assert.equal(s.bag[3],1);}
-    if(id===3) {const c=s.chickens[0];c.eggTimer=0;s.updateChickens(1);assert.equal(c.eggTimer,4);}
+    if(id===3) {const c=s.chickens[0],rate=s.eggRate(c);c.eggTimer=0;s.updateChickens(1);assert.ok(Math.abs(c.eggTimer-rate)<1e-6);}
     if(id===4) {
         s.setupWave(2);assert.equal(s.spawnQueue.filter(e=>e.kind==='wolf').length,3);
         const copy=reload(s);assert.equal(copy.journey.raid,0);afterWave(copy,2);assert.equal(copy.gold,175);

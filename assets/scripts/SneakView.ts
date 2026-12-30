@@ -18,9 +18,10 @@ const cream='#fff1c6',gold='#ffdb77',mint='#85ffd5';
 function label(n:Node,str:string,x:number,y:number,size:number,color=cream){
     const l=uiLabel(n,str,size,color,true);
     if (!isPrefabNode(l.node)) {
-        l.lineHeight=size+6;placeRuntime(l.node,x,y);
+        l.lineHeight=size+6;
         l.enableOutline=true;l.outlineWidth=2;l.outlineColor=hexColor('#172535');
     }
+    placeRuntime(l.node,x,y);
     return l;
 }
 function box(g:Graphics,x:number,y:number,w:number,h:number,c:string,r=12,alpha=1){

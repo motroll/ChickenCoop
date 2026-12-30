@@ -99,8 +99,9 @@ export class Panels {
     private amount: Label;
     private steps: {button: UIButton; x: number; compactX?: number; next: (n: number, max: number) => number}[] = [];
     private tabs = new Map<PanelTab, UIButton>();
-    /** Tabs already present in Panels.prefab keep their editor-authored layout. */
+    /** Original prefab slots are retained so visible tabs can be re-centered as a group. */
     private authoredTabs = new Set<PanelTab>();
+    private tabSlots = new Map<PanelTab, { x: number; y: number }>();
     private views = new Map<PanelTab, Node>();
     private rows = new Map<TowerType, { button: UIButton; price: Label }>();
     private tags=new Map<string,UIButton>();
@@ -210,6 +211,7 @@ export class Panels {
         (Object.keys(titles) as PanelTab[]).forEach((key) => {
             if (this.root.getChildByName(`Tab_${key}`)) this.authoredTabs.add(key);
             const tab = uiButton(this.root, `Tab_${key}`, 56, UI.height.compact, titles[key], '#31534a', () => this.switchTab(key),ribbon);
+            this.tabSlots.set(key, { x: tab.node.position.x, y: tab.node.position.y });
             // Tabs are the chrome of the panel, not part of any page body.  The
             // farm page has an authored 242x560 Sprite and is created after the
             // tabs in the prefab, so normal sibling ordering lets that Sprite
@@ -244,7 +246,6 @@ export class Panels {
             this.root.addChild(this.tabs.get(key)!.node);
         }
         this.welcome=uiNode('FirstSteps',this.screen,576,64);
-        placeRuntime(this.welcome,-120,-300);
         if (!this.welcome.getComponent(Sprite)) paintSign(this.welcome.getComponent(Graphics) || this.welcome.addComponent(Graphics),576,64,UI.color.green,false);
         const coach=art.sprite(this.welcome,'Coach',46);
         placeRuntime(coach.node,-248,0);art.show(coach,'yard/chick_gold');
@@ -263,6 +264,14 @@ export class Panels {
             this.update();
         },paintSign);
         placeRuntime(this.skip.node,-472,-304);
+        // Keep a visible gap between the skip button and the coach strip.  The
+        // prefab used several competing hard-coded positions for FirstSteps.
+        const skipT=this.skip.node.getComponent(UITransform)!;
+        const tipT=this.welcome.getComponent(UITransform)!;
+        this.welcome.setPosition(
+            this.skip.node.position.x+skipT.contentSize.width/2+14+tipT.contentSize.width/2,
+            this.skip.node.position.y
+        );
         this.guardNote=text(this.views.get('defense')!,'',0,-89,14,'#ffdfa1');
         styleLabel(this.guardNote,UI.font.note,UI.color.sub);
         this.teamRepair = sign(this.screen,'RepairFormation',216,56,'','#216653',()=>{
@@ -279,13 +288,10 @@ export class Panels {
         placeRuntime(this.teamRepair.label.node,16,0);
         const kit = art.sprite(this.teamRepair.node,'RepairKit',34);
         placeRuntime(kit.node,-79,0); art.show(kit,'yard/board_icon_repair');
-        const tip = uiNode('Tips', this.root, 222, 120); placeRuntime(tip,0, -226);
-        this.tipTitle = text(tip, '', 0, 39, 15, '#713519', true);
-        this.tipBody = text(tip, '', 0, -2, 14, '#542e23');
+        const tip = uiNode('Tips', this.root, 222, 116); placeRuntime(tip,0, -248);
+        this.tipTitle = text(tip, '', 0, 36, 15, '#713519', true);
+        this.tipBody = text(tip, '', 0, -4, 14, '#542e23');
         this.tipBody.lineHeight = 20;
-        // 关闭悬停说明文字，避免护卫卡片下方堆叠额外提示。
-        this.tipTitle.node.active = false;
-        this.tipBody.node.active = false;
         this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', '#885038', () => this.selectTower(this.moving?.id ?? null));
         placeRuntime(this.cancelBuild.node,0, -42);
         // A pooled receipt under the gold counter, away from clickable merchandise and the combo line.
@@ -343,9 +349,9 @@ export class Panels {
         const farm=this.activeTab==='farm';
         this.tipTitle.node.parent.active=!farm;
         if(farm && error)this.sim.addFloatText(detail,180,-160,UI.color.gold,UI.font.note);
-        this.tipTitle.node.setPosition(0,39);
+        this.tipTitle.node.setPosition(0,36);
         this.tipBody.lineHeight=farm?18:20;
-        this.tipBody.node.setPosition(0, farm?-33:this.placing ? 6 : -12);
+        this.tipBody.node.setPosition(0, farm?-33:this.placing ? 4 : -10);
         this.cancelBuild.node.active = this.placing;
     }
 
@@ -719,7 +725,7 @@ export class Panels {
         }));
         this.shelves = view.children.filter(node => node.name === 'Market_shelf');
         this.eggSale = this.item(view, 'SellEggs', '', () => this.sale('egg'));
-        this.item(view, 'Hatch', '孵化鸡蛋\\n能量+3', () => ({
+        this.item(view, 'Hatch', '孵化鸡蛋\n能量+3', () => ({
             title: '孵化鸡蛋', blocked: !s.freeBeds ? s.noBedHint : '',
             detail: !s.freeBeds ? s.noBedHint : `鸡窝剩余 ${s.freeBeds} 个空位\n每枚需 ${Math.ceil(s.currentIncubator.hatchDuration / s.growthRate)} 秒\n每只出壳 +3 能量，最多 100`,
             action: () => this.show('孵化鸡蛋', `${s.hatchAllEggs()} 枚鸡蛋入孵\n每只出壳 +3 能量`),
@@ -1176,14 +1182,14 @@ export class Panels {
     private centerPanelTabs(): void {
         const order: PanelTab[] = ['poultry', 'defense', 'tech', 'farm'];
         const visible = order.filter(key => this.tabs.get(key)?.node.active);
-        const spacing = 59;
-        const start = (visible.length - 1) * spacing / 2;
-        // Do not recenter authored tabs.  Their positions are part of the
-        // prefab and may have been deliberately adjusted to keep the button
-        // row inside the frame.  Only a legacy/runtime-created tab uses the
-        // fallback centering rule.
-        visible.forEach((key, i) => {
-            if (!this.authoredTabs.has(key)) this.tabs.get(key)!.node.setPosition(i * spacing - start, 248);
+        if (!visible.length) return;
+        const slot = (key: PanelTab) => this.tabSlots.get(key) ?? { x: (order.indexOf(key) - 1.5) * 59, y: 248 };
+        // Preserve the editor-authored spacing and baseline, then translate the
+        // whole visible group so its first/last slot midpoint lands on x=0.
+        const center = (slot(visible[0]).x + slot(visible[visible.length - 1]).x) / 2;
+        visible.forEach(key => {
+            const base = slot(key);
+            this.tabs.get(key)!.node.setPosition(base.x - center, base.y);
         });
     }
     private refreshFarm(): void {
@@ -1322,7 +1328,7 @@ export class Panels {
         }
         const raise=stage===1 && !(s.rookie.done&1) && this.activeTab==='poultry';
         const target=raise?'Raise':spot && this.activeTab==='defense'?'Card_'+spot.type:undefined;
-        if (!this.hovered && s.arranging) {
+        if (s.arranging) {
             this.highlight(target);
             const tag=this.tags.get(target)?.node;
             if(tag && tag.active){
@@ -1332,7 +1338,6 @@ export class Panels {
                 this.finger.setPosition(point.x - half, point.y - 16);
             }
         }
-        placeRuntime(this.welcome,-112,skillsVisible?-224:-304);
         if (skillsVisible && s.waveState!=='prepare' && s.canRally) this.step.string='点顶部「鼓舞」，全队增伤 5 秒';
         else if (stage===1 && s.waveState!=='prepare') this.step.string='留 45G，下一波需要防空';
         else if (move) this.step.string=this.selectedTowerId===move.guard.id?'点「移防」，移到金色标记处':`点金圈里的${CONFIG.TOWERS[move.guard.type].name}，准备移防`;

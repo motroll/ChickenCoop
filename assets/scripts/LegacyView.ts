@@ -27,7 +27,8 @@ export class LegacyView {
         const root=PrefabUI.mount(parent,'Legacy',1280,720); const panel=board(root,art,'LegacyBoard','oak',0,0,936,640); this.node=root;
         const text=(value:string,y:number,size:number,color='#fff1cc')=>{
             const l=uiLabel(panel,value,size,color,true);
-            if (!isPrefabNode(l.node)) { placeRuntime(l.node,0,y); l.lineHeight=size+7; }
+            if (!isPrefabNode(l.node)) l.lineHeight=size+7;
+            placeRuntime(l.node,0,y);
             return l;
         };
         this.title=text('',255,23,'#ffdf92');

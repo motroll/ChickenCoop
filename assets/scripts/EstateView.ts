@@ -29,7 +29,8 @@ export class EstateView {
         const panel=this.node=board(parent,art,'EstateBoard','oak',0,0,936,640);
         const text=(x:number,y:number,size:number,color:string,bold=false)=>{
             const l=uiLabel(panel,'',size,color,bold);
-            if (!isPrefabNode(l.node)) { placeRuntime(l.node,x,y); l.lineHeight=size+6; }
+            if (!isPrefabNode(l.node)) l.lineHeight=size+6;
+            placeRuntime(l.node,x,y);
             return l;
         };
         const button=(id:string,x:number,y:number,w:number,h:number,title:string,fn:()=>void)=>{

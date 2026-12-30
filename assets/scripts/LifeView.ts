@@ -47,7 +47,8 @@ export class LifeView {
         const root=PrefabUI.mount(parent,'Life',1280,720);root.active=false;const n=this.node=root;const book=board(root,art,'LifeBook','oak',0,0,936,640);
         const text=(p:Node,x:number,y:number,v:string,size=16,color='#ffedc6')=>{
             const l=uiLabel(p,v,size,color,true);
-            if (!isPrefabNode(l.node)) { placeRuntime(l.node,x,y); l.lineHeight=size+9; }
+            if (!isPrefabNode(l.node)) l.lineHeight=size+9;
+            placeRuntime(l.node,x,y);
             return l;
         };
         const button=(p:Node,k:string,x:number,y:number,w:number,v:string,go:()=>void,color=green,h=44)=>{
