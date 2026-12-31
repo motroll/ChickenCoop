@@ -243,10 +243,10 @@ export class GrowthView {
             paintSeal(node,0,60,42,'#ffdf98');
             const icon=uiPart(node,'Emblem',Sprite); placeRuntime(icon.node,0,60);
             onReveal(button.node,.9,i*.045);
-            if (!isPrefabNode(button.label.node)) button.label.fontSize = 21; if (!isPrefabNode(button.label.node)) button.label.lineHeight = 28; placeRuntime(button.label.node,0, 28);
+            if (!isPrefabNode(button.label.node)) button.label.fontSize = 19; if (!isPrefabNode(button.label.node)) button.label.lineHeight = 23; placeRuntime(button.label.node,0, 2);
             this.cards.push(button);
-            this.details.push(fixedLabel(node, 'Label_1', 14));
-            const perkHint = fixedLabel(node, 'Label_2', 16, '#ffe19e', true); placeRuntime(perkHint.node,0,-56);
+            this.details.push(fixedLabel(node, 'Label_1', 13));
+            const perkHint = fixedLabel(node, 'Label_2', 15, '#ffe19e', true); placeRuntime(perkHint.node,0,-74);
             this.emblems.push(icon);
         }
         const page = this.settlement = board(this.overlay, art, 'Homecoming', 'oak', 0, 0, 936, 640);

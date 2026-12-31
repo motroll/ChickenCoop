@@ -686,7 +686,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 1,
+      "y": 2,
       "z": 0
     },
     "_lrot": {
@@ -725,8 +725,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 196
+      "width": 200,
+      "height": 28
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -764,10 +764,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 19,
+    "_fontSize": 19,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 21,
+    "_lineHeight": 23,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -816,7 +816,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 0,
+      "y": 60,
       "z": 0
     },
     "_lrot": {
@@ -1050,7 +1050,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -13,
+      "y": -34,
       "z": 0
     },
     "_lrot": {
@@ -1089,8 +1089,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 48
+      "width": 200,
+      "height": 46
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1128,10 +1128,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 14,
-    "_fontSize": 14,
+    "_actualFontSize": 13,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 19,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -1180,7 +1180,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -56,
+      "y": -74,
       "z": 0
     },
     "_lrot": {
@@ -1219,8 +1219,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 30
+      "width": 200,
+      "height": 26
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1258,8 +1258,8 @@
     "_string": "选取",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 15,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
     "_lineHeight": 20,
     "_overflow": 2,
@@ -1472,7 +1472,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 1,
+      "y": 2,
       "z": 0
     },
     "_lrot": {
@@ -1511,8 +1511,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 196
+      "width": 200,
+      "height": 28
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1550,10 +1550,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 19,
+    "_fontSize": 19,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 21,
+    "_lineHeight": 23,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -1602,7 +1602,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 0,
+      "y": 60,
       "z": 0
     },
     "_lrot": {
@@ -1836,7 +1836,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -13,
+      "y": -34,
       "z": 0
     },
     "_lrot": {
@@ -1875,8 +1875,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 48
+      "width": 200,
+      "height": 46
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1914,10 +1914,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 14,
-    "_fontSize": 14,
+    "_actualFontSize": 13,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 19,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -1966,7 +1966,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -56,
+      "y": -74,
       "z": 0
     },
     "_lrot": {
@@ -2005,8 +2005,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 30
+      "width": 200,
+      "height": 26
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2044,8 +2044,8 @@
     "_string": "选取",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 15,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
     "_lineHeight": 20,
     "_overflow": 2,
@@ -2258,7 +2258,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 1,
+      "y": 2,
       "z": 0
     },
     "_lrot": {
@@ -2297,8 +2297,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 196
+      "width": 200,
+      "height": 28
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2336,10 +2336,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 19,
+    "_fontSize": 19,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 21,
+    "_lineHeight": 23,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -2388,7 +2388,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 0,
+      "y": 60,
       "z": 0
     },
     "_lrot": {
@@ -2622,7 +2622,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -13,
+      "y": -34,
       "z": 0
     },
     "_lrot": {
@@ -2661,8 +2661,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 48
+      "width": 200,
+      "height": 46
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2700,10 +2700,10 @@
     "_string": "操作",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 14,
-    "_fontSize": 14,
+    "_actualFontSize": 13,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 19,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": false,
     "_font": null,
@@ -2752,7 +2752,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -56,
+      "y": -74,
       "z": 0
     },
     "_lrot": {
@@ -2791,8 +2791,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 212,
-      "height": 30
+      "width": 200,
+      "height": 26
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2830,8 +2830,8 @@
     "_string": "选取",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
-    "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_actualFontSize": 15,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
     "_lineHeight": 20,
     "_overflow": 2,
