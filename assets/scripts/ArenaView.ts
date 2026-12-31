@@ -272,7 +272,7 @@ export class ArenaView {
                 this.equipment.forEach((v,i)=>{
                     v.updateText(['头冠','利爪','胸甲','战靴'][i]);
                     this.frames[i](inv.parts[i].grade);
-                    v.updateBg(i===slot?green:blue);
+                    v.updateBg(i===slot?green:blue);v.mark(i===slot);
                     const skill=this.abilities[i],owned=inv.skills.includes(i),on=pick.skills.includes(i);
                     skill.updateText(SKILLS[i].name+(owned?'':` ${i===2?2:10}点`));
                     this.checks[i].active=!!pick.parts[i];
@@ -284,10 +284,10 @@ export class ArenaView {
         }
         this.deployed.string=def?`已出战：${nameAt(def.callSign)} · 守擂${TACTICS[def.tactic]} · 战力 ${me?.power}`:'发布后离线守擂，持续到赛季结束';
         this.post.updateText(def?(b.self.training<inv?.training?'发布训练成果':'更新参赛阵容'):'发布参赛阵容');this.post.updateBg(b&&e?rust:blue);
-        this.tactics.forEach((t,i)=>t.updateBg(i===this.attack?green:blue));
+        this.tactics.forEach((t,i)=>{t.updateBg(i===this.attack?green:blue);t.mark(i===this.attack);});
         const claims=b?.self?.claims||[];
         this.tabs[1].updateText('复仇'+(claims.length?` · ${claims.length}`:''));
-        this.tabs.forEach((v,i)=>v.updateBg(this.tab===i?green:blue));
+        this.tabs.forEach((v,i)=>{v.updateBg(this.tab===i?green:blue);v.mark(this.tab===i);});
         this.rivals=(b?.rows||[]).filter(r=>this.tab!==1||claims.includes(r.id));this.logs=b?.self?.reports||[];
         const count=this.tab===2?this.logs.length:this.rivals.length;
         this.pages=Math.max(1,Math.ceil(count/4));this.page=Math.min(this.page,this.pages-1);

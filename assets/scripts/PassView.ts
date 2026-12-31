@@ -131,7 +131,7 @@ export class PassView {
         this.rank.string=`${RANKS[r]}  ·  ${p.points} 分    ${r===GOALS.length?'本季已登顶':`距${RANKS[r+1]}还差 ${GOALS[r]-p.points} 分`}`;
         const base=GOALS[r-1]||0;
         meter(this.bar,r===GOALS.length?1:(p.points-base)/(GOALS[r]-base),422,'#f2bf54');
-        this.tabs.forEach((b,j)=>b.updateBg(+this.rewards===j?'#a55223':'#31675a'));
+        this.tabs.forEach((b,j)=>{b.updateBg(+this.rewards===j?'#a55223':'#31675a');b.mark(+this.rewards===j);});
         this.tabs[1].updateText(due?`奖励 · ${due} 档`:'段位奖励');
         this.track.active=this.rewards;this.jobs.active=!this.rewards;
         const gifts=prizes(current,p),season=THEMES[current];

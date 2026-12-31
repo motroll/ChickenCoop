@@ -300,46 +300,21 @@ export function uiButton(
     // that made the Cocos preview and the game show different button chrome
     // and also triggered duplicate-renderable warnings on disabled skins.
     const authoredSkin = skin;
-    // Standard button skins are deliberately swappable at runtime.  Custom
-    // authored art (skill cards, icons, etc.) remains untouched.
-    const authoredFrame = authoredSkin?.spriteFrame as any;
-    const authoredUuid = authoredFrame?.uuid || '';
-    // Cocos may expose an imported sub-asset as spriteFrame instead of its
-    // display name in a built preview, so compare the loaded asset UUID too.
-    const standardSkin = !!authoredSkin && ['button', 'jade', 'ink', 'flat'].some(name => {
-        const frame = PrefabUI.skin(name) as any;
-        return authoredFrame?.name === name || (!!frame?.uuid && frame.uuid === authoredUuid);
-    });
     const authoredColor = authoredSkin
         ? new Color(authoredSkin.color.r, authoredSkin.color.g, authoredSkin.color.b, authoredSkin.color.a)
         : null;
     const bg = n.getComponent(Graphics) || (authoredSkin ? null : n.addComponent(Graphics));
     let currentColor = buttonTone(bgColor), pressed=false;
-    let wantColor = bgColor;
 
     const drawBtn = (isPressed = false) => {
         // Prefab-backed buttons keep their editable Sprite skin. Graphics is only
         // the legacy fallback for controls that have not been authored yet.
         if (authoredSkin) {
-            // Keep the exact editor-authored Sprite color.  Press feedback is
-            // already supplied by the local scale tween below; recoloring the
-            // Sprite here was the reason prefab buttons looked different in
-            // the running game.
-            if (standardSkin) {
-                const role = buttonTone(wantColor);
-                const frameName = role === ACTION.primary ? 'button' : role === ACTION.secondary ? 'jade' : 'ink';
-                const frame = PrefabUI.skin(frameName);
-                if (frame) {
-                    authoredSkin.spriteFrame = frame;
-                    // Assigning a new SpriteFrame can make Cocos fall back to
-                    // the frame's native 64×64 size.  Keep authored button
-                    // bounds and nine-slice rendering after every state swap.
-                    authoredSkin.type = Sprite.Type.SLICED;
-                    authoredSkin.sizeMode = Sprite.SizeMode.CUSTOM;
-                    n.getComponent(UITransform)?.setContentSize(w, h);
-                }
-                authoredSkin.color = new Color(255, 255, 255, isPressed ? 220 : 255);
-            } else if (authoredSkin.enabled && authoredColor) authoredSkin.color = authoredColor;
+            // Keep the exact editor-authored Sprite skin and color.  Press
+            // feedback is already supplied by the local scale tween below;
+            // swapping SpriteFrames or recoloring here caused prefab buttons
+            // to turn yellow and shift color in the running game.
+            if (authoredSkin.enabled && authoredColor) authoredSkin.color = authoredColor;
             return;
         }
         if (!bg) return;
@@ -396,9 +371,10 @@ export function uiButton(
             lbl.string = t;
         },
         updateBg: (c: string) => {
-            if (wantColor===c) return;
-            wantColor = c;
-            currentColor = buttonTone(c);
+            if (authoredSkin) return;
+            const nextColor = buttonTone(c);
+            if (currentColor === nextColor) return;
+            currentColor = nextColor;
             drawBtn(pressed);
         },
         mark: markRing(n),

@@ -147,7 +147,7 @@ export class LifeView {
         this.response=0;this.hearts.clear();this.portraits[0].node.angle=0;
         placeRuntime(this.portraits[0].node,-248,99);
         this.page=i;
-        this.tabs.forEach((t,j)=>{t.node.active=f.level>=levels[j];t.updateBg(j===i?amber:green);this.pages[j].active=i===j;});
+        this.tabs.forEach((t,j)=>{t.node.active=f.level>=levels[j];t.updateBg(j===i?amber:green);t.mark(j===i);this.pages[j].active=i===j;});
         let ratio=0;
         const count=i===0?s.chickens.length:s.towers.length;
         this.steps[i].forEach((btn,j)=>btn.node.active=count>(j<2?1:5));

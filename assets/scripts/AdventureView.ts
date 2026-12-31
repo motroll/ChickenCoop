@@ -437,7 +437,7 @@ export class AdventureView {
             bird.node.setPosition(i%2?62:-342,birdRow(i));bird.node.angle=0;
         });
         const j=s.journal; refresh(j); this.displayDay=j.day;
-        this.pages.forEach((p,i)=>{p.active = i===tab;this.tabs[i].updateBg(i===tab?'#a75324':'#276751');});
+        this.pages.forEach((p,i)=>{p.active = i===tab;this.tabs[i].updateBg(i===tab?'#a75324':'#276751');this.tabs[i].mark(i===tab);});
         this.info.string = `${s.region.name}   ·   能量 ${a.energy}/100`;
         this.note.string = [ '技能名旁为能量消耗 · 击败小怪 +2，首领 +16 · 共用 3 秒冷却 · 选招时暂停',
             `每 5 波双首领  ·  ${TROPHIES[0].name} ${a.fangs%3}/3 换史诗${TROPHIES[0].item.name}  ·  ${TROPHIES[1].name} ${a.quills%3}/3 换史诗${TROPHIES[1].item.name}  ·  集齐自动入袋`,
@@ -504,7 +504,7 @@ export class AdventureView {
             this.scenery.forEach((b,i)=>{
                 const ready=unlocked(j,i);
                 b.updateText(i===j.scene?'已布置':ready?'布置':i===4?'击败狼王':`${j.stamps} / ${PRICES[i]} 印章`);
-                b.updateBg(i===j.scene?'#9e441c':ready?'#236450':'#485963');
+                b.updateBg(i===j.scene?'#9e441c':ready?'#236450':'#485963');b.mark(i===j.scene);
             });
         }
         if (tab===0) this.skills.forEach((b,i)=>{

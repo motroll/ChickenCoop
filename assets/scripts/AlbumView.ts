@@ -263,7 +263,7 @@ export class AlbumView {
         this.filter.updateText(this.favorites?'好友榜 · 切换':'全村榜 · 切换');
         this.prevFarm.node.active=this.offset>0;this.nextFarm.node.active=this.offset+4<rows.length;
         this.metrics[4].node.active=this.s.farm.level>=VILLAGE;
-        this.metrics.forEach((b,i)=>b.updateBg(this.metric===['best','value','power','score','prosperity'][i]?'#a75221':'#38577b'));
+        this.metrics.forEach((b,i)=>{const on=this.metric===['best','value','power','score','prosperity'][i];b.updateBg(on?'#a75221':'#38577b');b.mark(on);});
         placeRuntime(this.note.node,261,190);
         this.note.string=rows.length ? `${rows.length} 家 · ${(this.metric==='score'||this.metric==='value') && this.client.online?.account?'线上账本':'本机成绩'} · 点名字参观` : '连接真人鸡栏后，可参观同村农场';
         this.rankRows.forEach((b,i)=>{
@@ -272,7 +272,7 @@ export class AlbumView {
             b.label.fontSize=15;
             const score=row[this.metric];
             b.updateText(`${k+1}   ${row.name}${row.id===this.client.mine.id?'（我）':''}   ${score===undefined?'待同步':score+(this.metric==='best'?' 波':' 分')}`);
-            b.updateBg(i===index?'#a75221':'#266353');
+            b.updateBg(i===index?'#a75221':'#266353');b.mark(i===index);
         });
         const row=this.viewing=rows[this.offset+index];
         this.visitingGarden.node.active=this.photo.node.active=this.house.node.active=!!row;
@@ -545,7 +545,7 @@ export class AlbumView {
     private show(page: number) {
         if (this.client.busy) return;
         this.map.hide();this.boardNode.active=true;
-        this.pages.forEach((n, i) => { n.active = i === page; this.tabs[i].updateBg(i === page ? '#227a59' : '#6b3926'); });
+        this.pages.forEach((n, i) => { n.active = i === page; this.tabs[i].updateBg(i === page ? '#227a59' : '#6b3926'); this.tabs[i].mark(i === page); });
         const a = this.s.album, me = this.client.mine, live = this.client.online;
         this.header.string = `声望 Lv.${rank(a)}`;
         this.note.node.setPosition(0,194);

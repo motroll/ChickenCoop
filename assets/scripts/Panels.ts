@@ -50,7 +50,6 @@ const GOODS = {
 } as const;
 
 
-const PAPER='#f8e8c3', SELECTED='#ffcf77';
 // Top row of the farm drawer and the pitch between rows; both match the
 // authored Menu_* slots in Panels.prefab so the panel stays editable there.
 const DRAWER_TOP = 184;
@@ -110,10 +109,8 @@ export class Panels {
     private highlight(key?:string) {
         const next=key && this.tags.get(key);
         if (next===this.activeTag) return;
-        this.activeTag?.updateBg(PAPER);
         this.activeTag?.mark(false);
         this.activeTag=next;
-        next?.updateBg(SELECTED);
         next?.mark(true);
     }
     private tipTitle: Label;
@@ -211,7 +208,7 @@ export class Panels {
         const titles: Record<PanelTab, string> = { poultry: '养鸡', defense: '护卫', tech: '科技', farm: '农场' };
         (Object.keys(titles) as PanelTab[]).forEach((key) => {
             if (this.root.getChildByName(`Tab_${key}`)) this.authoredTabs.add(key);
-            const tab = uiButton(this.root, `Tab_${key}`, 56, UI.height.compact, titles[key], '#31534a', () => this.switchTab(key),ribbon);
+            const tab = uiButton(this.root, `Tab_${key}`, 56, UI.height.compact, titles[key], ACTION.info, () => this.switchTab(key),ribbon);
             this.tabSlots.set(key, { x: tab.node.position.x, y: tab.node.position.y });
             // Tabs are the chrome of the panel, not part of any page body.  The
             // farm page has an authored 242x560 Sprite and is created after the
@@ -275,7 +272,7 @@ export class Panels {
         );
         this.guardNote=text(this.views.get('defense')!,'',0,-89,14,'#ffdfa1');
         styleLabel(this.guardNote,UI.font.note,UI.color.sub);
-        this.teamRepair = sign(this.screen,'RepairFormation',216,56,'','#216653',()=>{
+        this.teamRepair = sign(this.screen,'RepairFormation',216,56,'',ACTION.secondary,()=>{
             if (this.modalOpen || this.placing || !this.sim.arranging) return;
             const before=this.sim.gold;
             const quote = this.sim.repairQuote();
@@ -293,7 +290,7 @@ export class Panels {
         this.tipTitle = text(tip, '', 0, 41, 15, '#713519', true);
         this.tipBody = text(tip, '', 0, -18, 14, '#542e23');
         this.tipBody.lineHeight = 19;
-        this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', '#885038', () => this.selectTower(this.moving?.id ?? null));
+        this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', ACTION.info, () => this.selectTower(this.moving?.id ?? null));
         placeRuntime(this.cancelBuild.node, 0, -37);
         // A pooled receipt under the gold counter, away from clickable merchandise and the combo line.
         this.receipt=uiNode('TradeReceipt',this.screen,112,29);
@@ -457,7 +454,7 @@ export class Panels {
             button.node.setPosition(compact ? compactX : x,0);
             const target = next(n,limit);
             const enabled = target !== n && target >= 1 && target <= limit;
-            button.updateBg(enabled ? '#266457' : '#766655');
+            button.updateBg(enabled ? ACTION.secondary : ACTION.info);
             button.label.color = hexColor(enabled ? '#fff7dc' : '#d1c0aa');
         }
         const change = stock ? stock.totals[n] : -n * order.offer.price;
@@ -535,7 +532,7 @@ export class Panels {
         placeRuntime(this.picker,0, -4);
         this.amount = text(this.picker, '', -63, 0, 17, '#ffde91', true);
         const step = (id: string, x: number, width: number, label: string, next: (n: number, limit: number) => number, compactX?: number) => {
-            const button = sign(this.picker, id, width, 38, label, '#266457', () => {
+            const button = sign(this.picker, id, width, 38, label, ACTION.secondary, () => {
                 const order = this.pending;
                 if (!order?.offer.batch) return;
                 const limit = order.offer.batch.limit, value = next(order.count,limit);
@@ -549,15 +546,15 @@ export class Panels {
         step('PlusTen', 49, 49, '+10', (n,max) => Math.min(max,n+10));
         step('SetTen', 105, 54, '选 10', () => 10);
         step('SetMax', 167, 60, '最大', (_,max) => max, 99);
-        placeRuntime(sign(sheet, 'Cancel', 156, 42, '取消', '#48635c', () => this.closeDialog()).node,-90, -109);
-        this.confirm = sign(sheet, 'Confirm', 156, 42, '确认购买', '#13805d', () => this.buy());
+        placeRuntime(sign(sheet, 'Cancel', 156, 42, '取消', ACTION.info, () => this.closeDialog()).node,-90, -109);
+        this.confirm = sign(sheet, 'Confirm', 156, 42, '确认购买', ACTION.secondary, () => this.buy());
         placeRuntime(this.confirm.node,90, -109);
         this.dialog.active = false;
     }
 
     private createGuards(view: Node): void {
         this.guardPages = ['基础护卫', '进阶护卫'].map((title, index) => {
-            const tab = sign(view, 'GuardPage_' + index, 108, 34, title, '#31534a', () => {
+            const tab = sign(view, 'GuardPage_' + index, 108, 34, title, ACTION.info, () => {
                 this.guardPage = index;
                 this.switchTab('defense');
             });
@@ -565,7 +562,7 @@ export class Panels {
         });
         TYPES.forEach(type => {
             const def = CONFIG.TOWERS[type];
-            const button = this.offerButton(view, `Card_${type}`, 222, 64, PAPER, () => {
+            const button = this.offerButton(view, `Card_${type}`, 222, 64, ACTION.secondary, () => {
                 const price = this.sim.guardCost(type);
                 const openingLock = rookieTowerLock(this.sim,type);
                 const locked = !!openingLock || this.sim.farm.level < (def.unlock || 1);
@@ -595,7 +592,7 @@ export class Panels {
         this.guardPages.forEach(b=>b.node.active=stage>=4);
         this.guardPages.forEach((b, i) => {
             const active = i === this.guardPage;
-            b.updateBg(active ? '#19775a' : '#763d28');
+            b.updateBg(active ? ACTION.primary : ACTION.info);
             // 预制体按钮的底色不能在运行时改，页签选中态靠描边和金色文字表达。
             b.label.color = hexColor(active ? UI.color.gold : UI.color.text);
             b.mark(active);
@@ -658,7 +655,7 @@ export class Panels {
     private item(view: Node, key: keyof typeof GOODS, label: string, read: () => Offer): UIButton {
         const card = uiChild(view, key);
         const { width, height } = uiPart(card, '', UITransform).contentSize;
-        const button = this.offerButton(view, key, width, height, PAPER, read, ink);
+        const button = this.offerButton(view, key, width, height, ACTION.secondary, read, ink);
         this.tags.set(key, button);
         const goods = uiChild(card, 'Goods');
         this.stockArt.set(key, goods);
@@ -721,7 +718,7 @@ export class Panels {
             this.counters.push(uiPart(view, 'Text_' + (-720 + 540 * i) + '_1850_14', Label));
         }
         this.timers = text(view, '', 0, 161, 13, '#d3ecdc');
-        this.meal = this.offerButton(view, 'Meal', 222, 36, '#975323', () => ({
+        this.meal = this.offerButton(view, 'Meal', 222, 36, ACTION.primary, () => ({
             title: '蛋餐助阵', mealWave: s.wave, eggCost: s.mealCost, blocked: s.mealBlock,
             detail: `本波全体护卫基础伤害 +10%\n可用普通蛋 ${s.mealEggs} 枚 · 用 ${s.mealCost} 枚\n保留入孵、配对、招财和凤凰蛋`,
             action: () => { if (s.serveMeal()) this.show('蛋餐已上桌', '本波全体护卫基础伤害 +10%\n下一波可再做'); },
@@ -816,7 +813,7 @@ export class Panels {
         }
         this.pathNote=text(view,'',0,208,14,'#ffe2a1',true);
         for (const alt of [false,true]) {
-            const btn=this.offerButton(view,alt?'BranchB':'BranchA',105,48,'#20664c',()=>{
+            const btn=this.offerButton(view,alt?'BranchB':'BranchA',105,48,ACTION.secondary,()=>{
                 const t=this.sim.towers.find(t=>t.id===this.selectedTowerId);
                 if (!t) return {title:'进化路线',detail:'护卫已离场',blocked:'护卫已离场',action:()=>{}};
                 const path=(alt?ALTERNATE:EVOLUTION)[t.type];
@@ -830,7 +827,7 @@ export class Panels {
         this.inspectTitle = text(view, '', 0, 119, 18, '#ffda84', true);
         this.inspectStats = text(view, '', 0, 65, 13);
         this.inspectStats.lineHeight = 19;
-        this.upgrade = this.offerButton(view, 'Upgrade', 216, 39, '#16765d', () => {
+        this.upgrade = this.offerButton(view, 'Upgrade', 216, 39, ACTION.secondary, () => {
             const id = this.selectedTowerId;
             const t = this.sim.towers.find(t => t.id === id);
             const full = !t || t.level >= this.sim.guardCap;
@@ -843,7 +840,7 @@ export class Panels {
         });
         placeRuntime(this.upgrade.node,0, 1);
         const chosen=()=>this.sim.towers.find(t=>t.id===this.selectedTowerId && t.level>=5);
-        this.awaken=sign(view,'Awaken',146,41,'','#315477',()=>{
+        this.awaken=sign(view,'Awaken',146,41,'',ACTION.info,()=>{
             const t=chosen();if (!t || this.modalOpen) return;
             const why=castAwake(this.sim,t);
             if (why) this.show(AWAKEN[t.type].name,why+'\n'+AWAKEN[t.type].hint,true);
@@ -854,7 +851,7 @@ export class Panels {
         if (!isPrefabNode(this.awaken.label.node)) this.awaken.label.fontSize=14;
         const chargeNode = uiNode('Charge', this.awaken.node);
         this.chargeBar = chargeNode.getComponent(Graphics) || chargeNode.addComponent(Graphics);
-        this.mode=sign(view,'AwakeMode',65,41,'自动','#25665a',()=>{
+        this.mode=sign(view,'AwakeMode',65,41,'自动',ACTION.secondary,()=>{
             const t=chosen();if (!t || this.modalOpen) return;
             t.manual=!t.manual;
             this.show(t.manual?'手动觉醒':'自动觉醒',t.manual?'蓄满后点技能释放，能量跨波保留':'敌群、强敌或鸡舍告急时施放');this.update();
@@ -870,7 +867,7 @@ export class Panels {
             if (this.hovered!==this.awaken.node) return;
             this.hovered=undefined;this.paintTip(this.savedTip.title,this.savedTip.detail,this.savedTip.error);
         });
-        this.sell = this.offerButton(view, 'SellGuard', 104, 39, '#98533f', () => {
+        this.sell = this.offerButton(view, 'SellGuard', 104, 39, ACTION.primary, () => {
             const id = this.selectedTowerId;
             const t = this.sim.towers.find(t => t.id === id);
             return { title: '拆除护卫', blocked: t ? '' : '护卫已离场',
@@ -879,7 +876,7 @@ export class Panels {
             };
         });
         placeRuntime(this.sell.node,-56, -87);
-        this.repairGuard = this.offerButton(view, 'RepairGuard', 104, 39, '#16765d', () => {
+        this.repairGuard = this.offerButton(view, 'RepairGuard', 104, 39, ACTION.secondary, () => {
             const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
             return { title: '抢修护卫', price: t ? repairPrice(t) : undefined,
                 blocked: t?.wear ? '' : '耐久已满',
@@ -888,18 +885,18 @@ export class Panels {
             };
         });
         placeRuntime(this.repairGuard.node,56, -87);
-        this.feedBtn = this.offerButton(view, 'FeedGuard', 216, 40, '#8a6a2f', () => this.feedGuard());
+        this.feedBtn = this.offerButton(view, 'FeedGuard', 216, 40, ACTION.primary, () => this.feedGuard());
         placeRuntime(this.feedBtn.node,0, -43);
-        this.gearButton=sign(view, 'GearShortcut', 68, 39, '装备', '#315477', () => {
+        this.gearButton=sign(view, 'GearShortcut', 68, 39, '装备', ACTION.info, () => {
             if (this.selectedTowerId !== null) this.openGear?.(this.selectedTowerId);
         });
         placeRuntime(this.gearButton.node,-74,-131);
-        this.moveButton = sign(view,'MoveGuard',68,39,'移防','#25665a',()=>{
+        this.moveButton = sign(view,'MoveGuard',68,39,'移防',ACTION.secondary,()=>{
             const t = this.sim.towers.find(t => t.id === this.selectedTowerId);
             if (t) this.beginMove(t);
         });
         placeRuntime(this.moveButton.node,0,-131);
-        this.backButton = sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null));
+        this.backButton = sign(view, 'Back', 68, 39, '返回', ACTION.info, () => this.selectTower(null));
         placeRuntime(this.backButton.node, 74, -131);
     }
 
@@ -1261,6 +1258,7 @@ export class Panels {
             placeRuntime(this.farmDropdown.node,0, DRAWER_TOP - slot*UI.height.compact);
             this.farmDropdown.updateText(this.farmDropdownOpen ? '收起功能' : `更多功能 · ${visibleKeys.length-primaryLimit}`);
             this.farmDropdown.updateBg(this.farmDropdownOpen ? ACTION.primary : ACTION.info);
+            this.farmDropdown.mark(this.farmDropdownOpen);
             this.farmDropdown.label.color = hexColor(UI.color.text);
         }
         const showFooter = !this.farmDropdownOpen;
@@ -1425,7 +1423,9 @@ export class Panels {
                 b.node.active=t.level>=2;
                 if (!b.node.active) return;
                 const on=alt===!!i,label=(on?'◆ ':'')+(i?ALTERNATE:EVOLUTION)[t.type].name;
-                if (b.label.string!==label) {b.updateText(label);b.updateBg(on?'#a55620':'#246553');}
+                if (b.label.string!==label) {b.updateText(label);b.updateBg(on?ACTION.primary:ACTION.secondary);}
+                b.label.color = hexColor(on ? UI.color.gold : UI.color.text);
+                b.mark(on);
             });
             for (const {pic,tag,level} of this.ranks) {
                 pic.node.active=tag.node.active=t.level<2;
@@ -1464,11 +1464,13 @@ export class Panels {
                 const key=t.type+title+amount;
                 if (this.chargeKey!==key) {
                     this.chargeKey=key;
-                    this.awaken.updateText(title);this.awaken.updateBg(status==='释放'?'#ae4d18':'#334867');
+                    this.awaken.updateText(title);this.awaken.updateBg(status==='释放'?ACTION.primary:ACTION.info);
+                    this.awaken.mark(status==='释放');
                     const g=this.chargeBar;g.clear();g.fillColor=hexColor('#231e2e');g.rect(-57,-13,114,4);g.fill();
                     if (amount) {g.fillColor=hexColor(ability.color);g.rect(-57,-13,1.14*amount,4);g.fill();}
                 }
-                if (this.mode.label.string!==mode) {this.mode.updateText(mode);this.mode.updateBg(t.manual?'#814520':'#25665a');}
+                if (this.mode.label.string!==mode) {this.mode.updateText(mode);this.mode.updateBg(t.manual?ACTION.primary:ACTION.secondary);}
+                this.mode.mark(!!t.manual);
             }
             this.sell.updateText(`拆除 +${salvage(t)}G`);
             this.repairGuard.updateText(t.wear ? `抢修 ${repairPrice(t)}G` : '耐久已满');

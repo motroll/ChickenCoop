@@ -1,4 +1,4 @@
-import { Button, Component, Graphics, instantiate, Label, Layers, Node, Prefab, resources, Sprite, SpriteFrame, UITransform } from 'cc';
+import { Button, Component, Graphics, instantiate, Label, Layers, Node, Prefab, resources, Sprite, UITransform } from 'cc';
 
 // 已直接绑定控件的页面不能退回空节点，也不能覆盖编辑器布局。
 const boundScreens = ['Daily', 'Login', 'Coin', 'World', 'Board', 'Hud', 'Cockfight', 'Panels', 'Growth', 'Workshop', 'Album', 'Shortcuts', 'Errand', 'Atlas', 'Estate', 'Arena', 'Adventure', 'Life', 'Report', 'Pass', 'Legacy', 'Sneak', 'VillageMap'];
@@ -92,7 +92,6 @@ export function uiClick(root: Node, path: string, callback: () => void): Node {
 
 export class PrefabUI {
     private static prefabs = new Map<string, Prefab>();
-    private static skins = new Map<string, SpriteFrame>();
     private static loading: Promise<void> | null = null;
     private static ready = false;
 
@@ -115,26 +114,8 @@ export class PrefabUI {
                         reject(new Error(`[PrefabUI] 缺少资源：${missing.join(', ')}`));
                         return;
                     }
-                    // Button skins are separate SpriteFrame assets.  Load them
-                    // before views are constructed so a prefab-backed button
-                    // can switch between the three product-wide roles without
-                    // flashing the old orange skin first.  A missing optional
-                    // skin must not prevent the game from starting.
-                    const names = ['button', 'jade', 'ink', 'flat'];
-                    let i = 0;
-                    const loadSkin = () => {
-                        if (i >= names.length) { this.ready = true; resolve(); return; }
-                        const name = names[i++];
-                        resources.load(`prefabs/skins/${name}/spriteFrame`, SpriteFrame, (frameErr, frame) => {
-                            if (!frameErr && frame) this.skins.set(name, frame);
-                            else resources.load(`prefabs/skins/${name}`, SpriteFrame, (_err, fallback) => {
-                                if (fallback) this.skins.set(name, fallback);
-                                loadSkin();
-                            });
-                            if (!frameErr && frame) loadSkin();
-                        });
-                    };
-                    loadSkin();
+                    this.ready = true;
+                    resolve();
                     return;
                 }
                 resources.loadDir(folders[index], Prefab, (err, assets) => {
@@ -153,10 +134,6 @@ export class PrefabUI {
     }
 
     static isReady() { return this.ready; }
-
-    static skin(name: string): SpriteFrame | null {
-        return this.skins.get(name) || null;
-    }
 
     /** 从预制体实例化页面根节点。fallback 仅用于编辑器未完成资源导入的恢复路径。 */
     static mount(parent: Node | null, name: string, width = 1280, height = 720): Node {

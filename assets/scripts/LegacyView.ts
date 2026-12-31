@@ -64,7 +64,7 @@ export class LegacyView {
         this.title.string=`农场传承  ·  第 ${f.generation+1} 代     声望 ${f.reputation} / ${LEGACY_COST}`;
         this.summary.string=(f.path?`当前 · ${PATHS[f.path]}  ${effect(f,f.path,f.generation)}`:'满级后，每获得 1 点经验可积累 1 点声望')+'    ｜    选择下一代的经营方向';
         this.options.forEach((b,i)=>{
-            b.updateBg(k===i+1?'#a55020':'#24604f');
+            b.updateBg(k===i+1?'#a55020':'#24604f');b.mark(k===i+1);
             b.updateText(`${k===i+1?'已选 · ':''}${PATHS[i+1]}\n${effect(f,i+1,f.generation+1)}`);
         });
         const hen=this.s.chickens.find(c=>c.breeder && c.type==='adult');

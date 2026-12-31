@@ -105,7 +105,7 @@ export class EstateView {
         this.jobs.forEach((b,i)=>{
             const key=i?'warden':'vanguard', active=job?.type===type && job.job===key;
             b.updateText(f.level<SPECIALTY?`${JOBS[key]} Lv.${SPECIALTY}`:active?'取消'+JOBS[key]:JOBS[key]);
-            b.updateBg(!ready || f.level<SPECIALTY ? gray : active ? amber : blue);
+            b.updateBg(!ready || f.level<SPECIALTY ? gray : active ? amber : blue);b.mark(active);
         });
         const r=RECIPES[this.recipe], [name,desc]=MUTANTS[r.key], block=recipeBlock(s,this.recipe);
         this.art.show(this.portraits[3],'yard/rare_'+r.key);
