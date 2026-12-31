@@ -1,6 +1,7 @@
 import { sys } from 'cc';
 import type { Sim } from './Sim';
 import { cycleStart } from './Cockfight';
+import { farmAccess, UNLOCK } from './Rookie';
 
 /**
  * 斗鸡改装：两次开锣之间的准备期里，用塔防掉落的材料给鸡做装备、学技能。
@@ -179,10 +180,11 @@ function pickMat(level: number, mats: [number, number, number]): number {
 /** 过波结算时调一次：先结算跨周期折算，再按波次发材料。 */
 export function dropFromWave(sim: Sim, wave: number, level = sim.farm.level): void {
     // 跨周期时先把上个周期的改装折算给玩家，避免"没开面板就白扔"。
+    const modal = sim.journey.event >= 0 || !!sim.journey.settlement || (wave >= 30 && wave % 5 === 0);
     const due = settleWeek();
     if (due > 0) {
         sim.gold += due;
-        sim.addFloatText(`斗鸡改装折算 +${due}G`, -100, 118, '#ffe39a', 16);
+        sim.addFloatText(`斗鸡改装折算 +${due}G`, modal ? 100 : -100, modal ? 228 : 118, '#ffe39a', 16);
     }
     const k = loadKit();
     if (k.mats.every((n, i) => n >= MAT_CAP[i])) { pace.dryWaves = 0; return; }
@@ -199,8 +201,14 @@ export function dropFromWave(sim: Sim, wave: number, level = sim.farm.level): vo
     saveKit(k);
     pace.dryWaves = 0;
     for (let i = 0; i < 3; i++) pace.dry[i] = i === mat ? 0 : pace.dry[i] + 1;
-    if (hook) sim.addFloatText(`掉了一枚${MATS[mat]} · 农场抽屉里能改装斗鸡`, -100, 140, '#ffd27a', 16);
-    else sim.addFloatText(`斗鸡材料 · ${MATS[mat]} ${k.mats[mat]}/${MAT_CAP[mat]}`, -100, 132, '#ffd27a', 15);
+    if (hook) {
+        const tip = farmAccess(sim) < UNLOCK.cock
+            ? `掉了一枚${MATS[mat]} · 农场 Lv.${UNLOCK.cock} 开放斗鸡改装`
+            : `掉了一枚${MATS[mat]} · 农场抽屉里能改装斗鸡`;
+        sim.addFloatText(tip, modal ? -360 : -100, modal ? 228 : 140, '#ffd27a', 16);
+    } else {
+        sim.addFloatText(`斗鸡材料 · ${MATS[mat]} ${k.mats[mat]}/${MAT_CAP[mat]}`, modal ? -360 : -100, modal ? 228 : 132, '#ffd27a', 15);
+    }
 }
 /** 只给测试用：把掉落节奏重置到开局状态。 */
 export function resetDropPace(): void {

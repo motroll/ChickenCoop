@@ -68,7 +68,10 @@ export function insert(parent:Node,art:GuardArt,key:string,x:number,y:number,w:n
         roundRect(g,-w/2+4,-h/2+4,w-8,h-8,10);g.fill();
     }
     const pic=art.sprite(n,'Picture',w);
-    if (!isPrefabNode(pic.node)) pic.node.getComponent(UITransform)!.setContentSize(w,h);
+    if (!isPrefabNode(pic.node)) {
+        pic.node.getComponent(UITransform)!.setContentSize(w,h);
+        if (n.children.length > 1) pic.node.setSiblingIndex(0);
+    }
     art.show(pic,'yard/board_'+key);
     return n;
 }

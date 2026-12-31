@@ -56,6 +56,7 @@ export class AlbumView {
     private confirm: UIButton;
     private counts: Label[] = [];
     private cards: UIButton[] = [];
+    private selectedCard: Card | null = null;
     private neighbors: Node[] = [];
     private steals: UIButton[] = [];
     private names: Label[] = [];
@@ -185,7 +186,8 @@ export class AlbumView {
         const book=board(n,this.art,'FarmAccount','ledger',0,58,844,202);
         this.money=text(book,'',-209,0,17,'#522d21',true);
         this.seasonInfo=text(book,'',209,0,16,'#522d21');
-        this.accountSync=button(n,'AccountSync','同步收蛋',-313,-95,195,()=>void this.account(), '#336583',49);
+        // 在线时与三个农场操作并排；离线/待核对时是唯一主操作，运行时居中。
+        this.accountSync=button(n,'AccountSync','同步收蛋',-313,-95,195,()=>void this.account(), '#a44b28',49);
         (['farmGold','farmForge','farmHatch'] as const).forEach((action,i)=>{
             this.accountButtons.push(button(n,action,['调入本局 · 45G','锻造装备 · 60G','变异孵化 · 90G'][i],
                 -104+i*209,-95,195,()=>void this.account(action),['#986024','#774675','#276751'][i],49));
@@ -201,8 +203,11 @@ export class AlbumView {
     }
     private paintAccount(){
         const live=this.client.online,l=live?.account,pending=this.s.album.pending;
+        const hasActions=!!l && !pending;
         this.accountSync.updateText(pending?'重连核对':l?'同步收蛋':'连接农场');
-        this.accountButtons.forEach(b=>b.node.active=!!l && !pending);
+        // 唯一的连接操作不再贴在左侧；在线操作出现后恢复编辑器里的并排布局。
+        this.accountSync.node.setPosition(hasActions ? -313 : 0, -95);
+        this.accountButtons.forEach(b=>b.node.active=hasActions);
         this.note.string=l?'线上农场  ·  '+live!.mine.name+'    ｜    同步时自动卖蛋，最多补收 8 小时':'离线照常守夜、孵化和锻造，旧存档全部保留';
         this.money.string=l?`农场金币   ${l.gold} G\n每 2 分钟 +${6+Math.min(4,l.hatch)} G   ·   累计产出 ${l.produced} G\n锻造 ${l.forge} 件   ·   变异 ${l.hatch} 只\n再孵 ${12-l.pity} 次必得七彩鸡王`
             :'首次连接领取 120 G 启动金\n线上金币可以调入当前战局\n锻造装备入背包，变异鸡入鸡窝';
@@ -440,7 +445,11 @@ export class AlbumView {
     }
     private select(key: Card) {
         const a = this.s.album, def = CARDS[key];
-        this.cards.forEach((b, i) => b.updateBg(KEYS[i] === key ? '#ad6624' : CARDS[KEYS[i]].color));
+        this.selectedCard = key;
+        this.cards.forEach((b, i) => {
+            b.updateBg(CARDS[KEYS[i]].color);
+            b.mark(KEYS[i] === key);
+        });
         const social = key === 'steal' || key === 'trap' || key === 'gift';
         const info = def.name + ' · ' + def.tip + '    常规掉落 ' + def.weight + '%    持有 ' + a.bag[key] + ' 张';
         if (social) return this.message(info, '前往村庄地图', () => this.openMap());
@@ -549,6 +558,7 @@ export class AlbumView {
             this.note.string = `今日已玩 ${clock(a.seconds)}     ${time}     已获 ${a.drops}/${LIMIT} 张     图鉴 ${a.found.length}/8`;
             this.counts.forEach((l, i) => {
                 const k = KEYS[i]; this.cards[i].updateBg(CARDS[k].color);
+                this.cards[i].mark(this.selectedCard === k);
                 l.string = CARDS[k].tag + '   ·   ' + (a.found.includes(k) ? '持有 × ' + a.bag[k] : '未收集');
             });
             this.message('每天玩满 10 分钟抽 2 张，至少 1 张偷鸡卡或逮贼卡。点卡片查看用法。\n之后每 2 分钟有 45% 概率得卡，连续 2 次落空后必得。北京时间零点刷新，卡片保留。');

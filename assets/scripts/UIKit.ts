@@ -243,28 +243,37 @@ export function buttonTone(color: string): string {
 }
 
 /**
- * 选中 / 悬停状态。视觉全部放在 ButtonState.prefab 里（金色底板，颜色、圆角、透明度
- * 都在编辑器里调），代码只负责挂上去和开关 active，不画任何东西。
- * 状态层插在子节点最下面：贴着按钮皮肤，图标、价签和文字仍然在它上面。
+ * 选中 / 悬停状态。ButtonState.prefab 只包含一层金色描边，不再包含整块
+ * 半透明填充。之前把 Sprite 和 Graphics 都挂在 ButtonState 根节点上，
+ * Cocos 会拒绝第二个可渲染组件；同时旧的 state_fill 会把整颗按钮染黄。
+ * 现在状态层固定放在按钮最底部，既不盖住图标/文字，也不会改变按钮原色。
  */
 export function markRing(n: Node): (on: boolean) => void {
     let state: Node | null = null;
+    const drawSelectionRing = (target: Node) => {
+        const size = target.getComponent(UITransform)?.contentSize;
+        const w = size?.width ?? 100, h = size?.height ?? 40;
+        // Selection is a direct child of the button, not a mounted panel.
+        // This removes the old full-size yellow ButtonState overlay entirely
+        // and also avoids a second renderable component on the same node.
+        const ring = target.getChildByName('__SelectionRing') || new Node('__SelectionRing');
+        if (!ring.parent) { ring.layer = target.layer; target.addChild(ring); }
+        ring.setPosition(0, 0, 0);
+        const transform = ring.getComponent(UITransform) || ring.addComponent(UITransform);
+        transform.setContentSize(w, h);
+        const g = ring.getComponent(Graphics) || ring.addComponent(Graphics);
+        g.clear(); g.strokeColor = hexColor('#e8bd6b'); g.lineWidth = 2;
+        roundRect(g, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, Math.min(10, h / 4)); g.stroke();
+        ring.setSiblingIndex(0);
+        ring.active = true;
+        state = ring;
+    };
     let marked = false;
     return (on: boolean) => {
         if (marked === on) return;
         if (!n.isValid) return;
         if (on) {
-            if (!state || !state.isValid) state = n.getChildByName('ButtonState');
-            if (!state || !state.isValid) {
-                // 资源还没导入完时先不置位，等下一次刷新重试，避免留下一个看不见的空节点。
-                if (!PrefabUI.isReady()) return;
-                const size = n.getComponent(UITransform)?.contentSize;
-                const made = PrefabUI.mount(n, 'ButtonState', size?.width ?? 100, size?.height ?? 100);
-                if (!made.getComponent(Sprite)) { made.destroy(); return; }
-                made.setSiblingIndex(0);
-                state = made;
-            }
-            state.active = true;
+            drawSelectionRing(n);
         } else if (state?.isValid) {
             state.active = false;
         }
@@ -291,6 +300,16 @@ export function uiButton(
     // that made the Cocos preview and the game show different button chrome
     // and also triggered duplicate-renderable warnings on disabled skins.
     const authoredSkin = skin;
+    // Standard button skins are deliberately swappable at runtime.  Custom
+    // authored art (skill cards, icons, etc.) remains untouched.
+    const authoredFrame = authoredSkin?.spriteFrame as any;
+    const authoredUuid = authoredFrame?.uuid || '';
+    // Cocos may expose an imported sub-asset as spriteFrame instead of its
+    // display name in a built preview, so compare the loaded asset UUID too.
+    const standardSkin = !!authoredSkin && ['button', 'jade', 'ink', 'flat'].some(name => {
+        const frame = PrefabUI.skin(name) as any;
+        return authoredFrame?.name === name || (!!frame?.uuid && frame.uuid === authoredUuid);
+    });
     const authoredColor = authoredSkin
         ? new Color(authoredSkin.color.r, authoredSkin.color.g, authoredSkin.color.b, authoredSkin.color.a)
         : null;
@@ -306,7 +325,21 @@ export function uiButton(
             // already supplied by the local scale tween below; recoloring the
             // Sprite here was the reason prefab buttons looked different in
             // the running game.
-            if (authoredSkin.enabled && authoredColor) authoredSkin.color = authoredColor;
+            if (standardSkin) {
+                const role = buttonTone(wantColor);
+                const frameName = role === ACTION.primary ? 'button' : role === ACTION.secondary ? 'jade' : 'ink';
+                const frame = PrefabUI.skin(frameName);
+                if (frame) {
+                    authoredSkin.spriteFrame = frame;
+                    // Assigning a new SpriteFrame can make Cocos fall back to
+                    // the frame's native 64×64 size.  Keep authored button
+                    // bounds and nine-slice rendering after every state swap.
+                    authoredSkin.type = Sprite.Type.SLICED;
+                    authoredSkin.sizeMode = Sprite.SizeMode.CUSTOM;
+                    n.getComponent(UITransform)?.setContentSize(w, h);
+                }
+                authoredSkin.color = new Color(255, 255, 255, isPressed ? 220 : 255);
+            } else if (authoredSkin.enabled && authoredColor) authoredSkin.color = authoredColor;
             return;
         }
         if (!bg) return;

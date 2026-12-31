@@ -62,7 +62,7 @@ export class PassView {
         const ink=(parent:Node,str:string,x:number,y:number,size=15,color='#62381f')=>{
             const l=uiLabel(parent,str,size,color,true);placeRuntime(l.node,x,y);return l;
         };
-        this.track=insert(n,art,'track',191,-38,442,350);
+        this.track=insert(n,art,'track',191,-38,442,194);
         const road=uiPart(this.track,'Road',Graphics);
         road.strokeColor=hexColor('#b98944');road.lineWidth=3;
         road.moveTo(-194,76);road.lineTo(-194,-76);road.stroke();
@@ -81,7 +81,7 @@ export class PassView {
             const bar=uiPart(this.jobs,`TaskMeter_${this.counters.length}`,Graphics);placeRuntime(bar.node,x,y-17);
             this.counters.push({label:ink(this.jobs,'',x,y,14,'#fff2cd'),bar});
         });
-        this.reset=ink(this.jobs,'',0,-86,14,'#eed599');
+        this.reset=ink(this.jobs,'',0,-84,14,'#eed599');
         this.claim=uiButton(n,'PassCollect',286,44,'','#b05220',()=>this.collect(),ticket);
         placeRuntime(this.claim.node,125,-230);if (!isPrefabNode(this.claim.label.node)) this.claim.label.fontSize = 16;
     }

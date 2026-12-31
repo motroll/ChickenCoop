@@ -357,6 +357,9 @@
     },
     "_children": [
       {
+        "__id__": 539
+      },
+      {
         "__id__": 23
       },
       {
@@ -396,7 +399,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 191,
-      "y": 0,
+      "y": -38,
       "z": 0
     },
     "_lrot": {
@@ -443,7 +446,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 442,
-      "height": 350
+      "height": 194
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -546,7 +549,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 442,
-      "height": 350
+      "height": 194
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -884,18 +887,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1014,18 +1017,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1113,7 +1116,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -1144,18 +1147,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1274,18 +1277,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1727,18 +1730,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1857,18 +1860,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -1956,7 +1959,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -1987,18 +1990,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2117,18 +2120,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2570,18 +2573,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2700,18 +2703,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2799,7 +2802,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -2830,18 +2833,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -2960,18 +2963,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -3413,18 +3416,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -3543,18 +3546,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -3642,7 +3645,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -3673,18 +3676,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -3803,18 +3806,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -4256,18 +4259,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -4386,18 +4389,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -4485,7 +4488,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -4516,18 +4519,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -4646,18 +4649,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -4821,7 +4824,7 @@
         "__id__": 263
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 231
@@ -4833,7 +4836,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -112.5,
+      "y": -75,
       "z": 0
     },
     "_lrot": {
@@ -5099,18 +5102,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -5229,18 +5232,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -5328,7 +5331,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -5359,18 +5362,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -5489,18 +5492,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -5664,7 +5667,7 @@
         "__id__": 303
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 271
@@ -5676,7 +5679,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -150,
+      "y": -75,
       "z": 0
     },
     "_lrot": {
@@ -5942,18 +5945,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -6072,18 +6075,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 130,
+      "g": 81,
+      "b": 42,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 13,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -6171,7 +6174,7 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 90,
+      "width": 150,
       "height": 24
     },
     "_anchorPoint": {
@@ -6202,18 +6205,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -6332,18 +6335,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 98,
+      "g": 56,
+      "b": 31,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -8906,8 +8909,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
-      "height": 36
+      "width": 250,
+      "height": 32
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -8938,17 +8941,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 224,
+      "b": 147,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 18,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 24,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9036,8 +9039,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
-      "height": 36
+      "width": 350,
+      "height": 28
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9068,17 +9071,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 240,
+      "b": 200,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 15,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 21,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9166,8 +9169,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
-      "height": 36
+      "width": 430,
+      "height": 28
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9198,8 +9201,8 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 224,
+      "b": 147,
       "a": 255
     },
     "_string": "—",
@@ -9293,7 +9296,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 191,
-      "y": 0,
+      "y": -38,
       "z": 0
     },
     "_lrot": {
@@ -9425,8 +9428,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 26
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9457,8 +9460,8 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 223,
+      "b": 140,
       "a": 255
     },
     "_string": "—",
@@ -9467,7 +9470,7 @@
     "_actualFontSize": 16,
     "_fontSize": 16,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9555,8 +9558,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 26
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9587,8 +9590,8 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 223,
+      "b": 140,
       "a": 255
     },
     "_string": "—",
@@ -9597,7 +9600,7 @@
     "_actualFontSize": 16,
     "_fontSize": 16,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 20,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9685,8 +9688,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9717,17 +9720,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9815,8 +9818,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9847,17 +9850,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -9945,8 +9948,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -9977,17 +9980,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -10075,8 +10078,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10107,17 +10110,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -10205,8 +10208,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10237,17 +10240,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -10335,8 +10338,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 220,
-      "height": 36
+      "width": 200,
+      "height": 24
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10367,17 +10370,17 @@
     "_color": {
       "__type__": "cc.Color",
       "r": 255,
-      "g": 248,
-      "b": 225,
+      "g": 242,
+      "b": 205,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -10419,7 +10422,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -78,
+      "y": -84,
       "z": 0
     },
     "_lrot": {
@@ -10465,8 +10468,8 @@
     "_enabled": true,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
-      "height": 36
+      "width": 340,
+      "height": 22
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10496,18 +10499,18 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 248,
-      "b": 225,
+      "r": 238,
+      "g": 213,
+      "b": 153,
       "a": 255
     },
     "_string": "—",
     "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 16,
-    "_fontSize": 16,
+    "_fontSize": 14,
     "_fontFamily": "Microsoft YaHei",
-    "_lineHeight": 22,
+    "_lineHeight": 18,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": null,
@@ -11495,5 +11498,135 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "static-ui-407-553"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "Picture",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 17
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 541
+      },
+      {
+        "__id__": 543
+      }
+    ],
+    "_prefab": {
+      "__id__": 540
+    },
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_level": 4
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "JWkwCeQJThGNQZcEqxDSrU"
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 539
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 542
+    },
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 442,
+      "height": 194
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "oOmtVpBkO23Nf0uMA6xMwI"
+  },
+  {
+    "__type__": "cc.Sprite",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 539
+    },
+    "_enabled": true,
+    "__prefab": {
+      "__id__": 544
+    },
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "_spriteFrame": {
+      "__uuid__": "b303182f-25a5-41b3-94d7-35a595e0b05b@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "_type": 0,
+    "_fillType": 0,
+    "_sizeMode": 0,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
+    },
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
+    "_id": ""
+  },
+  {
+    "__type__": "cc.CompPrefabInfo",
+    "fileId": "3Ohb10IS34dF62mD0s3Qux"
   }
 ]

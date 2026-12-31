@@ -13,14 +13,14 @@ import { bondFor, BOND_RADIUS, paired, partner } from './Seasons';
 import { ALTERNATE, MASTERY_SKILL, EVOLUTION } from './Growth';
 import { BlockInputEvents, Graphics, Label, Node, Sprite, UITransform, Vec3, tween } from 'cc';
 import { CONFIG } from './Config';
-import { dailyDrawerState, drawerEntriesFor, MenuKey, nextDrawerUnlock } from './Nav';
+import { dailyDrawerState, drawerEntriesFor, MenuKey, NAV, nextDrawerUnlock } from './Nav';
 import { dailyNeedsAttention, readyCount, todayTask } from './Daily';
 import { GuardArt, guardFrame } from './GuardArt';
 import { Sfx } from './Sfx';
 import { Sim } from './Sim';
 import { Tower, TowerType } from './Types';
 import { onReveal, reveal, UIButton, uiButton, uiLabel, uiNode } from './UIKit';
-import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime } from './PrefabUI';
+import { isPrefabNode, PrefabUI, uiChild, uiPart, placeRuntime, runtimeGraphics } from './PrefabUI';
 import { hexColor, rgba, roundRect } from './Utils';
 import { board, paintSign } from './FarmBoard';
 import { countdown, isOpenDay, opensIn } from './Cockfight';
@@ -90,6 +90,7 @@ export class Panels {
     public selectedTowerId: number | null = null;
     private buildType: TowerType | null = null;
     private moveButton: UIButton;
+    private backButton: UIButton;
     private teamRepair: UIButton;
     public moving: Tower | null = null;
     private hovered?: Node;
@@ -243,7 +244,7 @@ export class Panels {
         // more reliable than zIndex alone and prevents View_farm's panel skin
         // from tinting or covering the tabs.
         for (const key of ['poultry', 'defense', 'tech', 'farm'] as PanelTab[]) {
-            this.root.addChild(this.tabs.get(key)!.node);
+            this.tabs.get(key)!.node.setSiblingIndex(this.root.children.length - 1);
         }
         this.welcome=uiNode('FirstSteps',this.screen,576,64);
         if (!this.welcome.getComponent(Sprite)) paintSign(this.welcome.getComponent(Graphics) || this.welcome.addComponent(Graphics),576,64,UI.color.green,false);
@@ -288,15 +289,17 @@ export class Panels {
         placeRuntime(this.teamRepair.label.node,16,0);
         const kit = art.sprite(this.teamRepair.node,'RepairKit',34);
         placeRuntime(kit.node,-79,0); art.show(kit,'yard/board_icon_repair');
-        const tip = uiNode('Tips', this.root, 222, 116); placeRuntime(tip,0, -248);
-        this.tipTitle = text(tip, '', 0, 36, 15, '#713519', true);
-        this.tipBody = text(tip, '', 0, -4, 14, '#542e23');
-        this.tipBody.lineHeight = 20;
+        const tip = uiNode('Tips', this.root, 222, 116); placeRuntime(tip, 0, -226);
+        this.tipTitle = text(tip, '', 0, 41, 15, '#713519', true);
+        this.tipBody = text(tip, '', 0, -18, 14, '#542e23');
+        this.tipBody.lineHeight = 19;
         this.cancelBuild = sign(tip, 'CancelPlacement', 136, 32, '取消放置', '#885038', () => this.selectTower(this.moving?.id ?? null));
-        placeRuntime(this.cancelBuild.node,0, -42);
+        placeRuntime(this.cancelBuild.node, 0, -37);
         // A pooled receipt under the gold counter, away from clickable merchandise and the combo line.
         this.receipt=uiNode('TradeReceipt',this.screen,112,29);
-        const face=this.receipt.getComponent(Graphics) || (this.receipt.getComponent(Sprite) ? null : this.receipt.addComponent(Graphics));
+        // TradeReceipt is a runtime toast.  Use the shared graphics helper so an
+        // authored Sprite cannot block the receipt face from being drawn.
+        const face = runtimeGraphics(this.receipt);
         if (face) {
             face.clear();
             face.fillColor=hexColor('#422718');face.roundRect(-56,-14,112,28,13);face.fill();
@@ -341,17 +344,17 @@ export class Panels {
 
     private paintTip(title: string, detail: string, error = false): void {
         this.tipTitle.string = title;
-        this.tipTitle.fontSize=title.length>13?12:title.length>10?13:15;
+        this.tipTitle.fontSize=title.length>11?12:title.length>8?13:title.length>6?14:15;
         this.tipTitle.color = hexColor(error ? '#ae271d' : '#713519');
         this.tipBody.string = detail;
         // 行数多的时候自动收一档字号，别顶到下面的取消按钮
-        this.tipBody.fontSize = detail.length > 34 ? 13 : 14;
+        this.tipBody.fontSize = this.placing || detail.length > 34 ? 13 : 14;
         const farm=this.activeTab==='farm';
         this.tipTitle.node.parent.active=!farm;
         if(farm && error)this.sim.addFloatText(detail,180,-160,UI.color.gold,UI.font.note);
-        this.tipTitle.node.setPosition(0,36);
-        this.tipBody.lineHeight=farm?18:20;
-        this.tipBody.node.setPosition(0, farm?-33:this.placing ? 4 : -10);
+        this.tipTitle.node.setPosition(0,41);
+        this.tipBody.lineHeight=farm||this.placing?18:19;
+        this.tipBody.node.setPosition(0, farm?-33:this.placing ? 1 : -18);
         this.cancelBuild.node.active = this.placing;
     }
 
@@ -896,7 +899,8 @@ export class Panels {
             if (t) this.beginMove(t);
         });
         placeRuntime(this.moveButton.node,0,-131);
-        placeRuntime(sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null)).node,74, -131);
+        this.backButton = sign(view, 'Back', 68, 39, '返回', '#48635c', () => this.selectTower(null));
+        placeRuntime(this.backButton.node, 74, -131);
     }
 
     private repairCoopOffer(): Offer {
@@ -1229,7 +1233,9 @@ export class Panels {
                 // spread nine rows over the whole panel, so unlocking only three
                 // left holes between them.  Rows now pack with a fixed pitch and
                 // the empty space stays at the bottom, under the footer caption.
-                placeRuntime(row,0, DRAWER_TOP - slot*UI.height.compact);
+                // Drawer rows are a runtime stack: unlocked entries must be
+                // repacked even when their nodes came from Panels.prefab.
+                row.setPosition(0, DRAWER_TOP - slot*UI.height.compact);
                 slot++;
             }
             const state=this.menuStates.get(key)!,icon=this.destinations.get(key)!;
@@ -1345,11 +1351,12 @@ export class Panels {
         else if (spot) this.step.string=`在「护卫」选${CONFIG.TOWERS[spot.type].name}，放到金圈处`;
         else if (stage===1) this.step.string='点「迎敌」，提前开战多拿 10G';
         else if (s.wave<stage) this.step.string='点右上角等级查看成长奖励';
-        else if (stage===2 && airCover(s)>=2) this.step.string='点护卫，喂蛋提高伤害';
+        else if (stage===2 && airCover(s)>=2) this.step.string=this.feedBtn.node.active?'点护卫，喂蛋提高伤害':s.waveState==='prepare'?'防线已稳，点「迎敌」继续守夜':'守住这一波，继续攒金币布防';
         else if (stage===2 && s.gold<s.guardCost('slingshot')) this.step.string='去「养鸡」卖蛋，攒 45G 补巡空鸮';
         else if (stage===4 && this.rows.get('tesla')?.button.node.active && !rookieTowerLock(s,'tesla') && s.farm.level >= (CONFIG.TOWERS.tesla.unlock || 1) && s.arranging && s.towers.some(t=>t.type==='tesla' && t.level===1 && s.gold>=s.towerUpgradeCost(t))) this.step.string='点雷云羊升级，准备迎战首领';
-        else if (stage===3 && access<UNLOCK.workshop) this.step.string='守住这波，选择一次强化';
-        else this.step.string=['','','到「护卫」补巡空鸮','去工坊给护卫穿装备','留 30 能量，用怒吼打断首领'][stage];
+        else if (stage===3) this.step.string=growthStageUnlocked(s)?'去工坊给护卫穿装备':access<UNLOCK.workshop?'守住这波，选择一次强化':s.waveState==='prepare'?'升级或补齐护卫，点「迎敌」继续':'守住这波，继续积累成长等级';
+        else if (stage===4) this.step.string=skillsVisible?'留 30 能量，用怒吼打断首领':s.waveState==='prepare'?'升级护卫并补齐防线，准备迎战首领':s.canRally && s.wave>=3?'敌人聚拢时点顶部「鼓舞」增伤':'守住这波并多攒金币，第 5 波将迎战首领';
+        else this.step.string='到「护卫」补巡空鸮';
     }
 
     public update(): void {
@@ -1361,6 +1368,9 @@ export class Panels {
         const s = this.sim;
         if (this.moving && (!s.canMove(this.moving) || !s.towers.includes(this.moving))) this.switchTab('defense');
         const service = s.arranging && !this.placing && !this.modalOpen ? s.repairQuote() : null;
+        const rightBusy = this.welcome.active
+            || (s.wave >= (NAV.drawer ? 5 : 0) && lessonStage(s) >= 4 && !openingSkillsLocked(s) && !s.regrouping && !s.awaitingReward && s.waveState !== 'over');
+        this.teamRepair.node.setPosition(253, rightBusy ? -222 : -304);
         this.teamRepair.node.active = !!service?.count;
         if (service?.count) {
             const short = service.cost > s.gold;
@@ -1463,6 +1473,21 @@ export class Panels {
             this.sell.updateText(`拆除 +${salvage(t)}G`);
             this.repairGuard.updateText(t.wear ? `抢修 ${repairPrice(t)}G` : '耐久已满');
             this.sell.label.fontSize = this.repairGuard.label.fontSize = 14;
+            const rows: { nodes: Node[]; xs: number[][] }[] = [
+                { nodes: [this.upgrade.node], xs: [[0]] },
+                { nodes: [this.awaken.node, this.mode.node], xs: [[0], [-36, 76]] },
+                { nodes: [this.feedBtn.node], xs: [[0]] },
+                { nodes: [this.sell.node, this.repairGuard.node], xs: [[0], [-56, 56]] },
+                { nodes: [this.gearButton.node, this.moveButton.node, this.backButton.node], xs: [[0], [-40, 40], [-74, 0, 74]] },
+            ];
+            const visibleRows = rows.filter(r => r.nodes.some(n => n.active));
+            const ys = visibleRows.length > 4 ? [6, -33, -72, -110, -148] : [1, -43, -87, -131];
+            visibleRows.forEach((row, i) => {
+                const active = row.nodes.filter(n => n.active);
+                const xs = row.xs[active.length - 1] || [0];
+                const y = ys[i] ?? -148;
+                active.forEach((n, j) => n.setPosition(xs[j] ?? 0, y));
+            });
         }
     }
 }

@@ -228,7 +228,7 @@ export class Game extends Component {
             this.worldView.selectedTowerId=null;
             this.manor!.show();
         };
-        this.node.addChild(dialogs);
+        dialogs.setSiblingIndex(this.node.children.length - 1);
         this.bindModalMotion(dialogs);
         // 最终启动保险：所有子视图完成挂载后，成长页仍保持关闭，避免空面板残留。
         this.growth.hide();

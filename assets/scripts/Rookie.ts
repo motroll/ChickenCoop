@@ -303,7 +303,7 @@ export function lessonHint(s:Sim, i:number) {
         return '在「养鸡」点击孵化鸡蛋';
     }
     if (i===6 && !s.commonEggs.length) return s.nestFull ? '先卖鸡或扩建，再留普通蛋喂护卫' : s.autoHatch ? '关闭自动入孵，留普通蛋喂护卫' : '留一枚普通蛋，点场上护卫喂蛋';
-    if (i===1 && s.bag.some(Boolean)) return '打开工坊，选中装备后点「穿戴到当前护卫」';
+    if (i===1 && s.bag.some(Boolean)) return '点此进工坊，选中装备后点「穿戴到当前护卫」';
     if (i===5) {
         const left=Math.max(0,Math.ceil(600-s.album.seconds));
         return `距首批技能卡 ${Math.floor(left/60)} 分 ${left%60} 秒 · 暂停和离线不计时`;

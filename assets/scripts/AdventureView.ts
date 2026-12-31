@@ -39,6 +39,8 @@ function mask(parent: Node, id: string, opacity=.68) {
     const n = PrefabUI.mount(parent, id === 'AdventureMenu' ? 'Adventure' : 'Node', 1280, 720); n.name = id;
     const modalLayer = n.getChildByPath('ModalLayer');
     if (modalLayer) modalLayer.active = true;
+    const hudLayer = n.getChildByPath('AdventureHUDLayer');
+    if (hudLayer) hudLayer.active = false;
     // Modal layers must be opt-in. Prefab roots are authored active so they can
     // be previewed in the editor, but an instantiated layer must stay hidden
     // until its entry point explicitly opens it.
@@ -165,8 +167,10 @@ export class AdventureView {
         this.hudRoot = PrefabUI.mount(parent, 'Adventure', 1280, 720);
         this.hudRoot.name = 'AdventureHUD';
         this.hudLayer = this.hudRoot.getChildByPath('AdventureHUDLayer') || this.hudRoot;
+        const hudModal = this.hudRoot.getChildByPath('ModalLayer');
         const hudScrim = this.hudRoot.getChildByPath('ModalLayer/Scrim') || this.hudRoot.getChildByName('Scrim');
         const hudBoard = this.hudRoot.getChildByPath('ModalLayer/AdventureBoard') || this.hudRoot.getChildByName('AdventureBoard');
+        if (hudModal) hudModal.active = false;
         if (hudScrim) hudScrim.active = false;
         if (hudBoard) hudBoard.active = false;
 
@@ -382,7 +386,10 @@ export class AdventureView {
         });
         this.back=btn(p,'GuideBack','返回农场',0,-222,196,43,()=>this.menu.active=false);
         this.encounter = mask(dialogs,'Encounter');
-        const event = board(this.encounter,art,'EncounterBoard','encounter',0,0,820,432);
+        // Center the modal in the playfield to the left of the 252px sidebar.
+        // At x=0 its right edge slides underneath PanelFrame.
+        const event = board(this.encounter,art,'EncounterBoard','encounter',-132.5,0,820,432);
+        placeRuntime(event,-132.5,0);
         label(event,'田间奇遇',0,181,26,'#ffe79e');
         this.portrait=art.sprite(event,'StoryIcon',144);
         onReveal(this.portrait.node,.84,.045);
@@ -652,7 +659,7 @@ export class AdventureView {
         }
         this.bounty.node.parent.active=playing && !s.field.resolved && !s.reveal && (s.wave===2 || (s.wave===3 && !!a.scout));
         if (this.bounty.node.parent.active) this.bounty.string=s.wave===2
-            ? `连击  ${s.combo} / 3    ·    趁敌人聚在一起鼓舞   +8G`
+            ? `连击  ${s.combo} / 3    ·    集火快速击退敌人   +8G`
             : `拦住${a.scout?ELITES[a.scout].name:''}精英  ·  别让它伤到鸡舍   +12G`;
         this.combo.node.active=s.combo>=3 && !this.open && !this.blocked();
         if (this.combo.node.active) {

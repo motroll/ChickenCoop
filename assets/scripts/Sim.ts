@@ -1903,10 +1903,7 @@ export class Sim {
                 this.gainXP(25);
                 if (completed === 7 || (completed >= 9 && completed % 3 === 0)) this.choices = rollPerks(this.perks, this.towers.map(t => t.type));
                 const income = this.interest;
-                if (income) {
-                    this.gold += income;
-                    this.addFloatText(`利息 +${income}G`, -100, 90, '#ffe39a', 16);
-                }
+                if (income) this.gold += income;
                 this.coopHp = Math.min(this.coopMaxHp, this.coopHp + 100 * (this.perks.repair || 0) + (this.farm.path===3 ? this.farm.benefit : 0));
                 this.rallySeconds = -1;
                 afterWave(this, completed);
@@ -1929,10 +1926,7 @@ export class Sim {
                 const bonus = 20 + this.wave * 5 + (completed === 2 ? EAGLE_REWARD : 0);
                 this.gold += bonus+pay;
                 const upkeep = this.flockUpkeep;
-                if (upkeep) {
-                    this.gold = Math.max(0, this.gold - upkeep);
-                    this.addFloatText(`鸡群照料 · -${upkeep}G`, -100, 108, '#f6c76b', 16);
-                }
+                if (upkeep) this.gold = Math.max(0, this.gold - upkeep);
                 this.sunrise={life:2.4,text:`${clutch?'极限守住':saved?'无伤省灯':'守到天亮'} · 晨奖 +${pay}G`};
                 if (completed>=STORY_WAVES && completed%5===0) {
                     // Credit once, then persist the receipt. Reopening it never issues rewards.
@@ -1946,7 +1940,10 @@ export class Sim {
                     this.timeScale=1;
                     Sfx.playTreasure();
                 }
-                this.addFloatText(`第 ${completed} 波 +${bonus}G · +25 经验`, -100, 134, '#79ffaf', 18);
+                const modal = this.journey.event >= 0 || !!this.journey.settlement;
+                if (income) this.addFloatText(`利息 +${income}G`, modal ? 100 : -100, modal ? 228 : 90, '#ffe39a', 16);
+                if (upkeep) this.addFloatText(`鸡群照料 · -${upkeep}G`, modal ? -360 : -100, modal ? 228 : 108, '#f6c76b', 16);
+                this.addFloatText(`第 ${completed} 波 +${bonus}G · +25 经验`, modal ? -130 : -100, modal ? 228 : 134, '#79ffaf', 18);
             }
         }
     }
